@@ -170,16 +170,25 @@ Derived copies are never edited as competing contract authorities.
   (`pg_advisory_xact_lock` with a 3 s `lock_timeout`, namespace `KBWC`), so replicas serving the
   same tenant serialize instead of losing one side's update; the host injects the lock and the
   drive document itself still has no compare-and-swap precondition. External article publication
-  is **disabled by default** and fails closed
-  with `403 wechat_publish_disabled` unless
-  `SDKWORK_KNOWLEDGEBASE_WECHAT_PUBLISH_ENABLED=true`. The switch is the release control while the
-  managed Drive cover reference, durable idempotency, per-target outcome records,
-  retry/reconciliation, partial-failure recovery, and live WeChat evidence remain open
-  requirements; enabling it in a production-like environment emits an explicit warning. The preview
-  operation is a local dry run that returns `status: "validated"` and performs no upstream call; the
-  client labels it "validate preview" and states that nothing is sent. The previous embedded
-  fallback thumbnail has been removed; a cover is either managed media data or an already-uploaded
-  app-scoped WeChat media id, and remote cover URLs are rejected.
+  is **disabled by default** and fails closed with an HTTP `403` unless
+  `SDKWORK_KNOWLEDGEBASE_WECHAT_PUBLISH_ENABLED=true`; the wire body carries the platform code
+  `40301` and the `wechat_publish_disabled` domain reason in `detail`. The switch is the release
+  control while durable idempotency keys, API-facing per-account outcomes, retry/reconciliation,
+  partial-failure recovery, and live WeChat evidence remain open requirements; enabling it in a
+  production-like environment emits an explicit warning. Publish enforces the official
+  `draft/add` bounds locally (title 32 characters, author 16, digest 120, content strictly under
+  20,000 characters and 1 MiB, cover at most 1 MiB) and requires a permanent cover for every
+  `news` article. Because WeChat rejects remote cover URLs, the editor renders the crop viewport
+  into a bounded `data:image/jpeg;base64` cover; the server accepts either that embedded data or
+  an already-uploaded app-scoped WeChat media id. Every accepted `freepublish/submit` writes a
+  durable publish-task record at `wechat/v1/publish/{accountId}/publish-{publishId}.json` with
+  `stage: submitted`; the callback consumes the `PUBLISHJOBFINISH` event and overwrites the same
+  record with `stage: finished`, `publishStatus`, article id/url, and the failed article index.
+  The submit-side write is best effort (the task is already queued), while the callback-side
+  write propagates storage errors so WeChat redelivers instead of losing the outcome. The preview
+  operation is a local dry run that returns `status: "validated"` and performs no upstream call;
+  it validates article text and field bounds but not the publish-time cover prerequisite, and the
+  client labels it "validate preview" and states that nothing is sent.
 - Wiki publication projects Drive nodes under the fixed `sources/raw` root into per-file source,
   publication, visibility, route, render, and index state. Wiki persistence scope is the deployment
   organization that owns the space, never a personal session's organization claim, so every
@@ -193,7 +202,7 @@ Derived copies are never edited as competing contract authorities.
   public HTTP/TLS/cache execution. See
   [ADR-20260721-live-mounted-wiki-publication.md](../decisions/ADR-20260721-live-mounted-wiki-publication.md)
   and [TECH-live-wiki-resource-provider.md](TECH-live-wiki-resource-provider.md).
-- Backend administrative list handlers use cursor page contracts and push ordering, filtering, and limits into database queries; full-list downloads are not a production path. `page_size` is validated (rejected, not clamped) identically across app and backend surfaces, and all three business API surfaces enforce an explicit 1 MiB transport-level request body limit so oversized payloads fail before JSON deserialization.
+- Backend administrative list handlers use cursor page contracts and push ordering, filtering, and limits into database queries; full-list downloads are not a production path. `page_size` is validated (rejected, not clamped) identically across app and backend surfaces, and all three business API surfaces enforce an explicit 1 MiB transport-level request body limit so oversized payloads fail before JSON deserialization. The WeChat article publish route is the single bounded exception: it carries an explicit 12 MiB bound because eight articles plus embedded base64 covers exceed 1 MiB, while the service layer still enforces the narrower per-article limits.
 - The compliance audit export is a deliberately bounded synchronous exception: it loads at most
   5,000 events plus one overflow probe and returns `413 audit_export_limit_exceeded` when the result
   cannot be complete. It never returns a silently truncated archive. Larger data-subject exports

@@ -48,6 +48,7 @@ const MAX_CALLBACK_ECHO_CHARS: usize = 2048;
 const MAX_CALLBACK_TIMESTAMP_CHARS: usize = 20;
 const MAX_CALLBACK_ACCOUNT_ID_CHARS: usize = 128;
 const MAX_CALLBACK_BODY_BYTES: usize = 100 * 1024;
+const MAX_PUBLISH_ARTICLE_URL_CHARS: usize = 2048;
 const BOUNDED_REPLAY_SEEN_CAPACITY: usize = 4096;
 const MAX_REPLAY_KEY_CHARS: usize = 256;
 
@@ -296,6 +297,69 @@ pub fn extract_encrypted_payload(body: &str) -> Result<String, WechatCallbackCry
     })
 }
 
+/// The `PUBLISHJOBFINISH` event WeChat pushes when an asynchronous publish task
+/// completes. `freepublish/submit` only returns a task id, so this event (or a
+/// `freepublish/get` poll) is the only way to learn whether an article really published.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WechatPublishJobFinished {
+    pub publish_id: String,
+    pub publish_status: i64,
+    pub article_id: Option<String>,
+    pub article_url: Option<String>,
+    /// 1-based article index reported when `publish_status` is 2 (original check) or
+    /// 4 (platform review).
+    pub failed_article_index: Option<i64>,
+}
+
+/// Extracts a `PUBLISHJOBFINISH` payload, returning `None` for every other callback.
+pub fn extract_publish_job_finished(
+    xml: &str,
+) -> Result<Option<WechatPublishJobFinished>, WechatCallbackCryptoError> {
+    let event = extract_xml_tag_value(xml, "Event", MAX_CALLBACK_FIELD_BYTES)?;
+    if event.as_deref() != Some("PUBLISHJOBFINISH") {
+        return Ok(None);
+    }
+    let publish_id = extract_xml_tag_value(xml, "publish_id", MAX_CALLBACK_FIELD_BYTES)?
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            WechatCallbackCryptoError::MalformedPayload(
+                "PUBLISHJOBFINISH is missing publish_id".to_string(),
+            )
+        })?;
+    let publish_status = extract_xml_tag_value(xml, "publish_status", MAX_CALLBACK_FIELD_BYTES)?
+        .ok_or_else(|| {
+            WechatCallbackCryptoError::MalformedPayload(
+                "PUBLISHJOBFINISH is missing publish_status".to_string(),
+            )
+        })?
+        .parse::<i64>()
+        .map_err(|_| {
+            WechatCallbackCryptoError::MalformedPayload(
+                "PUBLISHJOBFINISH publish_status is not a number".to_string(),
+            )
+        })?;
+    let article_id = extract_xml_tag_value(xml, "article_id", MAX_CALLBACK_FIELD_BYTES)?
+        .filter(|value| !value.is_empty());
+    let article_url = extract_xml_tag_value(xml, "article_url", MAX_PUBLISH_ARTICLE_URL_CHARS)?
+        .filter(|value| !value.is_empty());
+    let failed_article_index =
+        match extract_xml_tag_value(xml, "fail_idx", MAX_CALLBACK_FIELD_BYTES)? {
+            Some(raw) => Some(raw.parse::<i64>().map_err(|_| {
+                WechatCallbackCryptoError::MalformedPayload(
+                    "PUBLISHJOBFINISH fail_idx is not a number".to_string(),
+                )
+            })?),
+            None => None,
+        };
+    Ok(Some(WechatPublishJobFinished {
+        publish_id,
+        publish_status,
+        article_id,
+        article_url,
+        failed_article_index,
+    }))
+}
+
 fn extract_xml_tag_value(
     xml: &str,
     tag: &str,
@@ -530,6 +594,23 @@ impl<'a> WechatCallbackService<'a> {
             callback_remember_seen(&replay_key);
             path
         };
+        // Publish outcomes are recorded regardless of receipt de-duplication: the object
+        // key is the publish id, so a redelivery rewrites the same record. A storage error
+        // propagates so WeChat retries and the outcome is not silently lost.
+        if let Some(publish) = extract_publish_job_finished(xml)? {
+            self.config_store
+                .record_publish_result(&crate::wechat::config_store::WechatPublishResultArtifact {
+                    account_id: request.account_id.clone(),
+                    publish_id: publish.publish_id,
+                    stage: "finished".to_string(),
+                    publish_status: Some(publish.publish_status),
+                    article_id: publish.article_id,
+                    article_url: publish.article_url,
+                    failed_article_index: publish.failed_article_index,
+                    recorded_at: unix_now_secs().unwrap_or_default(),
+                })
+                .await?;
+        }
         Ok(WechatCallbackReceipt {
             msg_type: fields.msg_type,
             from_user_name: fields.from_user_name,
@@ -832,6 +913,125 @@ mod tests {
             "x".repeat(MAX_CALLBACK_FIELD_BYTES + 1)
         );
         assert!(extract_bounded_message_fields(&oversized).is_err());
+    }
+
+    const PUBLISH_JOB_FINISHED_SUCCESS_XML: &str = "<xml>\
+<ToUserName><![CDATA[gh_4d00ed8d6399]]></ToUserName>\
+<FromUserName><![CDATA[oV5CrjpxgaGXNHIQigzNlgLTnwic]]></FromUserName>\
+<CreateTime>1481013459</CreateTime>\
+<MsgType><![CDATA[event]]></MsgType>\
+<Event><![CDATA[PUBLISHJOBFINISH]]></Event>\
+<PublishEventInfo>\
+<publish_id>2247503051</publish_id>\
+<publish_status>0</publish_status>\
+<article_id><![CDATA[b5O2OUs25HBxRceL7hfReg-U9QGeq9zQjiDvyWP4Hq4]]></article_id>\
+<article_detail><count>1</count><item><idx>1</idx>\
+<article_url><![CDATA[https://mp.weixin.qq.com/s/example]]></article_url></item></article_detail>\
+</PublishEventInfo></xml>";
+
+    #[test]
+    fn publish_job_finished_extracts_the_published_article() {
+        let finished = extract_publish_job_finished(PUBLISH_JOB_FINISHED_SUCCESS_XML)
+            .expect("parse publish job event")
+            .expect("publish job event");
+
+        assert_eq!(finished.publish_id, "2247503051");
+        assert_eq!(finished.publish_status, 0);
+        assert_eq!(
+            finished.article_id.as_deref(),
+            Some("b5O2OUs25HBxRceL7hfReg-U9QGeq9zQjiDvyWP4Hq4")
+        );
+        assert_eq!(
+            finished.article_url.as_deref(),
+            Some("https://mp.weixin.qq.com/s/example")
+        );
+        assert_eq!(finished.failed_article_index, None);
+    }
+
+    #[test]
+    fn publish_job_finished_extracts_failed_article_index() {
+        let xml = "<xml><MsgType><![CDATA[event]]></MsgType>\
+<Event><![CDATA[PUBLISHJOBFINISH]]></Event>\
+<PublishEventInfo><publish_id>2247503051</publish_id>\
+<publish_status>2</publish_status><fail_idx>1</fail_idx><fail_idx>2</fail_idx>\
+</PublishEventInfo></xml>";
+
+        let finished = extract_publish_job_finished(xml)
+            .expect("parse publish job event")
+            .expect("publish job event");
+
+        assert_eq!(finished.publish_status, 2);
+        assert_eq!(finished.failed_article_index, Some(1));
+        assert_eq!(finished.article_url, None);
+    }
+
+    #[test]
+    fn publish_job_finished_ignores_other_events_and_rejects_broken_payloads() {
+        assert!(extract_publish_job_finished(
+            "<xml><Event><![CDATA[TEXT]]></Event></xml>"
+        )
+        .expect("non-publish event is not an error")
+        .is_none());
+
+        assert!(extract_publish_job_finished(
+            "<xml><Event><![CDATA[PUBLISHJOBFINISH]]></Event></xml>"
+        )
+        .is_err());
+
+        assert!(extract_publish_job_finished(
+            "<xml><Event><![CDATA[PUBLISHJOBFINISH]]></Event>\
+<PublishEventInfo><publish_id>1</publish_id><publish_status>done</publish_status>\
+</PublishEventInfo></xml>"
+        )
+        .is_err());
+    }
+
+    #[tokio::test]
+    async fn callback_service_records_the_publish_job_result() {
+        let _key_guard =
+            crate::wechat::secret_cipher::test_support::TestEncryptionKeyGuard::with_key(
+                "callback-publish-result-test-key",
+            );
+        let drive = MapDrive::new();
+        let store = WechatConfigStore::new(&drive, "tenant-callback");
+        store
+            .replace_official_accounts(vec![safe_official_account("acct-callback")])
+            .await
+            .expect("seed callback account");
+        let service = WechatCallbackService::new(&drive, "1");
+        let token = "know-callback-token";
+        let encrypt = encode_b64(&encrypt_wechat_blob(
+            &test_aes_key32(),
+            PUBLISH_JOB_FINISHED_SUCCESS_XML,
+            "wx-callback-appid",
+        ));
+        let body = format!("<xml><Encrypt><![CDATA[{encrypt}]]></Encrypt></xml>");
+        let (signature, timestamp, nonce) = signed_params(token, &encrypt, "publish-nonce");
+
+        service
+            .receive_message(&WechatCallbackReceiptRequest {
+                tenant_id: CALLBACK_TEST_TENANT,
+                account_id: "acct-callback".to_string(),
+                signature,
+                timestamp,
+                nonce,
+                body,
+            })
+            .await
+            .expect("receive publish job event");
+
+        let objects = drive
+            .objects
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let stored = objects
+            .get("wechat/v1/publish/acct-callback/publish-2247503051.json")
+            .expect("publish result artifact must be persisted");
+        let value: serde_json::Value =
+            serde_json::from_slice(stored).expect("publish result artifact json");
+        assert_eq!(value["stage"], "finished");
+        assert_eq!(value["publishStatus"], 0);
+        assert_eq!(value["articleUrl"], "https://mp.weixin.qq.com/s/example");
     }
 
     #[test]

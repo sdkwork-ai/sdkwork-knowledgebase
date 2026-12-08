@@ -17,7 +17,11 @@ const CONFIG_LOGICAL_PATH: &str = "wechat/v1/config.json";
 const CONFIG_OBJECT_ROLE: &str = "wechat_config";
 const CALLBACK_RECEIPT_LOGICAL_PATH_PREFIX: &str = "wechat/v1/callback";
 const CALLBACK_RECEIPT_OBJECT_ROLE: &str = "wechat_callback_receipt";
+const PUBLISH_RESULT_LOGICAL_PATH_PREFIX: &str = "wechat/v1/publish";
+const PUBLISH_RESULT_OBJECT_ROLE: &str = "wechat_publish_result";
 const MAX_WECHAT_CALLBACK_RECEIPT_BYTES: u64 = 128 * 1024;
+const MAX_WECHAT_PUBLISH_RESULT_BYTES: u64 = 64 * 1024;
+const MAX_WECHAT_PUBLISH_ID_CHARS: usize = 128;
 const MAX_WECHAT_CONFIG_BYTES: u64 = 1024 * 1024;
 const MAX_WECHAT_CONFIG_ENTRIES_PER_KIND: usize = 100;
 const MAX_WECHAT_DOMAIN_VALUES: usize = 50;
@@ -75,6 +79,33 @@ pub struct WechatCallbackReceiptArtifact {
     pub msg_type: String,
     pub from_user_name: String,
     pub create_time: i64,
+}
+
+/// Durable record of one WeChat publish task.
+///
+/// `freepublish/submit` only acknowledges that the task was queued; the real outcome
+/// arrives asynchronously as a `PUBLISHJOBFINISH` event. Both write the same object key
+/// (`publish-{publish_id}.json`), so a retried submission or a redelivered event collapses
+/// onto one row instead of accumulating history.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WechatPublishResultArtifact {
+    pub account_id: String,
+    pub publish_id: String,
+    /// `submitted` while only the upstream task id is known, `finished` once WeChat
+    /// reports the publish result.
+    pub stage: String,
+    /// WeChat `publish_status`: 0 success, 1 publishing, 2 original-check failure,
+    /// 3 general failure, 4 platform review failure, 5 deleted, 6 banned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publish_status: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub article_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub article_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed_article_index: Option<i64>,
+    pub recorded_at: i64,
 }
 
 impl<'a> WechatConfigStore<'a> {
@@ -235,6 +266,41 @@ impl<'a> WechatConfigStore<'a> {
         Ok(logical_path)
     }
 
+    /// Persists the publish task record for one account and upstream publish id.
+    pub async fn record_publish_result(
+        &self,
+        artifact: &WechatPublishResultArtifact,
+    ) -> Result<String, KnowledgeStorageError> {
+        validate_artifact_path_segment(&artifact.account_id, "official account id")?;
+        validate_artifact_path_segment(&artifact.publish_id, "wechat publish id")?;
+        let body = serde_json::to_vec(artifact).map_err(|error| {
+            KnowledgeStorageError::Internal(format!(
+                "failed to encode wechat publish result: {error}"
+            ))
+        })?;
+        if body.len() as u64 > MAX_WECHAT_PUBLISH_RESULT_BYTES {
+            return Err(KnowledgeStorageError::InvalidRequest(format!(
+                "wechat publish result exceeds {MAX_WECHAT_PUBLISH_RESULT_BYTES} bytes"
+            )));
+        }
+        let logical_path = format!(
+            "{PUBLISH_RESULT_LOGICAL_PATH_PREFIX}/{}/publish-{}.json",
+            artifact.account_id, artifact.publish_id
+        );
+        let checksum = format!("sha256:{}", sha256_hash(&body));
+        self.drive
+            .put_object(PutKnowledgeObjectRequest {
+                logical_path: logical_path.clone(),
+                object_role: PUBLISH_RESULT_OBJECT_ROLE.to_string(),
+                content_type: "application/json; charset=utf-8".to_string(),
+                body,
+                checksum_sha256_hex: Some(checksum),
+                space_uuid: Some(self.tenant_space_uuid.clone()),
+            })
+            .await?;
+        Ok(logical_path)
+    }
+
     async fn load_config(&self) -> Result<TenantWechatConfig, KnowledgeStorageError> {
         let head_request =
             HeadKnowledgeObjectRequest::managed_artifact(CONFIG_LOGICAL_PATH, CONFIG_OBJECT_ROLE)
@@ -283,6 +349,27 @@ impl<'a> WechatConfigStore<'a> {
 
 fn tenant_config_space_uuid(tenant_id: &str) -> String {
     format!("tenant-{tenant_id}")
+}
+
+/// WeChat ids are opaque, but they land in an object key. Only characters that cannot
+/// change the path shape are accepted; anything else fails the audit write without
+/// affecting the publish itself (the caller logs and continues).
+fn validate_artifact_path_segment(
+    value: &str,
+    field: &str,
+) -> Result<(), KnowledgeStorageError> {
+    let valid = !value.is_empty()
+        && value.chars().count() <= MAX_WECHAT_PUBLISH_ID_CHARS
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+    if !valid {
+        return Err(KnowledgeStorageError::InvalidRequest(format!(
+            "{field} must be 1 to {MAX_WECHAT_PUBLISH_ID_CHARS} alphanumeric, dash, or underscore \
+             characters to be used in an artifact path"
+        )));
+    }
+    Ok(())
 }
 
 fn validate_official_accounts(
@@ -1082,6 +1169,38 @@ mod tests {
         assert!(matches!(error, KnowledgeStorageError::InvalidRequest(_)));
 
         assert_eq!(drive.head_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(drive.put_calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn publish_result_rejects_unsafe_path_segments_without_io() {
+        let drive = NoIoDrive {
+            head_calls: AtomicUsize::new(0),
+            put_calls: AtomicUsize::new(0),
+        };
+        let store = WechatConfigStore::new(&drive, "tenant-1");
+
+        for (account_id, publish_id) in [
+            ("../escape", "1"),
+            ("acct-1", "../../etc/passwd"),
+            ("acct-1", ""),
+        ] {
+            let error = store
+                .record_publish_result(&WechatPublishResultArtifact {
+                    account_id: account_id.to_string(),
+                    publish_id: publish_id.to_string(),
+                    stage: "submitted".to_string(),
+                    publish_status: None,
+                    article_id: None,
+                    article_url: None,
+                    failed_article_index: None,
+                    recorded_at: 0,
+                })
+                .await
+                .expect_err("unsafe path segment must be rejected");
+            assert!(matches!(error, KnowledgeStorageError::InvalidRequest(_)));
+        }
+
         assert_eq!(drive.put_calls.load(Ordering::SeqCst), 0);
     }
 

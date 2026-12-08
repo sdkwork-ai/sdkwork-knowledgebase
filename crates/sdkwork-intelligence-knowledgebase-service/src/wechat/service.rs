@@ -1,6 +1,7 @@
 use crate::ports::knowledge_drive_storage::KnowledgeDriveStorage;
 use crate::wechat::api_client::{WechatApiClient, WechatApiClientError, WechatDraftArticle};
-use crate::wechat::config_store::WechatConfigStore;
+use crate::wechat::callback::unix_now_secs;
+use crate::wechat::config_store::{WechatConfigStore, WechatPublishResultArtifact};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine;
 use sdkwork_knowledgebase_contract::wechat::{
@@ -210,6 +211,10 @@ impl<'a> KnowledgeWechatService<'a> {
         validate_articles(&request.articles)?;
         let prepared = prepare_draft_articles(&request.articles, true)?;
 
+        // Resolve every target before the first upstream call. Otherwise a bad later
+        // account (unknown id or missing AppSecret) would fail after an earlier account
+        // had already published, and the caller's retry would publish it twice.
+        let mut targets = Vec::with_capacity(request.account_ids.len());
         for account_id in &request.account_ids {
             let account = self
                 .config_store
@@ -221,17 +226,25 @@ impl<'a> KnowledgeWechatService<'a> {
                         "official account was not found: {account_id}"
                     ))
                 })?;
-            let app_secret = account.app_secret.as_deref().ok_or_else(|| {
-                KnowledgeWechatServiceError::InvalidRequest(format!(
-                    "official account {account_id} is missing appSecret"
-                ))
-            })?;
+            let app_secret = account
+                .app_secret
+                .clone()
+                .filter(|secret| !is_blank(Some(secret.as_str())))
+                .ok_or_else(|| {
+                    KnowledgeWechatServiceError::InvalidRequest(format!(
+                        "official account {account_id} is missing appSecret"
+                    ))
+                })?;
+            targets.push((account_id.clone(), account.app_id, app_secret));
+        }
+
+        for (account_id, app_id, app_secret) in targets {
             let draft_articles = self
-                .upload_draft_covers(&account.app_id, app_secret, &prepared)
+                .upload_draft_covers(&app_id, &app_secret, &prepared)
                 .await?;
             let draft_media_id = self
                 .api_client
-                .add_draft(&account.app_id, app_secret, draft_articles)
+                .add_draft(&app_id, &app_secret, draft_articles)
                 .await?;
             if draft_only {
                 tracing::info!(
@@ -243,8 +256,9 @@ impl<'a> KnowledgeWechatService<'a> {
             }
             let publish_id = self
                 .api_client
-                .submit_freepublish(&account.app_id, app_secret, &draft_media_id)
+                .submit_freepublish(&app_id, &app_secret, &draft_media_id)
                 .await?;
+            self.record_publish_submission(&account_id, &publish_id).await;
             tracing::info!(
                 account_id = %account_id,
                 draft_media_id = %draft_media_id,
@@ -370,6 +384,35 @@ impl<'a> KnowledgeWechatService<'a> {
             .fetch_access_token(&account.app_id, app_secret)
             .await
             .map_err(KnowledgeWechatServiceError::from)
+    }
+
+    /// Best-effort audit write: a failure here must never turn an accepted upstream
+    /// publish into an error, because WeChat has already queued the task.
+    async fn record_publish_submission(&self, account_id: &str, publish_id: &str) {
+        let artifact = WechatPublishResultArtifact {
+            account_id: account_id.to_string(),
+            publish_id: publish_id.to_string(),
+            stage: "submitted".to_string(),
+            publish_status: None,
+            article_id: None,
+            article_url: None,
+            failed_article_index: None,
+            recorded_at: unix_now_secs().unwrap_or_default(),
+        };
+        match self.config_store.record_publish_result(&artifact).await {
+            Ok(logical_path) => tracing::info!(
+                account_id = %account_id,
+                publish_id = %publish_id,
+                artifact = %logical_path,
+                "wechat publish task recorded"
+            ),
+            Err(error) => tracing::warn!(
+                account_id = %account_id,
+                publish_id = %publish_id,
+                error = %error,
+                "failed to record the wechat publish task"
+            ),
+        }
     }
 }
 
@@ -1161,5 +1204,85 @@ mod tests {
 
         assert!(result.accepted);
         assert_eq!(result.status, "accepted");
+    }
+
+    #[tokio::test]
+    async fn publish_records_the_submitted_upstream_task() {
+        let _cipher_guard =
+            crate::wechat::secret_cipher::test_support::TestEncryptionKeyGuard::with_key(
+                "service-publish-record-test-key",
+            );
+        let server = MockServer::start().await;
+        mount_token_endpoint(&server, 1).await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/draft/add"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "media_id": "DRAFT_ID_RECORD"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/freepublish/submit"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errcode": 0,
+                "publish_id": "PUBLISH_ID_1"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let drive = InMemoryWechatConfigDrive::new();
+        let service = seeded_service(&drive, Arc::new(mock_api_client(&server.uri()))).await;
+
+        service
+            .publish_articles(publish_request(vec![article()]))
+            .await
+            .expect("publish happy path");
+
+        let objects = drive.locked_objects();
+        let stored = objects
+            .get("wechat/v1/publish/acct-1/publish-PUBLISH_ID_1.json")
+            .expect("publish submission must be recorded");
+        let value: serde_json::Value =
+            serde_json::from_slice(stored).expect("publish record json");
+        assert_eq!(value["stage"], "submitted");
+        assert_eq!(value["accountId"], "acct-1");
+        assert_eq!(value["publishId"], "PUBLISH_ID_1");
+    }
+
+    #[tokio::test]
+    async fn publish_validates_every_target_before_any_upstream_call() {
+        let _cipher_guard =
+            crate::wechat::secret_cipher::test_support::TestEncryptionKeyGuard::with_key(
+                "service-publish-preflight-test-key",
+            );
+        let server = MockServer::start().await;
+        // A later account without AppSecret must fail before account 1 publishes, so no
+        // request may reach the wire.
+        Mock::given(any())
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let drive = InMemoryWechatConfigDrive::new();
+        let service = seeded_service(&drive, Arc::new(mock_api_client(&server.uri()))).await;
+        let mut second = configured_account("acct-2");
+        second.app_secret = None;
+        service
+            .replace_official_accounts(vec![configured_account("acct-1"), second])
+            .await
+            .expect("seed two accounts");
+        let mut request = publish_request(vec![article()]);
+        request.account_ids = vec!["acct-1".to_string(), "acct-2".to_string()];
+
+        let error = service
+            .publish_articles(request)
+            .await
+            .expect_err("a later account without appSecret must abort the preflight");
+
+        assert!(matches!(
+            error,
+            KnowledgeWechatServiceError::InvalidRequest(_)
+        ));
     }
 }
