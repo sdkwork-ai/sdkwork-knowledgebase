@@ -427,6 +427,144 @@ async fn integration_wechat_publish_runs_draft_and_freepublish_pipeline() {
     assert_eq!(publish_body["status"], "accepted");
 }
 
+/// End-to-end proof of the supported cover path through the real HTTP route: an embedded
+/// base64 cover is uploaded as permanent material first, and the draft carries the media id
+/// that upload returned.
+#[tokio::test]
+async fn integration_wechat_publish_uploads_an_embedded_cover_before_drafting() {
+    let _env_guard = WechatIntegrationEnvGuard::with_test_secret_key();
+    let mock_server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/cgi-bin/token"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "access_token": "token-cover",
+            "expires_in": 7200
+        })))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    let uploads: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let upload_capture = Arc::clone(&uploads);
+    Mock::given(method("POST"))
+        .and(path("/cgi-bin/material/add_material"))
+        .respond_with(move |request: &wiremock::Request| {
+            if let Ok(mut payloads) = upload_capture.lock() {
+                payloads.push(String::from_utf8_lossy(&request.body).to_string());
+            }
+            ResponseTemplate::new(200).set_body_json(json!({ "media_id": "MEDIA_ID_COVER" }))
+        })
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    let drafts: Arc<Mutex<Vec<serde_json::Value>>> = Arc::new(Mutex::new(Vec::new()));
+    let draft_capture = Arc::clone(&drafts);
+    Mock::given(method("POST"))
+        .and(path("/cgi-bin/draft/add"))
+        .respond_with(move |request: &wiremock::Request| {
+            if let Ok(mut payloads) = draft_capture.lock() {
+                payloads
+                    .push(serde_json::from_slice(&request.body).unwrap_or(serde_json::Value::Null));
+            }
+            ResponseTemplate::new(200).set_body_json(json!({ "media_id": "DRAFT_ID_COVER" }))
+        })
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    Mock::given(method("POST"))
+        .and(path("/cgi-bin/freepublish/submit"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "errcode": 0,
+            "publish_id": "PUBLISH_ID_COVER"
+        })))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+
+    let app = test_app_with_api(TestWechatApi::with_api_base(&mock_server.uri()));
+    let replace_response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::PUT)
+                .uri(paths::WECHAT_OFFICIAL_ACCOUNTS)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "accounts": [{
+                            "id": "acct-cover",
+                            "name": "Cover Account",
+                            "type": "subscription",
+                            "avatar": "CA",
+                            "appId": "wx-cover",
+                            "appSecret": "cover-account-secret"
+                        }]
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        replace_response.status(),
+        StatusCode::OK,
+        "replace failed: {}",
+        response_body_string(replace_response).await
+    );
+
+    let publish_response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(paths::WECHAT_ARTICLES_PUBLISH)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({
+                        "accountIds": ["acct-cover"],
+                        "articles": [{
+                            "id": "article-cover",
+                            "title": "Cover article",
+                            "author": "Author",
+                            "content": "<p>Body</p>",
+                            "cover": "data:image/png;base64,cG5nLWJ5dGVz"
+                        }]
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        publish_response.status(),
+        StatusCode::OK,
+        "publish failed: {}",
+        response_body_string(publish_response).await
+    );
+
+    let uploads = uploads.lock().expect("upload capture lock");
+    assert_eq!(uploads.len(), 1);
+    assert!(
+        uploads[0].contains("filename=\"cover.png\""),
+        "material upload must be a cover.png part: {}",
+        uploads[0]
+    );
+    assert!(
+        uploads[0].contains("png-bytes"),
+        "material upload must carry the decoded cover bytes: {}",
+        uploads[0]
+    );
+    let drafts = drafts.lock().expect("draft capture lock");
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(
+        drafts[0]["articles"][0]["thumb_media_id"], "MEDIA_ID_COVER",
+        "the draft must reference the uploaded cover media id"
+    );
+}
+
 /// `sendNotification: false` is the documented draft-only trigger: the pipeline
 /// must stop after `draft/add` and NEVER call `freepublish/submit`, so a
 /// "save as draft" cannot silently publish to all followers.

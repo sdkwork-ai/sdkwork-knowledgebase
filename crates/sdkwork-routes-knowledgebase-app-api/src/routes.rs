@@ -284,8 +284,9 @@ fn build_business_router(api: Arc<dyn KnowledgeAppApi>) -> Router {
         )
         .route(
             paths::WECHAT_ARTICLES_PUBLISH,
-            post(publish_wechat_articles)
-                .layer(axum::extract::DefaultBodyLimit::max(WECHAT_PUBLISH_BODY_LIMIT_BYTES)),
+            post(publish_wechat_articles).layer(axum::extract::DefaultBodyLimit::max(
+                WECHAT_PUBLISH_BODY_LIMIT_BYTES,
+            )),
         )
         .route(
             paths::WECHAT_ARTICLES_PREVIEW,
