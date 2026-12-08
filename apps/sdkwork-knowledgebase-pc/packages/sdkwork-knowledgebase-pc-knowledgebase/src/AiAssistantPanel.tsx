@@ -2,11 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import { isBlank } from '@sdkwork/utils';
 import { Sparkles, X, Loader2, File, Check, CheckCircle2, CircleAlert, BookOpen, ChevronDown, PenTool } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { AiModelSelector } from '@sdkwork/sdkwork-knowledgebase-pc-commons';
 import { DocumentMeta, FolderNode } from './services/document';
-import { AIService } from './services/ai';
 import type { McpToolCall } from './services/mcpAgent';
 import {
+  KnowledgebaseAppError,
+  KnowledgebaseErrorCodes,
   accountScopedStorageKey,
   KNOWLEDGEBASE_ACCOUNT_SCOPED_STORAGE_KEYS,
   resolveUserFacingErrorMessage,
@@ -18,20 +18,22 @@ import { marked } from 'marked';
 import { AiAssistantInput } from './AiAssistantInput';
 import { AgentSelectorModal } from './AgentSelectorModal';
 import {
-  ensureWritingAgentSession,
-  reduceWritingAgentToolEvent,
-  streamWritingAgentTurn,
-  type WritingAgent,
-} from './services/writingAgentService';
+  KNOWLEDGEBASE_AGENT_CORE_SKILLS,
+  loadWritingAgentCatalog,
+  resolveDefaultWritingAgent,
+  runKnowledgebaseAgentTurn,
+} from './services/knowledgebaseAgentRuntime';
+import { reduceWritingAgentToolEvent, type WritingAgent } from './services/writingAgentService';
 import {
   isKnowledgebaseWorkspaceAiEnabled,
-  resolveKnowledgebaseWorkspaceAiScope,
   type KnowledgebaseWorkspaceMode,
 } from './workspaceMode';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  /** True when the bubble is a failure notice, not agent output. */
+  isError?: boolean;
   references?: DocumentMeta[];
   toolCalls?: McpToolCall[];
   citations?: KnowledgeAgentChatCitation[];
@@ -47,9 +49,13 @@ export interface AiAssistantPanelProps {
   activeDoc?: DocumentMeta | null;
   activeKbId?: string;
   headerHeightClass?: string;
-  onSendMessage?: (msg: string, refs: DocumentMeta[], setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>, setIsTyping: React.Dispatch<React.SetStateAction<boolean>>) => void;
   selectedArticle?: any;
   workspaceMode?: KnowledgebaseWorkspaceMode;
+  /**
+   * Apply an assistant reply to the open document. Absent on surfaces that do
+   * not own an editable document (for example the WeChat publish preview).
+   */
+  onApplyAssistantText?: (text: string, mode: 'insert' | 'replace') => void;
 }
 
 /**
@@ -106,7 +112,12 @@ function persistWritingAgent(agent: WritingAgent | null): void {
       window.localStorage.removeItem(writingAgentStorageKey());
       return;
     }
-    window.localStorage.setItem(writingAgentStorageKey(), JSON.stringify(agent));
+    // The definition (system prompt and model) is tenant-owned server data and
+    // is re-read from the catalog; the browser only remembers the choice.
+    const { systemPrompt: _systemPrompt, model: _model, ...persisted } = agent;
+    void _systemPrompt;
+    void _model;
+    window.localStorage.setItem(writingAgentStorageKey(), JSON.stringify(persisted));
   } catch {
     // Storage can be unavailable in hardened browsers; the in-memory choice still works.
   }
@@ -114,7 +125,8 @@ function persistWritingAgent(agent: WritingAgent | null): void {
 
 export function AiAssistantPanel({
   aiWidth, isDraggingAi, onMouseDownDrag, onClose, docContent, docs = [], activeDoc, activeKbId,
-  headerHeightClass = 'h-[40px]', onSendMessage, workspaceMode = 'standard',
+  headerHeightClass = 'h-[40px]', workspaceMode = 'standard',
+  onApplyAssistantText,
 }: AiAssistantPanelProps) {
   const { t } = useTranslation(['editor', 'mcp', 'errors']);
   const aiEnabled = isKnowledgebaseWorkspaceAiEnabled(workspaceMode);
@@ -140,6 +152,38 @@ export function AiAssistantPanel({
   useEffect(() => {
     persistWritingAgent(selectedAgent);
   }, [selectedAgent]);
+
+  useEffect(() => {
+    if (!aiEnabled) {
+      return undefined;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const agents = await loadWritingAgentCatalog();
+        if (cancelled) {
+          return;
+        }
+        // Adopt the system default when the browser has no choice yet, or when
+        // the stored agent is not part of this tenant's catalog any more.
+        setSelectedAgent((previous) => {
+          if (previous) {
+            const current = agents.find((agent) => agent.agentId === previous.agentId);
+            if (current) {
+              return current;
+            }
+          }
+          return resolveDefaultWritingAgent(agents);
+        });
+      } catch {
+        // Agents app API unavailable: the panel keeps the Knowledgebase RAG
+        // fallback instead of blocking the conversation surface.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [aiEnabled]);
 
   useEffect(() => {
     // One agent session is scoped to the open note; switching documents starts a
@@ -169,7 +213,7 @@ export function AiAssistantPanel({
       error,
       t as unknown as ErrorTranslateFn,
     );
-    setMessages(prev => [...prev, { role: 'assistant', content }]);
+    setMessages(prev => [...prev, { role: 'assistant', content, isError: true }]);
   };
 
   const selectAgent = (agent: WritingAgent) => {
@@ -197,7 +241,7 @@ export function AiAssistantPanel({
     });
   };
 
-  const sendToWritingAgent = async (userMessage: string) => {
+  const sendToWritingAgent = async (userMessage: string, references: DocumentMeta[]) => {
     const agent = selectedAgent;
     if (!agent) {
       return;
@@ -205,30 +249,19 @@ export function AiAssistantPanel({
     const generation = ++generationSeqRef.current;
     setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
     try {
-      const sessionId = await ensureWritingAgentSession({
-        agentId: agent.agentId,
-        ...(agentSessionRef.current ? { sessionId: agentSessionRef.current } : {}),
-        ...(activeDoc?.title ? { title: activeDoc.title } : {}),
-        sourceContextKind: activeDoc ? 'note' : 'document',
-        ...(activeDoc?.id ? { sourceContextId: activeDoc.id } : {}),
-      });
-      if (generation !== generationSeqRef.current) {
-        return;
-      }
-      agentSessionRef.current = sessionId;
-
-      const result = await streamWritingAgentTurn({
-        agentId: agent.agentId,
-        sessionId,
+      const result = await runKnowledgebaseAgentTurn({
+        agent,
+        surface: 'panel',
+        sessionId: agentSessionRef.current,
         message: userMessage,
-        ...(docContent || activeDoc?.title
-          ? {
-              context: {
-                ...(activeDoc?.title ? { title: activeDoc.title } : {}),
-                ...(docContent ? { content: docContent } : {}),
-              },
-            }
-          : {}),
+        document: {
+          documentId: activeDoc?.id ?? null,
+          ...(activeDoc?.title ? { title: activeDoc.title } : {}),
+          ...(docContent ? { content: docContent } : {}),
+          ...(references.length > 0
+            ? { references: references.map((reference) => reference.title) }
+            : {}),
+        },
       }, {
         onDelta: (delta) => {
           if (generation !== generationSeqRef.current) {
@@ -249,6 +282,7 @@ export function AiAssistantPanel({
           }));
         },
       });
+      agentSessionRef.current = result.sessionId;
       if (generation !== generationSeqRef.current) {
         return;
       }
@@ -271,6 +305,7 @@ export function AiAssistantPanel({
         content: message.content
           ? `${message.content}\n\n> ${errorText}`
           : errorText,
+        isError: message.content.length === 0,
       }));
     } finally {
       if (generation === generationSeqRef.current) {
@@ -279,54 +314,18 @@ export function AiAssistantPanel({
     }
   };
 
-  const handleDefaultSend = async (userMessage: string, currentRefs: DocumentMeta[]) => {
-    if (selectedAgent) {
-      await sendToWritingAgent(userMessage);
+  /**
+   * Every panel turn runs through the Agents app SDK. When no writing agent
+   * could be resolved, the panel fails closed with the typed unavailable error
+   * instead of silently switching to a non-agent Knowledgebase chat path.
+   */
+  const handleDefaultSend = async (userMessage: string, references: DocumentMeta[]) => {
+    if (!selectedAgent) {
+      setIsTyping(false);
+      appendRequestError(new KnowledgebaseAppError(KnowledgebaseErrorCodes.API_UNAVAILABLE_AGENTS));
       return;
     }
-
-    if (onSendMessage && workspaceMode === 'standard') {
-       onSendMessage(userMessage, currentRefs, setMessages, setIsTyping);
-       return;
-    }
-
-    const generation = ++generationSeqRef.current;
-    try {
-      const scope = resolveKnowledgebaseWorkspaceAiScope(workspaceMode, activeKbId);
-      const history = messages
-        .filter((entry) => !isBlank(entry.content))
-        .slice(-20)
-        .map((entry) => ({ role: entry.role, content: entry.content }));
-      const { result: responseText, toolCalls, citations } = await AIService.generateChatResponse(
-        userMessage,
-        docContent,
-        currentRefs.map((reference) => reference.title).join(','),
-        scope,
-        history,
-      );
-      if (generation !== generationSeqRef.current) {
-        return;
-      }
-      const resolvedToolCalls = toolCalls?.map((toolCall): McpToolCall => ({
-        ...toolCall,
-        status: toolCall.status ?? 'failed',
-      }));
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: responseText,
-        toolCalls: resolvedToolCalls,
-        citations,
-      }]);
-    } catch (error) {
-      if (generation !== generationSeqRef.current) {
-        return;
-      }
-      appendRequestError(error);
-    } finally {
-      if (generation === generationSeqRef.current) {
-        setIsTyping(false);
-      }
-    }
+    await sendToWritingAgent(userMessage, references);
   };
 
   const dispatchSend = (userMessage: string, currentRefs: DocumentMeta[]) => {
@@ -344,6 +343,10 @@ export function AiAssistantPanel({
     // assistant reply really stops instead of resuming after the user pressed stop.
     generationSeqRef.current += 1;
     setIsTyping(false);
+    // Drop the empty placeholder bubble a stop can leave behind.
+    setMessages(prev => prev.filter((message, index) => (
+      !(index === prev.length - 1 && message.role === 'assistant' && isBlank(message.content))
+    )));
   };
 
   const handleSend = async () => {
@@ -413,6 +416,7 @@ export function AiAssistantPanel({
     <div 
       className="flex flex-col bg-[#fafafa] dark:bg-[var(--color-kb-editor)] border-l border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] relative flex-shrink-0 shadow-[-8px_0_24px_-12px_rgba(0,0,0,0.08)] z-30"
       style={{ width: `${aiWidth}px` }}
+      data-testid="knowledgebase-pc-ai-panel"
     >
       {/* Resize Handle */}
       <div 
@@ -444,9 +448,6 @@ export function AiAssistantPanel({
         </button>
 
         <div className="flex items-center gap-1">
-          {!selectedAgent && (
-            <AiModelSelector variant="header" fallbackLabel={t('aiAssistant')} popoverPlacement="bottom" />
-          )}
           <button
             type="button"
             onClick={onClose} 
@@ -495,51 +496,51 @@ export function AiAssistantPanel({
 
                 <div className="h-px bg-zinc-100 dark:bg-[var(--color-kb-panel-border)]/50 my-4 relative z-10"></div>
                 <div className="space-y-3 relative z-10">
-                  <span className="text-[11px] font-extrabold text-indigo-500 dark:text-[var(--color-kb-text-muted)] tracking-wider flex items-center gap-1">
-                    <Sparkles size={12} strokeWidth={2.5} /> {selectedAgent
-                      ? t('writingAgentSuggestions', { defaultValue: '试试这样问' })
-                      : t('coreSkills', { ns: 'mcp' })}
-                  </span>
-                  <div className="flex flex-wrap gap-2.5">
-                    {selectedAgent ? (
-                      (selectedAgent.suggestedPrompts.length > 0
-                        ? selectedAgent.suggestedPrompts
-                        : [
-                            t('writingAgentDefaultPrompt', { defaultValue: '帮我续写当前文档' }),
-                            t('writingAgentDefaultPolish', { defaultValue: '润色选中的段落' }),
-                            t('writingAgentDefaultOutline', { defaultValue: '为这篇文档生成大纲' }),
-                          ]).map((prompt) => (
+                  {selectedAgent && (
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-extrabold text-indigo-500 dark:text-[var(--color-kb-text-muted)] tracking-wider flex items-center gap-1">
+                        <Sparkles size={12} strokeWidth={2.5} /> {t('writingAgentSuggestions', { defaultValue: '试试这样问' })}
+                      </span>
+                      <div className="flex flex-wrap gap-2.5">
+                        {(selectedAgent.suggestedPrompts.length > 0
+                          ? selectedAgent.suggestedPrompts
+                          : [
+                              t('writingAgentDefaultPrompt', { defaultValue: '帮我续写当前文档' }),
+                              t('writingAgentDefaultPolish', { defaultValue: '润色选中的段落' }),
+                              t('writingAgentDefaultOutline', { defaultValue: '为这篇文档生成大纲' }),
+                            ]).map((prompt) => (
+                          <button
+                            key={prompt}
+                            type="button"
+                            onClick={() => handleSuggestion(prompt)}
+                            disabled={isTyping}
+                            className="px-3.5 py-1.5 text-[12px] font-medium bg-[#fafafa] dark:bg-[var(--color-kb-editor)] border border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] text-zinc-600 dark:text-[var(--color-kb-text)] rounded-full transition-all hover:border-[var(--color-kb-accent)] hover:text-[var(--color-kb-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {prompt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-extrabold text-indigo-500 dark:text-[var(--color-kb-text-muted)] tracking-wider flex items-center gap-1">
+                      <Sparkles size={12} strokeWidth={2.5} /> {t('coreSkills', { ns: 'mcp' })}
+                    </span>
+                    <div className="flex flex-wrap gap-2.5">
+                      {KNOWLEDGEBASE_AGENT_CORE_SKILLS.map((skill) => (
                         <button
-                          key={prompt}
+                          key={skill.id}
                           type="button"
-                          onClick={() => handleSuggestion(prompt)}
+                          // Skills run as real agent turns against the open document;
+                          // they are disabled only while a turn is already streaming.
+                          onClick={() => handleSuggestion(t(skill.commandKey, { ns: 'mcp' }))}
                           disabled={isTyping}
-                          className="px-3.5 py-1.5 text-[12px] font-medium bg-[#fafafa] dark:bg-[var(--color-kb-editor)] border border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] text-zinc-600 dark:text-[var(--color-kb-text)] rounded-full transition-all hover:border-[var(--color-kb-accent)] hover:text-[var(--color-kb-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="px-3.5 py-1.5 text-[12px] font-bold bg-[#fafafa] dark:bg-[var(--color-kb-editor)] border border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] text-zinc-600 dark:text-[var(--color-kb-text)] rounded-full transition-all hover:border-[var(--color-kb-accent)] hover:text-[var(--color-kb-accent)] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {prompt}
+                          {t(skill.labelKey, { ns: 'mcp' })}
                         </button>
-                      ))
-                    ) : (
-                      [
-                        { label: t('chipStyles', { ns: 'mcp' }), cmd: t('quickStyles', { ns: 'mcp' }) },
-                        { label: t('chipHeadlines', { ns: 'mcp' }), cmd: t('quickHeadlines', { ns: 'mcp' }) },
-                        { label: t('chipInsert', { ns: 'mcp' }), cmd: t('quickInsert', { ns: 'mcp' }) },
-                        { label: t('chipDiagnose', { ns: 'mcp' }), cmd: t('quickDiagnose', { ns: 'mcp' }) },
-                        { label: t('chipRewrite', { ns: 'mcp' }), cmd: t('quickRewrite', { ns: 'mcp' }) }
-                      ].map((chip, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          // Quick-tool commands are not yet wired to a server capability; keep
-                          // the entry honest and disabled instead of invoking a guaranteed failure.
-                          disabled
-                          title={t('comingSoon', { ns: 'mcp', defaultValue: '即将上线' })}
-                          className="px-3.5 py-1.5 text-[12px] font-bold bg-[#fafafa] dark:bg-[var(--color-kb-editor)] border border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] text-zinc-400 dark:text-[var(--color-kb-text-muted)] rounded-full transition-all cursor-not-allowed opacity-70"
-                        >
-                          {chip.label}
-                        </button>
-                      ))
-                    )}
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -631,6 +632,26 @@ export function AiAssistantPanel({
                         </li>
                       ))}
                     </ul>
+                  </div>
+                )}
+                {onApplyAssistantText && msg.role === 'assistant' && !msg.isError && !isTyping && !isBlank(msg.content) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onApplyAssistantText(msg.content, 'insert')}
+                      data-testid="knowledgebase-pc-ai-apply-insert"
+                      className="rounded-md border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-editor)] px-2 py-1 text-[11px] font-medium text-[var(--color-kb-text)] transition-colors hover:border-[var(--color-kb-accent)] hover:text-[var(--color-kb-accent)]"
+                    >
+                      {t('applyInsertToDocument', { defaultValue: '插入到文档' })}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onApplyAssistantText(msg.content, 'replace')}
+                      data-testid="knowledgebase-pc-ai-apply-replace"
+                      className="rounded-md border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-editor)] px-2 py-1 text-[11px] font-medium text-[var(--color-kb-text)] transition-colors hover:border-[var(--color-kb-accent)] hover:text-[var(--color-kb-accent)]"
+                    >
+                      {t('applyReplaceSelection', { defaultValue: '替换选中' })}
+                    </button>
                   </div>
                 )}
              </div>

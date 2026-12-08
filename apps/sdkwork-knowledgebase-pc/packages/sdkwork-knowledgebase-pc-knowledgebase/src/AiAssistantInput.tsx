@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { isBlank } from '@sdkwork/utils';
-import { Send, Mic, Plus } from 'lucide-react';
+import { Send, Plus } from 'lucide-react';
 import { DocumentMeta } from './services/document';
 
 interface AiAssistantInputProps {
@@ -46,6 +46,7 @@ export function AiAssistantInput({
       <div className="flex flex-col bg-zinc-50/80 dark:bg-zinc-900/40 rounded-[6px] px-2 py-1.5 transition-all border border-zinc-200/80 dark:border-zinc-800/80 focus-within:border-zinc-300 dark:focus-within:border-zinc-700 focus-within:ring-1 focus-within:ring-zinc-200/50 dark:focus-within:ring-zinc-800/50 shadow-sm">
         <textarea
           ref={textareaRef}
+          data-testid="knowledgebase-pc-ai-input"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -66,14 +67,6 @@ export function AiAssistantInput({
           <div className="flex items-center gap-1.5">
             <button 
               type="button"
-              className="w-[26px] h-[26px] flex items-center justify-center rounded-[6px] text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/40 transition-all active:scale-95 cursor-pointer border-0 bg-transparent"
-              title={t('voiceInput', { defaultValue: '语音输入' })}
-            >
-              <Mic size={11} strokeWidth={1.8} />
-            </button>
-
-            <button 
-              type="button"
               onClick={() => setIsDocSelectorOpen(!isDocSelectorOpen)}
               className={`w-[26px] h-[26px] flex items-center justify-center rounded-[6px] transition-all cursor-pointer border-0 ${
                 isDocSelectorOpen || selectedReferences.length > 0 
@@ -86,6 +79,7 @@ export function AiAssistantInput({
             </button>
 
             <button 
+              data-testid="knowledgebase-pc-ai-send"
               disabled={!isTyping && isBlank(inputValue)}
               onClick={isTyping ? handleAbort : handleSend}
               className={`w-[26px] h-[26px] flex items-center justify-center rounded-[6px] transition-all flex-shrink-0 disabled:opacity-40 disabled:scale-100 active:scale-95 cursor-pointer border-0 ${

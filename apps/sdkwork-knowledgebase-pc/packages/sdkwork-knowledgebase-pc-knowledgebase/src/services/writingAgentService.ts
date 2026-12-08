@@ -43,6 +43,13 @@ export interface WritingAgent {
   code: string;
   name: string;
   description: string;
+  /**
+   * The agent's own management-profile system prompt. It is the agent
+   * definition the turn must carry, exactly as the official Agents clients do.
+   */
+  systemPrompt?: string;
+  /** Agent-level model id from the management profile. */
+  model?: string;
   iconName?: string;
   color?: string;
   suggestedPrompts: string[];
@@ -54,6 +61,8 @@ export interface WritingAgentDocumentContext {
   title?: string;
   content?: string;
   selectedText?: string;
+  /** Titles of other documents the user attached to this turn. */
+  references?: string[];
 }
 
 export interface WritingAgentTurnResult {
@@ -104,6 +113,8 @@ function toWritingAgent(record: AgentRecord): WritingAgent {
     code: record.code,
     name: record.displayName,
     description: record.description ?? '',
+    ...(profile?.systemPrompt ? { systemPrompt: profile.systemPrompt } : {}),
+    ...(profile?.model ? { model: profile.model } : {}),
     ...(profile?.iconName ? { iconName: profile.iconName } : {}),
     ...(profile?.color ? { color: profile.color } : {}),
     suggestedPrompts: profile?.suggestedPrompts ?? [],
@@ -220,48 +231,97 @@ export async function ensureWritingAgentSession(
 
 const MAX_CONTEXT_CHARS = 6_000;
 
-function buildSystemPrompt(context?: WritingAgentDocumentContext): string | undefined {
-  if (!context) {
-    return undefined;
+export interface WritingAgentTurnContext {
+  /**
+   * The agent's own management-profile system prompt. The Agents app API uses
+   * the request-level system prompt as the agent definition, exactly as the
+   * official Agents PC client does, so it must travel on every turn.
+   */
+  systemPrompt?: string;
+  /** Skill-slot instructions that gate the deliverable before it is returned. */
+  skillPrompt?: string;
+  /** The open document the turn is about. */
+  document?: WritingAgentDocumentContext;
+  /** Agent-level model id from the management profile. */
+  model?: string;
+}
+
+/**
+ * Compose the complete turn system prompt: agent definition, its skill gate,
+ * then the bounded open-document context.
+ *
+ * The document block is reference data. It never replaces the agent
+ * definition; both travel together so the model keeps its persona, standards,
+ * and pre-delivery checks while answering against the user's note.
+ */
+export function buildWritingAgentSystemPrompt(
+  context: WritingAgentTurnContext = {},
+): string | undefined {
+  const sections: string[] = [];
+  const agentPrompt = context.systemPrompt?.trim();
+  if (agentPrompt) {
+    sections.push(agentPrompt);
   }
-  const sections: string[] = [
-    '你正在 SDKWork 知识库的写作工作台中与用户协作。',
-    '用户当前打开的是知识库文档，你的回答要能直接用于该文档：保持与文档一致的语言、人称和文风。',
-  ];
-  if (typeof context.title === 'string' && !isBlank(context.title)) {
-    sections.push(`当前文档标题：${context.title.trim()}`);
+  const skillPrompt = context.skillPrompt?.trim();
+  if (skillPrompt) {
+    sections.push(`## 交付前质量检查\n${skillPrompt}`);
   }
-  if (typeof context.selectedText === 'string' && !isBlank(context.selectedText)) {
-    sections.push(
-      `用户选中的文本（优先处理这段内容）：\n${context.selectedText.trim().slice(0, MAX_CONTEXT_CHARS)}`,
-    );
+
+  const document = context.document;
+  if (document) {
+    const documentSections: string[] = [
+      '## 当前知识库文档上下文',
+      '以下内容来自用户当前打开的笔记，仅作为参考，不要全文复述。',
+    ];
+    if (typeof document.title === 'string' && !isBlank(document.title)) {
+      documentSections.push(`当前文档标题：${document.title.trim()}`);
+    }
+    if (typeof document.selectedText === 'string' && !isBlank(document.selectedText)) {
+      documentSections.push(
+        `用户选中的文本（优先处理这段内容）：\n${document.selectedText.trim().slice(0, MAX_CONTEXT_CHARS)}`,
+      );
+    }
+    if (typeof document.content === 'string' && !isBlank(document.content)) {
+      documentSections.push(
+        `当前文档正文（节选）：\n${document.content.trim().slice(0, MAX_CONTEXT_CHARS)}`,
+      );
+    }
+    const references = (document.references ?? [])
+      .map((title) => title.trim())
+      .filter((title) => title.length > 0)
+      .slice(0, 20);
+    if (references.length > 0) {
+      documentSections.push(`用户引入的参考文档：${references.join('、')}`);
+    }
+    if (documentSections.length > 2) {
+      sections.push(documentSections.join('\n'));
+    }
   }
-  if (typeof context.content === 'string' && !isBlank(context.content)) {
-    sections.push(
-      `当前文档全文（节选，仅作上下文参考，不要全文复述）：\n${context.content.trim().slice(0, MAX_CONTEXT_CHARS)}`,
-    );
-  }
+
   sections.push('需要写入或修改知识库笔记时，调用已授权的 MCP 工具，并在回答中说明改动位置。');
-  return sections.join('\n\n');
+  return sections.length > 0 ? sections.join('\n\n') : undefined;
 }
 
 export function buildWritingAgentTurnBody(
   message: string,
-  context?: WritingAgentDocumentContext,
+  context: WritingAgentTurnContext = {},
 ): CreateAgentTurnRequest {
   const content = message.trim();
-  const systemPrompt = buildSystemPrompt(context);
+  const systemPrompt = buildWritingAgentSystemPrompt(context);
+  const model = context.model?.trim();
   const requestId = `kb-writing-turn-${uuid()}`;
   const payloadHash = `sha256:${sha256Hash(JSON.stringify({
     content,
     contentType: 'text/markdown',
     systemPrompt: systemPrompt ?? '',
+    requestedModelId: model ?? '',
   }))}`;
   return {
     content,
     contentType: 'text/markdown',
     turnMode: 'interactive',
     ...(systemPrompt ? { systemPrompt } : {}),
+    ...(model ? { requestedModelId: model } : {}),
     idempotencyKey: requestId,
     payloadHash,
     clientRequestId: requestId,
@@ -328,6 +388,12 @@ export async function streamWritingAgentTurn(
     sessionId: string;
     message: string;
     context?: WritingAgentDocumentContext;
+    /** Agent definition (management-profile system prompt). */
+    systemPrompt?: string;
+    /** Skill-slot pre-delivery check instructions. */
+    skillPrompt?: string;
+    /** Agent-level model id. */
+    model?: string;
   },
   handlers: WritingAgentTurnHandlers = {},
   client: SdkworkAgentsAppClient = agentsClient(),
@@ -340,7 +406,12 @@ export async function streamWritingAgentTurn(
     client,
     input.agentId,
     input.sessionId,
-    buildWritingAgentTurnBody(input.message, input.context),
+    buildWritingAgentTurnBody(input.message, {
+      systemPrompt: input.systemPrompt,
+      skillPrompt: input.skillPrompt,
+      document: input.context,
+      model: input.model,
+    }),
     {
       onDelta: handlers.onDelta,
       onReasoning: handlers.onReasoning,

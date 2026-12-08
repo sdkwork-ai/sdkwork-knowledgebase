@@ -15,6 +15,7 @@ const CodeEditorPanel = lazy(() =>
 import { useHydratedViewerDocument } from './hooks/useHydratedViewerDocument';
 import { AiAssistantPanel } from './AiAssistantPanel';
 import { AssetLibraryModal } from './components/AssetLibraryModal';
+import { applyAssistantTextToEditor } from './services/editorAgentApplication';
 import { sanitizeEditorHtml } from '@sdkwork/sdkwork-knowledgebase-pc-commons/htmlSanitizer';
 import {
   isKnowledgebaseWorkspaceAiEnabled,
@@ -167,6 +168,17 @@ export function EditorPanel({
         console.error('Failed to insert HTML to editor:', e);
       }
     }
+  };
+
+  /**
+   * Apply one assistant reply to the live document.
+   *
+   * Replies are Markdown, so they are converted and sanitized first. `insert`
+   * collapses the current selection and appends at its end; `replace` hands the
+   * selection to TipTap so the selected range is rewritten in place.
+   */
+  const applyAssistantText = (text: string, mode: 'insert' | 'replace') => {
+    applyAssistantTextToEditor(activeEditor, text, mode);
   };
 
   useEffect(() => {
@@ -400,6 +412,7 @@ export function EditorPanel({
                       onTitleChange={(newTitle) => onTitleChange?.(activeDoc.id, newTitle)}
                       onEditorReady={setActiveEditor}
                       kbId={activeKb?.id}
+                      docId={activeDoc.id}
                       workspaceMode={workspaceMode}
                       parentFolderId={activeDoc.parentId}
                       autoFocusTitle={autoFocusTitle}
@@ -445,6 +458,7 @@ export function EditorPanel({
                         onTitleChange={(newTitle) => onTitleChange?.(activeDoc.id, newTitle)}
                         onEditorReady={setActiveEditor}
                         kbId={activeKb?.id}
+                        docId={activeDoc.id}
                         workspaceMode={workspaceMode}
                         parentFolderId={activeDoc.parentId}
                         autoFocusTitle={autoFocusTitle}
@@ -549,6 +563,7 @@ export function EditorPanel({
             activeKbId={activeKb?.id}
             headerHeightClass="h-[40px]"
             workspaceMode={workspaceMode}
+            onApplyAssistantText={applyAssistantText}
           />
         )}
       </div>

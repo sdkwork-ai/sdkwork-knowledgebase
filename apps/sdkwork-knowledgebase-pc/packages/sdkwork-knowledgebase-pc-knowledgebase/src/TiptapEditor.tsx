@@ -10,6 +10,7 @@ import { Markdown } from 'tiptap-markdown';
 import { Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isBlank } from '@sdkwork/utils';
+import { marked } from 'marked';
 import { WechatAppletModal } from './components/WechatAppletModal';
 import { UniversalToolbar, UniversalToolbarGroup } from './components/UniversalToolbar';
 import { DropdownItem, DropdownDivider } from './components/InsertToolsMenu';
@@ -17,7 +18,14 @@ import { WechatMiniprogram } from './extensions/WechatMiniprogram';
 import { Audio } from './extensions/Audio';
 import { Video as VideoExtension } from './extensions/Video';
 import { EditorBubbleMenu } from './EditorBubbleMenu';
-import { AIService } from './services/ai';
+import {
+  buildEditorAgentMessage,
+  extractEditableAgentText,
+  loadWritingAgentCatalog,
+  resolveEditorWritingAgent,
+  runKnowledgebaseAgentTurn,
+  type KnowledgebaseEditorAction,
+} from './services/knowledgebaseAgentRuntime';
 import { DocumentService } from './services/document';
 import { toastKnowledgebaseError } from './components/ui/toastKnowledgebaseError';
 import './components/ui/toast-manager';
@@ -28,7 +36,6 @@ import { resolveDriveNodeDownloadUrl } from './services/knowledgeDriveMediaServi
 import type { ReactKeyedComponentProps } from '@sdkwork/sdkwork-knowledgebase-pc-commons/reactKeyedProps';
 import {
   isKnowledgebaseWorkspaceAiEnabled,
-  resolveKnowledgebaseWorkspaceAiScope,
   type KnowledgebaseWorkspaceMode,
 } from './workspaceMode';
 
@@ -50,6 +57,8 @@ export interface TiptapEditorProps extends ReactKeyedComponentProps {
   onVideoGallery?: () => void;
   toolbarConfig?: UniversalToolbarGroup[];
   kbId?: string | null;
+  /** Server document id; keys the per-note agent session. */
+  docId?: string | null;
   parentFolderId?: string | null;
   workspaceMode?: KnowledgebaseWorkspaceMode;
 }
@@ -116,13 +125,46 @@ const StyleGlobalExtension = Extension.create({
   }
 });
 
+const EDITOR_ACTIONS: ReadonlySet<KnowledgebaseEditorAction> = new Set([
+  'polish',
+  'continue',
+  'summarize',
+  'translate',
+  'explain',
+  'fix_grammar',
+  'shorten',
+  'expand',
+  'brainstorm',
+  'custom',
+]);
+
+function toEditorAction(action: string): KnowledgebaseEditorAction {
+  return EDITOR_ACTIONS.has(action as KnowledgebaseEditorAction)
+    ? action as KnowledgebaseEditorAction
+    : 'custom';
+}
+
+/**
+ * Agent answers are Markdown. The editor always stores HTML in the live
+ * document (Markdown documents are serialized on update), so the answer is
+ * converted before insertion instead of being pasted as literal Markdown.
+ */
+function agentMarkdownToEditorHtml(markdown: string): string {
+  try {
+    const html = marked.parse(markdown, { async: false }) as string;
+    return sanitizeEditorHtml(html);
+  } catch {
+    return sanitizeEditorHtml(markdown);
+  }
+}
+
 export function TiptapEditor({
   initialContent, mode = 'richtext', onChange, onEditorReady, docTitle = '', onTitleChange, hideTitle = false,
   autoFocusTitle = false,
   onOpenImageGallery, onWechatScan, onOpenAiImage, onAudioGallery, onVideoGallery, toolbarConfig,
-  kbId, parentFolderId, workspaceMode = 'standard',
+  kbId, docId = null, parentFolderId, workspaceMode = 'standard',
 }: TiptapEditorProps) {
-  const { t } = useTranslation('editor');
+  const { t, i18n } = useTranslation('editor');
   const { t: tErrors } = useTranslation('errors');
   const aiEnabled = isKnowledgebaseWorkspaceAiEnabled(workspaceMode);
   const isEphemeralFixedWorkspace = workspaceMode === 'ephemeral-fixed';
@@ -433,17 +475,48 @@ export function TiptapEditor({
       }
       return;
     }
-    
-    setAiLoading(true);
+
     const selection = editor.state.selection;
-    const text = editor.state.doc.textBetween(selection.from, selection.to) || editor.getText();
-    const context = editor.getText();
-    
+    const selectedText = selection.empty
+      ? ''
+      : editor.state.doc.textBetween(selection.from, selection.to, '\n');
+    const range = { from: selection.from, to: selection.to };
+    const docVersion = editor.state.doc.content.size;
+
+    setAiLoading(true);
     try {
-      const scope = resolveKnowledgebaseWorkspaceAiScope(workspaceMode, kbId);
-      const result = await AIService.handleAIAction(action, text, context, customPrompt, scope);
-      const safeResult = mode === 'markdown' ? result : sanitizeEditorHtml(result);
-      editor.commands.insertContent(safeResult);
+      const agents = await loadWritingAgentCatalog();
+      const agent = resolveEditorWritingAgent(agents);
+      if (!agent) {
+        throwKnowledgebaseError(KnowledgebaseErrorCodes.API_UNAVAILABLE_AGENTS);
+      }
+      const outcome = await runKnowledgebaseAgentTurn({
+        agent,
+        surface: 'editor',
+        message: buildEditorAgentMessage(toEditorAction(action), {
+          selectedText,
+          customPrompt,
+          locale: i18n.language,
+        }),
+        document: {
+          documentId: docId,
+          title: docTitle || title,
+          content: editor.getText(),
+        },
+      });
+      const editable = extractEditableAgentText(outcome.content);
+      if (isBlank(editable)) {
+        return;
+      }
+      const content = agentMarkdownToEditorHtml(editable);
+      // Positions captured before the request are only valid while the document
+      // is unchanged. If the user edited meanwhile, insert at the live cursor
+      // instead of overwriting a shifted range.
+      if (editor.state.doc.content.size === docVersion) {
+        editor.chain().focus().insertContentAt(range, content).run();
+      } else {
+        editor.chain().focus().insertContent(content).run();
+      }
     } catch (e: unknown) {
       toastKnowledgebaseError(e, tErrors);
     } finally {
@@ -469,15 +542,23 @@ export function TiptapEditor({
       dropdownContent: (
         <>
           <DropdownItem onClick={() => fileInputRef.current?.click()} text={t('uploadLocalImage')} />
-          <DropdownItem onClick={() => onOpenImageGallery?.()} text={t('selectFromImageGallery')} />
-          <DropdownItem onClick={() => onWechatScan?.()} text={t('wechatScanUpload')} />
-          <DropdownDivider />
-          <DropdownItem 
-             onClick={() => onOpenAiImage?.()} 
-             icon={<Sparkles size={11} className="text-amber-500 animate-pulse" />} 
-             text={t('aiImageGen')} 
-             highlighted 
-          />
+          {onOpenImageGallery && (
+            <DropdownItem onClick={() => onOpenImageGallery()} text={t('selectFromImageGallery')} />
+          )}
+          {onWechatScan && (
+            <DropdownItem onClick={() => onWechatScan()} text={t('wechatScanUpload')} />
+          )}
+          {onOpenAiImage && (
+            <>
+              <DropdownDivider />
+              <DropdownItem
+                onClick={() => onOpenAiImage()}
+                icon={<Sparkles size={11} className="text-amber-500 animate-pulse" />}
+                text={t('aiImageGen')}
+                highlighted
+              />
+            </>
+          )}
         </>
       )
     },

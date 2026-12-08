@@ -15,10 +15,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import {
-  listWritingAgents,
-  type WritingAgent,
-} from './services/writingAgentService';
+import { loadWritingAgentCatalog } from './services/knowledgebaseAgentRuntime';
+import type { WritingAgent } from './services/writingAgentService';
 import { resolveUserFacingErrorMessage, type ErrorTranslateFn } from 'sdkwork-knowledgebase-pc-core';
 
 export interface AgentSelectorModalProps {
@@ -56,11 +54,11 @@ export function AgentSelectorModal({ onClose, onSelect }: AgentSelectorModalProp
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const loadAgents = useCallback(async () => {
+  const loadAgents = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMessage(null);
     try {
-      setAgents(await listWritingAgents());
+      setAgents(await loadWritingAgentCatalog({ forceRefresh }));
     } catch (error) {
       setErrorMessage(resolveUserFacingErrorMessage(error, t as unknown as ErrorTranslateFn));
     } finally {
@@ -152,7 +150,7 @@ export function AgentSelectorModal({ onClose, onSelect }: AgentSelectorModalProp
               <p className="max-w-sm text-sm leading-6 text-[var(--color-kb-text-muted)]">{errorMessage}</p>
               <button
                 type="button"
-                onClick={() => void loadAgents()}
+                onClick={() => void loadAgents(true)}
                 className="rounded-lg border border-[var(--color-kb-panel-border)] px-3.5 py-1.5 text-sm text-[var(--color-kb-text)] transition-colors hover:bg-[var(--color-kb-panel-hover)]"
               >
                 {t('retry', { ns: 'common', defaultValue: '重试' })}

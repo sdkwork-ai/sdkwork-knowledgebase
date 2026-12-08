@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Editor } from '@tiptap/core';
 import {
   CloudOff,
   FileText,
@@ -8,6 +9,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
@@ -17,8 +19,10 @@ import {
   readRegisteredSpaces,
   type ErrorTranslateFn,
 } from 'sdkwork-knowledgebase-pc-core';
+import { useLocalStorage } from '@sdkwork/sdkwork-knowledgebase-pc-commons';
 
 import { DocumentService } from './services/document';
+import type { DocumentMeta } from './services/document';
 import { getDocumentContent } from './services/knowledgebaseDocumentApiBridge';
 import { listSpaceNotes, type KnowledgeNoteSummary } from './services/knowledgeNotesListService';
 import { isDocumentConflictError } from './services/documentConflict';
@@ -32,6 +36,8 @@ import { toastKnowledgebaseError } from './components/ui/toastKnowledgebaseError
 import { toast } from './components/ui/toast-manager';
 import { buildUniqueNoteTitle } from './utils/noteTitle';
 import { TiptapEditor } from './TiptapEditor';
+import { AiAssistantPanel } from './AiAssistantPanel';
+import { applyAssistantTextToEditor } from './services/editorAgentApplication';
 
 interface NoteEditorState {
   id: string;
@@ -108,6 +114,38 @@ export function NotesWorkspace() {
   const [contentLoadState, setContentLoadState] = useState<NoteContentLoadState>('empty');
   const [contentLoadRetryToken, setContentLoadRetryToken] = useState(0);
   const [focusTitleNoteId, setFocusTitleNoteId] = useState<string | null>(null);
+  // The new-note editor ships the same agent conversation surface as the
+  // knowledge-base editor: open by default, backed by the mounted Tiptap
+  // instance, and scoped to the active note.
+  const [isAiPanelOpen, setIsAiPanelOpen] = useState(true);
+  const [tiptapEditor, setTiptapEditor] = useState<Editor | null>(null);
+  const [aiWidth, setAiWidth] = useLocalStorage('app-notes-ai-width', 400);
+  const [isDraggingAi, setIsDraggingAi] = useState(false);
+
+  useEffect(() => {
+    if (!isDraggingAi) {
+      return undefined;
+    }
+    const handleMouseMove = (event: MouseEvent) => {
+      const nextWidth = window.innerWidth - event.clientX;
+      if (nextWidth > 280 && nextWidth < 800) {
+        setAiWidth(Math.round(nextWidth));
+      }
+    };
+    const handleMouseUp = () => {
+      setIsDraggingAi(false);
+    };
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [isDraggingAi, setAiWidth]);
 
   // Resolve the working knowledge base: the stored active KB first, then the
   // first personal KB, so the workspace is self-sufficient on first launch.
@@ -305,6 +343,46 @@ export function NotesWorkspace() {
     [activeId, autosave],
   );
 
+  const activeNoteDoc = useMemo<DocumentMeta | null>(
+    () => (editor
+      ? {
+          id: editor.id,
+          title: editor.title,
+          type: 'richtext',
+          updatedAt: '',
+          author: '',
+          kbId,
+        }
+      : null),
+    [editor, kbId],
+  );
+
+  // Other notes become attachable references for the agent turn, mirroring the
+  // document context selector of the knowledge-base assistant panel.
+  const referenceDocs = useMemo<DocumentMeta[]>(
+    () => notes
+      .filter((note) => note.id !== editor?.id)
+      .map((note) => ({
+        id: note.id,
+        title: note.title,
+        type: note.mimeType === 'text/markdown' ? 'markdown' : 'richtext',
+        updatedAt: '',
+        author: '',
+        kbId,
+      })),
+    [notes, editor?.id, kbId],
+  );
+
+  /**
+   * Apply one assistant reply to the open note.
+   *
+   * Replies are Markdown; the note stores HTML. `insert` appends after the
+   * current selection, `replace` rewrites the selected range in place.
+   */
+  const applyAssistantText = useCallback((text: string, mode: 'insert' | 'replace') => {
+    applyAssistantTextToEditor(tiptapEditor, text, mode);
+  }, [tiptapEditor]);
+
   const handleCreateNote = async () => {
     if (!kbId) return;
     try {
@@ -363,6 +441,21 @@ export function NotesWorkspace() {
           </h1>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsAiPanelOpen((open) => !open)}
+            disabled={!editor}
+            title={t('notesAiAssistant')}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition-colors active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none ${
+              isAiPanelOpen
+                ? 'border-[var(--color-kb-accent)]/40 bg-[var(--color-kb-panel-active)] text-[var(--color-kb-accent)]'
+                : 'border-[var(--color-kb-panel-border)] text-[var(--color-kb-text)] hover:bg-[var(--color-kb-panel-hover)]'
+            }`}
+            data-testid="knowledgebase-pc-notes-ai"
+          >
+            <Sparkles size={13} />
+            {t('notesAiAssistant')}
+          </button>
           <SaveStatusPill
             status={autosave.status}
             lastSavedAt={autosave.lastSavedAt}
@@ -509,7 +602,9 @@ export function NotesWorkspace() {
               onChange={handleContentChange}
               docTitle={editor.title}
               onTitleChange={handleTitleChange}
+              onEditorReady={setTiptapEditor}
               kbId={kbId || null}
+              docId={editor.id}
               autoFocusTitle={editor.id === focusTitleNoteId}
             />
           ) : (
@@ -524,6 +619,22 @@ export function NotesWorkspace() {
             </div>
           )}
         </div>
+
+        {isAiPanelOpen && activeNoteDoc && (
+          <AiAssistantPanel
+            aiWidth={aiWidth}
+            isDraggingAi={isDraggingAi}
+            onMouseDownDrag={() => setIsDraggingAi(true)}
+            onClose={() => setIsAiPanelOpen(false)}
+            docContent={editor?.content ?? ''}
+            docs={referenceDocs}
+            activeDoc={activeNoteDoc}
+            activeKbId={kbId}
+            headerHeightClass="h-[52px]"
+            workspaceMode="standard"
+            onApplyAssistantText={applyAssistantText}
+          />
+        )}
       </div>
     </div>
   );

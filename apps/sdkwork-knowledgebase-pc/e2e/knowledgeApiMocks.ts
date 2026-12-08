@@ -23,6 +23,37 @@ export const E2E_SOURCE_DOCUMENT = {
 export const E2E_SESSION_STORAGE_KEY = 'sdkwork-knowledgebase-pc-session';
 export const E2E_SPACE_REGISTRY_KEY = 'sdkwork.knowledgebase.spaces.v1.1';
 
+/** Writing agent returned by the mocked Agents app API. */
+export const E2E_WRITING_AGENT = {
+  id: '366300000000000059',
+  agentId: 'agent.writing.article.writer',
+  tenantId: '1',
+  organizationId: '0',
+  ownerUserId: '42',
+  code: 'writing-article-writer',
+  displayName: 'E2E Article Writer',
+  description: 'E2E writing agent',
+  manifest: { domain: 'writing' },
+  managementProfile: {
+    categoryId: 'writing',
+    systemPrompt: 'E2E AGENT DEFINITION',
+    model: 'model.e2e',
+    suggestedPrompts: ['Continue the note'],
+    welcomeMessage: 'E2E agent welcome.',
+  },
+  implementationType: 'sdkwork-native',
+  status: 'active',
+  visibility: 'public',
+  tags: [],
+  allowedRoleCodes: [],
+  version: '0',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+/** Final assistant text produced by the mocked streamed turn. */
+export const E2E_WRITING_REPLY = 'E2E reply from the agent.';
+
 export interface E2eMockTelemetry {
   ingestPayloads: string[];
   createdDocumentIds: number[];
@@ -126,6 +157,90 @@ function sdkworkProblem(
       traceId: E2E_TRACE_ID,
     }),
   });
+}
+
+async function handleAgentsRoute(route: Route): Promise<void> {
+  const request = route.request();
+  const url = new URL(request.url());
+  const pathname = url.pathname;
+  const method = request.method().toUpperCase();
+
+  if (method === 'GET' && pathname.endsWith('/ai/agents')) {
+    await sdkworkData(route, 200, {
+      items: [E2E_WRITING_AGENT],
+      pageInfo: { mode: 'offset', nextCursor: null, hasMore: false },
+    });
+    return;
+  }
+  if (method === 'GET' && /\/ai\/agents\/[^/]+$/.test(pathname)) {
+    await sdkworkItem(route, 200, E2E_WRITING_AGENT);
+    return;
+  }
+  if (method === 'GET' && pathname.endsWith('/toolkit')) {
+    await sdkworkItem(route, 200, {
+      agentId: E2E_WRITING_AGENT.agentId,
+      tools: [],
+      skills: [],
+      assembledSystemPrompt: 'E2E SKILL GATE',
+    });
+    return;
+  }
+  if (method === 'POST' && pathname.endsWith('/sessions')) {
+    await sdkworkItem(route, 201, {
+      sessionId: 'e2e-writing-session',
+      agentId: E2E_WRITING_AGENT.agentId,
+      status: 'active',
+      title: 'E2E note',
+      itemCount: '0',
+      lastItemSequence: '0',
+      version: '0',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    return;
+  }
+  if (method === 'GET' && /\/sessions\/[^/]+$/.test(pathname)) {
+    await sdkworkItem(route, 200, {
+      sessionId: 'e2e-writing-session',
+      agentId: E2E_WRITING_AGENT.agentId,
+      status: 'active',
+      version: '0',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    return;
+  }
+  if (method === 'POST' && pathname.endsWith('/turns')) {
+    const body = request.postDataJSON() as { content?: string } | null;
+    const frames = [
+      `data: ${JSON.stringify({ eventType: 'delta', delta: 'E2E reply ' })}\n\n`,
+      `data: ${JSON.stringify({ eventType: 'delta', delta: 'from the agent.' })}\n\n`,
+      `data: ${JSON.stringify({
+        eventType: 'completion',
+        response: {
+          data: {
+            item: {
+              items: [
+                { itemId: 'e2e-user-item', kind: 'user_input', content: body?.content ?? '' },
+                { itemId: 'e2e-assistant-item', kind: 'assistant_output', content: E2E_WRITING_REPLY },
+              ],
+              citations: [],
+            },
+          },
+        },
+      })}\n\n`,
+    ].join('');
+    await route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames });
+    return;
+  }
+
+  await sdkworkProblem(
+    route,
+    501,
+    50001,
+    'E2E Agents route not implemented',
+    `${method} ${pathname} has no Agents E2E mock.`,
+  );
 }
 
 function createMockState(telemetry?: E2eMockTelemetry) {
@@ -507,6 +622,10 @@ export async function mockKnowledgebaseAppApi(
       'E2E route not implemented',
       `${request.method().toUpperCase()} ${url.pathname} has no E2E mock.`,
     );
+  });
+
+  await page.route('**/app/v3/api/ai/agents**', async (route) => {
+    await handleAgentsRoute(route);
   });
 
   await page.route('**/app/v3/api/knowledge/**', async (route) => {

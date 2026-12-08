@@ -348,5 +348,8 @@
   "toolQa": "Q&A",
   "toolAd": "Revenue Ad",
   "toolCard": "Account Card",
-  "toolGifts": "Gifts"
+  "toolGifts": "Gifts",
+  "applyInsertToDocument": "Insert into document",
+  "applyReplaceSelection": "Replace selection",
+  "aiOperations": "AI operations"
 }

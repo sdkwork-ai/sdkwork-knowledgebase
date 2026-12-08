@@ -65,14 +65,21 @@ describe('MCP agent execution boundary', () => {
     expect(source).toContain('KnowledgebaseErrorCodes.API_UNAVAILABLE_SDK');
   });
 
-  it('makes the direct UI consumer surface real errors without timer simulations', () => {
+  it('routes every panel turn and mounted core skill through the agents SDK', () => {
     const source = readSource('../AiAssistantPanel.tsx');
 
     expect(source).toContain('resolveUserFacingErrorMessage');
-    // Quick-tool chips are honestly disabled (no fabricated success, no guaranteed
-    // failure path): the panel must not invoke the unavailable MCP service at all.
+    // The mounted skills are real agent turns against the open document; the
+    // panel must never fall back to a local rule engine or a fabricated success.
+    expect(source).toContain('KNOWLEDGEBASE_AGENT_CORE_SKILLS');
+    expect(source).toContain('runKnowledgebaseAgentTurn');
+    expect(source).toContain("surface: 'panel'");
+    // The panel has no knowledge-chat fallback: without an agent it fails closed
+    // with the typed unavailable error instead of calling a second AI path.
+    expect(source).toContain('KnowledgebaseErrorCodes.API_UNAVAILABLE_AGENTS');
+    expect(source).not.toContain('AIService');
+    expect(source).not.toContain('generateChatResponse');
     expect(source).not.toContain('McpAgentService.processUserQuery');
-    expect(source).toContain('comingSoon');
     expect(source).not.toMatch(
       /shouldUseKnowledgebaseDemoFallback|status:\s*'success'|<insert_to_note>|setTimeout|setInterval/,
     );

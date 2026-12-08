@@ -348,5 +348,8 @@
   "toolQa": "问答",
   "toolAd": "收入变现",
   "toolCard": "账号名片",
-  "toolGifts": "礼物"
+  "toolGifts": "礼物",
+  "applyInsertToDocument": "插入到文档",
+  "applyReplaceSelection": "替换选中",
+  "aiOperations": "AI 操作"
 }

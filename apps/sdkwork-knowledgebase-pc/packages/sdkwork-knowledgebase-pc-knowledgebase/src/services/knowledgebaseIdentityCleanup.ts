@@ -7,6 +7,7 @@ import {
 import { invalidateKnowledgeBrowserNodeCache } from './knowledgeBrowserListService';
 import { forgetKnowledgeSpaceKnowledgeMode } from './knowledgeSpaceKnowledgeMode';
 import { forgetSpaceAgentProfileInFlight } from './knowledgeSpaceSettingsService';
+import { resetKnowledgebaseAgentRuntimeState } from './knowledgebaseAgentRuntime';
 import { clearKnowledgebaseTabCacheForIdentity } from './tabService';
 
 let disposePreviousRegistration: (() => void) | null = null;
@@ -24,6 +25,7 @@ function handleKnowledgebaseIdentityChange(change: KnowledgebaseIdentityChange):
   invalidateKnowledgeBrowserNodeCache();
   forgetKnowledgeSpaceKnowledgeMode();
   forgetSpaceAgentProfileInFlight();
+  resetKnowledgebaseAgentRuntimeState();
   clearKnowledgebaseTabCacheForIdentity(change.previous);
 }
 
@@ -58,5 +60,6 @@ export function clearKnowledgebaseDerivedCachesForIdentity(identity?: Knowledgeb
   invalidateKnowledgeBrowserNodeCache();
   forgetKnowledgeSpaceKnowledgeMode();
   forgetSpaceAgentProfileInFlight();
+  resetKnowledgebaseAgentRuntimeState();
   clearKnowledgebaseTabCacheForIdentity(identity);
 }

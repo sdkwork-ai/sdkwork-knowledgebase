@@ -23,6 +23,7 @@ import { AiAssistantPanel } from './AiAssistantPanel';
 
 import { sanitizeEditorHtml } from '@sdkwork/sdkwork-knowledgebase-pc-commons/htmlSanitizer';
 import { TiptapEditor } from './TiptapEditor';
+import { applyAssistantTextToEditor } from './services/editorAgentApplication';
 import { WechatArticleSettings } from './WechatArticleSettings';
 import { WechatPreviewModal } from './WechatPreviewModal';
 import { WechatSendPreviewModal } from './WechatSendPreviewModal';
@@ -46,11 +47,17 @@ import { WechatPublishModal } from './components/WechatPublishModal';
 import { ExtractCoverFromBodyModal } from './components/ExtractCoverFromBodyModal';
 
 import { WechatService, OfficialAccount, WechatArticle } from './services/wechat';
-import { AIService } from './services/ai';
+import {
+  extractEditableAgentText,
+  loadWritingAgentCatalog,
+  resolveEditorWritingAgent,
+  runKnowledgebaseAgentTurn,
+} from './services/knowledgebaseAgentRuntime';
 
 import { toast } from './components/ui/toast-manager';
 import { toastKnowledgebaseError } from './components/ui/toastKnowledgebaseError';
 import { useLocalStorage } from '@sdkwork/sdkwork-knowledgebase-pc-commons';
+import { isBlank } from '@sdkwork/utils';
 
 export interface WechatPublishPageProps {
   documents?: DocumentMeta[];
@@ -229,7 +236,7 @@ export function WechatPublishPage({ documents: defaultDocuments = [], onClose }:
           defaultValue: '标题不能超过 32 个字（微信图文限制）。',
         });
       }
-      if (!content.trim()) {
+      if (isBlank(content)) {
         return t('wechatIssueContentRequired', {
           defaultValue: '文章正文为空，微信图文需要正文内容。',
         });
@@ -239,7 +246,7 @@ export function WechatPublishPage({ documents: defaultDocuments = [], onClose }:
           defaultValue: '正文超过 2 万个字符，微信图文无法接收。',
         });
       }
-      if (requireCover && !(article.cover || '').trim()) {
+      if (requireCover && isBlank(article.cover)) {
         return t('wechatIssueCoverRequired', {
           defaultValue: '请先设置封面图，微信图文必须有封面。',
         });
@@ -514,6 +521,14 @@ export function WechatPublishPage({ documents: defaultDocuments = [], onClose }:
     }
   };
 
+  /**
+   * Apply one assistant reply to the article editor. The editor's own onChange
+   * writes the new body back to the selected article.
+   */
+  const applyAssistantText = (text: string, mode: 'insert' | 'replace') => {
+    applyAssistantTextToEditor(activeEditor, text, mode);
+  };
+
   const insertImageInputRef = useRef<HTMLInputElement>(null);
 void (useRef<HTMLInputElement>(null));
   const handleInsertImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -691,7 +706,7 @@ void (useRef<HTMLInputElement>(null));
         break;
       }
       case 'html': {
-        if (widgetHtml.trim()) {
+        if (!isBlank(widgetHtml)) {
           insertHtmlToEditor(widgetHtml);
         }
         break;
@@ -936,12 +951,32 @@ void (useRef<HTMLInputElement>(null));
     if (!selectedArticle) return;
     setIsRewritingStreaming(true);
     try {
-      await AIService.streamRewrite(selectedArticle.content || '', (chunk) => {
-        updateSelectedArticle({ content: chunk });
-        if (activeEditor) {
-          activeEditor.commands.setContent(chunk);
-        }
+      const agents = await loadWritingAgentCatalog();
+      const agent = resolveEditorWritingAgent(agents);
+      if (!agent) {
+        throw new KnowledgebaseAppError(KnowledgebaseErrorCodes.API_UNAVAILABLE_AGENTS);
+      }
+      const outcome = await runKnowledgebaseAgentTurn({
+        agent,
+        surface: 'wechat',
+        message:
+          '请对当前公众号文章做全文润色重写：保留事实、观点和作者语气，改善结构、表达与节奏，'
+          + '只输出可直接替换正文的 Markdown 正文，不要解释、不要代码围栏。',
+        document: {
+          documentId: selectedArticle.id,
+          title: selectedArticle.title,
+          content: selectedArticle.content,
+        },
       });
+      const editable = extractEditableAgentText(outcome.content);
+      if (!editable) {
+        return;
+      }
+      const rewritten = sanitizeEditorHtml(marked.parse(editable, { async: false }) as string);
+      updateSelectedArticle({ content: rewritten });
+      if (activeEditor) {
+        activeEditor.commands.setContent(rewritten);
+      }
       toast.success(t('rewriteSuccess'));
     } catch (e) {
       console.error(e);
@@ -1399,6 +1434,7 @@ void (useRef<HTMLInputElement>(null));
               docs={documents}
               activeDoc={documents.find((d: any) => d.id === selectedArticle?.id)}
               selectedArticle={selectedArticle}
+              onApplyAssistantText={applyAssistantText}
             />
           </div>
         )}

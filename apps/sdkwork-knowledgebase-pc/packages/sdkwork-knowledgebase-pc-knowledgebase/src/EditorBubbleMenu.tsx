@@ -72,7 +72,7 @@ export function EditorBubbleMenu({
       {!prompt && (
         <div className="flex flex-col p-1 max-h-[300px] overflow-y-auto no-scrollbar">
           <div className="text-[10px] font-semibold text-[var(--color-kb-text-muted)] px-2 py-1 uppercase tracking-wider">
-            AI Operations
+            {t('aiOperations', { defaultValue: 'AI 操作' })}
           </div>
           <div className="grid grid-cols-2 gap-1 px-1">
             <button 

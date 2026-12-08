@@ -315,7 +315,7 @@ export default defineConfig(({mode}) => {
           replacement: `${path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-commons/src')}/$1`,
         },
         {
-          find: '@sdkwork/sdkwork-knowledgebase-pc-commons',
+          find: /^@sdkwork\/sdkwork-knowledgebase-pc-commons$/,
           replacement: path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-commons/src/index.ts'),
         },
         {
@@ -323,7 +323,7 @@ export default defineConfig(({mode}) => {
           replacement: `${path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-knowledgebase/src')}/$1`,
         },
         {
-          find: '@sdkwork/sdkwork-knowledgebase-pc-knowledgebase',
+          find: /^@sdkwork\/sdkwork-knowledgebase-pc-knowledgebase$/,
           replacement: path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-knowledgebase/src/index.ts'),
         },
         {
@@ -331,76 +331,133 @@ export default defineConfig(({mode}) => {
           replacement: `${path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-shell/src')}/$1`,
         },
         {
-          find: '@sdkwork/sdkwork-knowledgebase-pc-shell',
+          find: /^@sdkwork\/sdkwork-knowledgebase-pc-shell$/,
           replacement: path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-shell/src/index.ts'),
         },
         {
-          find: 'sdkwork-knowledgebase-pc-admin-provider',
+          find: /^sdkwork-knowledgebase-pc-admin-provider$/,
           replacement: path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-admin-provider/src/index.ts'),
         },
         {
-          find: '@sdkwork/auth-pc-react',
+          find: /^@sdkwork\/auth-pc-react\/(.*)$/,
+          replacement: `${path.resolve(
+            iamRoot,
+            'apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/auth-pc-react$/,
           replacement: path.resolve(
             iamRoot,
             'apps/sdkwork-iam-pc/packages/sdkwork-auth-pc-react/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/auth-runtime-pc-react',
+          find: /^@sdkwork\/auth-runtime-pc-react\/(.*)$/,
+          replacement: `${path.resolve(
+            iamRoot,
+            'apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/auth-runtime-pc-react$/,
           replacement: path.resolve(
             iamRoot,
             'apps/sdkwork-iam-pc/packages/sdkwork-auth-runtime-pc-react/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/knowledgebase-app-sdk',
+          find: /^@sdkwork\/knowledgebase-app-sdk\/(.*)$/,
+          replacement: `${path.resolve(
+            repoRoot,
+            'sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/knowledgebase-app-sdk$/,
           replacement: path.resolve(
             repoRoot,
             'sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/iam-app-sdk',
+          find: /^@sdkwork\/iam-app-sdk\/(.*)$/,
+          replacement: `${path.resolve(
+            iamRoot,
+            'sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-typescript/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/iam-app-sdk$/,
           replacement: path.resolve(
             iamRoot,
             'sdks/sdkwork-iam-app-sdk/sdkwork-iam-app-sdk-typescript/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/appbase-pc-react',
+          find: /^@sdkwork\/appbase-pc-react\/(.*)$/,
+          replacement: `${path.resolve(
+            appbaseRoot,
+            'packages/pc-react/foundation/sdkwork-appbase-pc-react/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/appbase-pc-react$/,
           replacement: path.resolve(
             appbaseRoot,
             'packages/pc-react/foundation/sdkwork-appbase-pc-react/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/iam-contracts',
+          find: /^@sdkwork\/iam-contracts\/(.*)$/,
+          replacement: `${path.resolve(
+            iamRoot,
+            'apps/sdkwork-iam-common/packages/sdkwork-iam-contracts/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/iam-contracts$/,
           replacement: path.resolve(
             iamRoot,
             'apps/sdkwork-iam-common/packages/sdkwork-iam-contracts/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/sdk-common',
+          find: /^@sdkwork\/sdk-common\/(.*)$/,
+          replacement: `${path.resolve(
+            repoRoot,
+            '../sdkwork-sdk-commons/sdkwork-sdk-common-typescript/src',
+          )}/$1`,
+        },
+        {
+          find: /^@sdkwork\/sdk-common$/,
           replacement: path.resolve(
             repoRoot,
             '../sdkwork-sdk-commons/sdkwork-sdk-common-typescript/src/index.ts',
           ),
         },
         {
-          find: '@sdkwork/ui-pc-react',
+          find: /^@sdkwork\/ui-pc-react\/(.*)$/,
+          replacement: `${path.resolve(repoRoot, '../sdkwork-ui/sdkwork-ui-pc-react/src')}/$1`,
+        },
+        {
+          find: /^@sdkwork\/ui-pc-react$/,
           replacement: path.resolve(repoRoot, '../sdkwork-ui/sdkwork-ui-pc-react/src/index.ts'),
         },
         {
-          find: '@sdkwork/core-pc-react',
+          find: /^@sdkwork\/core-pc-react$/,
           replacement: path.resolve(__dirname, 'src/bootstrap/sdkworkCorePcReactShim.ts'),
         },
         {
-          find: '@sdkwork/knowledgebase-pc-search',
+          find: /^@sdkwork\/knowledgebase-pc-search$/,
           replacement: path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-search/src/index.ts'),
         },
         {
-          find: 'sdkwork-knowledgebase-pc-core',
+          find: /^sdkwork-knowledgebase-pc-core\/(.*)$/,
+          replacement: `${path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-core/src')}/$1`,
+        },
+        {
+          find: /^sdkwork-knowledgebase-pc-core$/,
           replacement: path.resolve(__dirname, 'packages/sdkwork-knowledgebase-pc-core/src'),
         },
         {

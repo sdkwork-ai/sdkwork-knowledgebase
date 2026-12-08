@@ -59,7 +59,11 @@ describe('writing agent catalog', () => {
           agentId: 'agent.writing.editor',
           code: 'writing-editor',
           displayName: '责任编辑',
-          managementProfile: { categoryId: 'writing' },
+          managementProfile: {
+            categoryId: 'writing',
+            systemPrompt: '你是一名严谨的编辑。',
+            model: 'model.deepseek-deepseek-v4-pro',
+          },
         }),
         agentRecord({
           agentId: 'agent.programmer.fullstack',
@@ -88,6 +92,8 @@ describe('writing agent catalog', () => {
 
     expect(agents.map((agent) => agent.code)).toEqual(['writing-novelist', 'writing-editor']);
     expect(agents[0].suggestedPrompts).toEqual(['续写这一章']);
+    expect(agents[1].systemPrompt).toBe('你是一名严谨的编辑。');
+    expect(agents[1].model).toBe('model.deepseek-deepseek-v4-pro');
   });
 
   it('falls back to the manifest domain when the management profile omits a category', async () => {
@@ -177,19 +183,42 @@ describe('writing agent sessions', () => {
 });
 
 describe('writing agent turn body', () => {
-  it('carries the open note into the system prompt and hashes the payload', () => {
+  it('carries the agent definition, skill gate, and open note into the system prompt', () => {
     const body = buildWritingAgentTurnBody('续写这一段', {
-      title: '第一章',
-      content: '夜色落在城墙上。',
+      systemPrompt: '你是长篇内容与公众号写作顾问。',
+      skillPrompt: '发布前检查标题与正文是否一致。',
+      document: {
+        title: '第一章',
+        content: '夜色落在城墙上。',
+        references: ['参考笔记'],
+      },
+      model: 'model.deepseek-deepseek-v4-pro',
     });
 
     expect(body.turnMode).toBe('interactive');
     expect(body.content).toBe('续写这一段');
+    expect(body.systemPrompt ?? '').toContain('你是长篇内容与公众号写作顾问。');
+    expect(body.systemPrompt ?? '').toContain('交付前质量检查');
+    expect(body.systemPrompt ?? '').toContain('发布前检查标题与正文是否一致。');
     expect(body.systemPrompt ?? '').toContain('第一章');
     expect(body.systemPrompt ?? '').toContain('夜色落在城墙上。');
+    expect(body.systemPrompt ?? '').toContain('用户引入的参考文档：参考笔记');
+    expect(body.requestedModelId).toBe('model.deepseek-deepseek-v4-pro');
     expect(body.payloadHash).toMatch(/^sha256:/);
     expect(body.idempotencyKey).toMatch(/^kb-writing-turn-/);
     expect(body.clientRequestId).toBe(body.idempotencyKey);
+  });
+
+  it('keeps the agent definition ahead of the bounded document context', () => {
+    const body = buildWritingAgentTurnBody('润色', {
+      systemPrompt: 'AGENT-DEFINITION',
+      document: { content: 'x'.repeat(10_000) },
+    });
+
+    const prompt = body.systemPrompt ?? '';
+    expect(prompt.indexOf('AGENT-DEFINITION')).toBeLessThan(prompt.indexOf('当前知识库文档上下文'));
+    expect(prompt).not.toContain('x'.repeat(6_001));
+    expect(prompt).toContain('x'.repeat(6_000));
   });
 });
 
