@@ -19,9 +19,18 @@ const CALLBACK_RECEIPT_LOGICAL_PATH_PREFIX: &str = "wechat/v1/callback";
 const CALLBACK_RECEIPT_OBJECT_ROLE: &str = "wechat_callback_receipt";
 const PUBLISH_RESULT_LOGICAL_PATH_PREFIX: &str = "wechat/v1/publish";
 const PUBLISH_RESULT_OBJECT_ROLE: &str = "wechat_publish_result";
+const PUBLISH_IDEMPOTENCY_LOGICAL_PATH_PREFIX: &str = "wechat/v1/publish-idempotency";
+const PUBLISH_IDEMPOTENCY_OBJECT_ROLE: &str = "wechat_publish_idempotency";
 const MAX_WECHAT_CALLBACK_RECEIPT_BYTES: u64 = 128 * 1024;
 const MAX_WECHAT_PUBLISH_RESULT_BYTES: u64 = 64 * 1024;
+const MAX_WECHAT_PUBLISH_IDEMPOTENCY_BYTES: u64 = 16 * 1024;
 const MAX_WECHAT_PUBLISH_ID_CHARS: usize = 128;
+/// A repeated publish with identical content inside this window is treated as a retry of
+/// the same operation instead of a second publication.
+const PUBLISH_IDEMPOTENCY_DUPLICATE_WINDOW_SECS: i64 = 600;
+/// Another in-flight request younger than this lease owns the publish; older claims are
+/// assumed crashed and may be taken over.
+const PUBLISH_IDEMPOTENCY_IN_PROGRESS_LEASE_SECS: i64 = 120;
 const MAX_WECHAT_CONFIG_BYTES: u64 = 1024 * 1024;
 const MAX_WECHAT_CONFIG_ENTRIES_PER_KIND: usize = 100;
 const MAX_WECHAT_DOMAIN_VALUES: usize = 50;
@@ -106,6 +115,32 @@ pub struct WechatPublishResultArtifact {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed_article_index: Option<i64>,
     pub recorded_at: i64,
+}
+
+/// Outcome of claiming a publish idempotency key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WechatPublishIdempotencyClaim {
+    /// Publish proceeds; accounts listed here already succeeded in an earlier attempt and
+    /// must be skipped so a partial failure is repaired without republishing.
+    Proceed { skip_account_ids: Vec<String> },
+    /// The same payload was already fully submitted, or another request is publishing it
+    /// right now. The caller must not call WeChat again.
+    Duplicate { publish_ids: Vec<String> },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PublishIdempotencyRecord {
+    #[serde(default)]
+    state: String,
+    #[serde(default)]
+    account_ids: Vec<String>,
+    #[serde(default)]
+    publish_ids: Vec<String>,
+    #[serde(default)]
+    published_account_ids: Vec<String>,
+    #[serde(default)]
+    recorded_at: i64,
 }
 
 impl<'a> WechatConfigStore<'a> {
@@ -301,6 +336,177 @@ impl<'a> WechatConfigStore<'a> {
         Ok(logical_path)
     }
 
+    /// Claims the right to publish one content-addressed request.
+    ///
+    /// The claim is serialized by the injected cross-replica lock so two identical
+    /// requests cannot both enter the publish loop: the first writes an `in_progress`
+    /// marker, the second sees a fresh lease and returns [`WechatPublishIdempotencyClaim::Duplicate`].
+    pub async fn claim_publish_idempotency(
+        &self,
+        key: &str,
+        account_ids: &[String],
+        now: i64,
+    ) -> Result<WechatPublishIdempotencyClaim, KnowledgeStorageError> {
+        validate_publish_idempotency_key(key)?;
+        self.with_config_write_lock(&self.config_lock_key("publish_idempotency"), async {
+            let existing = self.load_publish_idempotency(key).await?;
+            if let Some(record) = existing {
+                let age = now.saturating_sub(record.recorded_at);
+                match record.state.as_str() {
+                    "submitted" if age <= PUBLISH_IDEMPOTENCY_DUPLICATE_WINDOW_SECS => {
+                        return Ok(WechatPublishIdempotencyClaim::Duplicate {
+                            publish_ids: record.publish_ids,
+                        });
+                    }
+                    "in_progress" if age <= PUBLISH_IDEMPOTENCY_IN_PROGRESS_LEASE_SECS => {
+                        return Ok(WechatPublishIdempotencyClaim::Duplicate {
+                            publish_ids: record.publish_ids,
+                        });
+                    }
+                    "partial_failure" => {
+                        return {
+                            self.write_publish_idempotency(
+                                key,
+                                &PublishIdempotencyRecord {
+                                    state: "in_progress".to_string(),
+                                    account_ids: account_ids.to_vec(),
+                                    publish_ids: record.publish_ids,
+                                    published_account_ids: record.published_account_ids.clone(),
+                                    recorded_at: now,
+                                },
+                            )
+                            .await?;
+                            Ok(WechatPublishIdempotencyClaim::Proceed {
+                                skip_account_ids: record.published_account_ids,
+                            })
+                        };
+                    }
+                    // A stale `submitted` claim is an intentional re-publication, and a
+                    // stale `in_progress` claim is a crashed attempt that may be retried.
+                    _ => {}
+                }
+            }
+            self.write_publish_idempotency(
+                key,
+                &PublishIdempotencyRecord {
+                    state: "in_progress".to_string(),
+                    account_ids: account_ids.to_vec(),
+                    publish_ids: Vec::new(),
+                    published_account_ids: Vec::new(),
+                    recorded_at: now,
+                },
+            )
+            .await?;
+            Ok(WechatPublishIdempotencyClaim::Proceed {
+                skip_account_ids: Vec::new(),
+            })
+        })
+        .await
+    }
+
+    /// Marks the request as fully submitted so a retry inside the duplicate window is a
+    /// no-op. Best effort: the upstream publish already happened.
+    pub async fn complete_publish_idempotency(
+        &self,
+        key: &str,
+        account_ids: &[String],
+        publish_ids: &[String],
+        now: i64,
+    ) -> Result<(), KnowledgeStorageError> {
+        validate_publish_idempotency_key(key)?;
+        self.write_publish_idempotency(
+            key,
+            &PublishIdempotencyRecord {
+                state: "submitted".to_string(),
+                account_ids: account_ids.to_vec(),
+                publish_ids: publish_ids.to_vec(),
+                published_account_ids: account_ids.to_vec(),
+                recorded_at: now,
+            },
+        )
+        .await
+    }
+
+    /// Records a partially completed request so the retry skips the accounts that already
+    /// published instead of duplicating them.
+    pub async fn fail_publish_idempotency(
+        &self,
+        key: &str,
+        account_ids: &[String],
+        publish_ids: &[String],
+        published_account_ids: &[String],
+        now: i64,
+    ) -> Result<(), KnowledgeStorageError> {
+        validate_publish_idempotency_key(key)?;
+        self.write_publish_idempotency(
+            key,
+            &PublishIdempotencyRecord {
+                state: "partial_failure".to_string(),
+                account_ids: account_ids.to_vec(),
+                publish_ids: publish_ids.to_vec(),
+                published_account_ids: published_account_ids.to_vec(),
+                recorded_at: now,
+            },
+        )
+        .await
+    }
+
+    async fn load_publish_idempotency(
+        &self,
+        key: &str,
+    ) -> Result<Option<PublishIdempotencyRecord>, KnowledgeStorageError> {
+        let logical_path = publish_idempotency_path(key);
+        let head_request = HeadKnowledgeObjectRequest::managed_artifact(
+            &logical_path,
+            PUBLISH_IDEMPOTENCY_OBJECT_ROLE,
+        )
+        .with_space_uuid(self.tenant_space_uuid.as_str());
+        let object_ref = match self.drive.head_object(head_request).await {
+            Ok(object_ref) => object_ref,
+            Err(KnowledgeStorageError::NotFound(_)) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let body = self
+            .drive
+            .get_object_text_bounded(&object_ref, MAX_WECHAT_PUBLISH_IDEMPOTENCY_BYTES)
+            .await?;
+        let record: PublishIdempotencyRecord = serde_json::from_str(&body).map_err(|error| {
+            KnowledgeStorageError::Internal(format!(
+                "invalid wechat publish idempotency record: {error}"
+            ))
+        })?;
+        Ok(Some(record))
+    }
+
+    async fn write_publish_idempotency(
+        &self,
+        key: &str,
+        record: &PublishIdempotencyRecord,
+    ) -> Result<(), KnowledgeStorageError> {
+        let body = serde_json::to_vec(record).map_err(|error| {
+            KnowledgeStorageError::Internal(format!(
+                "failed to encode wechat publish idempotency record: {error}"
+            ))
+        })?;
+        if body.len() as u64 > MAX_WECHAT_PUBLISH_IDEMPOTENCY_BYTES {
+            return Err(KnowledgeStorageError::InvalidRequest(format!(
+                "wechat publish idempotency record exceeds {MAX_WECHAT_PUBLISH_IDEMPOTENCY_BYTES} bytes"
+            )));
+        }
+        let checksum = format!("sha256:{}", sha256_hash(&body));
+        self.drive
+            .put_object(PutKnowledgeObjectRequest {
+                logical_path: publish_idempotency_path(key),
+                object_role: PUBLISH_IDEMPOTENCY_OBJECT_ROLE.to_string(),
+                content_type: "application/json; charset=utf-8".to_string(),
+                body,
+                checksum_sha256_hex: Some(checksum),
+                space_uuid: Some(self.tenant_space_uuid.clone()),
+            })
+            .await?;
+        Ok(())
+    }
+
     async fn load_config(&self) -> Result<TenantWechatConfig, KnowledgeStorageError> {
         let head_request =
             HeadKnowledgeObjectRequest::managed_artifact(CONFIG_LOGICAL_PATH, CONFIG_OBJECT_ROLE)
@@ -351,13 +557,24 @@ fn tenant_config_space_uuid(tenant_id: &str) -> String {
     format!("tenant-{tenant_id}")
 }
 
+fn publish_idempotency_path(key: &str) -> String {
+    format!("{PUBLISH_IDEMPOTENCY_LOGICAL_PATH_PREFIX}/{key}.json")
+}
+
+fn validate_publish_idempotency_key(key: &str) -> Result<(), KnowledgeStorageError> {
+    let valid = key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit());
+    if !valid {
+        return Err(KnowledgeStorageError::InvalidRequest(
+            "wechat publish idempotency key must be a 64 character hex digest".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// WeChat ids are opaque, but they land in an object key. Only characters that cannot
 /// change the path shape are accepted; anything else fails the audit write without
 /// affecting the publish itself (the caller logs and continues).
-fn validate_artifact_path_segment(
-    value: &str,
-    field: &str,
-) -> Result<(), KnowledgeStorageError> {
+fn validate_artifact_path_segment(value: &str, field: &str) -> Result<(), KnowledgeStorageError> {
     let valid = !value.is_empty()
         && value.chars().count() <= MAX_WECHAT_PUBLISH_ID_CHARS
         && value
@@ -808,6 +1025,7 @@ mod tests {
     use super::*;
     use crate::ports::knowledge_wechat_config_lock::KnowledgeWechatConfigLockGuard;
     use async_trait::async_trait;
+    use std::collections::HashMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
 
@@ -821,6 +1039,82 @@ mod tests {
     }
 
     struct OversizeConfigDrive;
+
+    /// Minimal in-memory Drive so idempotency records can round-trip.
+    #[derive(Default)]
+    struct MemoryDrive {
+        objects: std::sync::Mutex<HashMap<String, Vec<u8>>>,
+    }
+
+    #[async_trait]
+    impl KnowledgeDriveStorage for MemoryDrive {
+        async fn put_object(
+            &self,
+            request: PutKnowledgeObjectRequest,
+        ) -> Result<crate::ports::knowledge_drive_storage::KnowledgeObjectRef, KnowledgeStorageError>
+        {
+            self.objects
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .insert(request.logical_path.clone(), request.body);
+            Ok(crate::ports::knowledge_drive_storage::KnowledgeObjectRef {
+                storage_provider_id: "memory".to_string(),
+                bucket: "memory".to_string(),
+                object_key: request.logical_path.clone(),
+                logical_path: request.logical_path,
+                object_role: request.object_role,
+                content_type: request.content_type,
+                size_bytes: 0,
+                checksum_sha256_hex: None,
+                etag: None,
+                version_id: None,
+            })
+        }
+
+        async fn head_object(
+            &self,
+            request: HeadKnowledgeObjectRequest,
+        ) -> Result<crate::ports::knowledge_drive_storage::KnowledgeObjectRef, KnowledgeStorageError>
+        {
+            let objects = self
+                .objects
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let logical_path = request.logical_path.clone().unwrap_or_default();
+            let size = objects.get(&logical_path).map(Vec::len).unwrap_or(0) as u64;
+            drop(objects);
+            if size == 0 {
+                return Err(KnowledgeStorageError::NotFound("absent".to_string()));
+            }
+            Ok(crate::ports::knowledge_drive_storage::KnowledgeObjectRef {
+                storage_provider_id: "memory".to_string(),
+                bucket: "memory".to_string(),
+                object_key: logical_path.clone(),
+                logical_path,
+                object_role: request.object_role,
+                content_type: "application/json".to_string(),
+                size_bytes: size,
+                checksum_sha256_hex: None,
+                etag: None,
+                version_id: None,
+            })
+        }
+
+        async fn get_object_text(
+            &self,
+            object_ref: &crate::ports::knowledge_drive_storage::KnowledgeObjectRef,
+        ) -> Result<String, KnowledgeStorageError> {
+            let objects = self
+                .objects
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            objects
+                .get(&object_ref.logical_path)
+                .cloned()
+                .map(|bytes| String::from_utf8(bytes).expect("stored utf8"))
+                .ok_or_else(|| KnowledgeStorageError::NotFound("absent".to_string()))
+        }
+    }
 
     #[async_trait]
     impl KnowledgeDriveStorage for OversizeConfigDrive {
@@ -1201,6 +1495,103 @@ mod tests {
             assert!(matches!(error, KnowledgeStorageError::InvalidRequest(_)));
         }
 
+        assert_eq!(drive.put_calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn publish_idempotency_suppresses_a_repeated_submission() {
+        let drive = MemoryDrive::default();
+        let store = WechatConfigStore::new(&drive, "tenant-idem");
+        let key = "a".repeat(64);
+        let accounts = vec!["acct-1".to_string()];
+
+        let claim = store
+            .claim_publish_idempotency(&key, &accounts, 1_000)
+            .await
+            .expect("first claim");
+        assert_eq!(
+            claim,
+            WechatPublishIdempotencyClaim::Proceed {
+                skip_account_ids: Vec::new()
+            }
+        );
+
+        store
+            .complete_publish_idempotency(&key, &accounts, &["PUBLISH_1".to_string()], 1_001)
+            .await
+            .expect("complete claim");
+        let duplicate = store
+            .claim_publish_idempotency(&key, &accounts, 1_002)
+            .await
+            .expect("duplicate claim");
+        assert_eq!(
+            duplicate,
+            WechatPublishIdempotencyClaim::Duplicate {
+                publish_ids: vec!["PUBLISH_1".to_string()]
+            }
+        );
+
+        // Past the duplicate window the same payload is an intentional republication.
+        let later = store
+            .claim_publish_idempotency(&key, &accounts, 1_002 + 601)
+            .await
+            .expect("stale claim");
+        assert_eq!(
+            later,
+            WechatPublishIdempotencyClaim::Proceed {
+                skip_account_ids: Vec::new()
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn publish_idempotency_skips_accounts_that_already_published() {
+        let drive = MemoryDrive::default();
+        let store = WechatConfigStore::new(&drive, "tenant-idem-partial");
+        let key = "b".repeat(64);
+        let accounts = vec!["acct-1".to_string(), "acct-2".to_string()];
+
+        store
+            .claim_publish_idempotency(&key, &accounts, 1_000)
+            .await
+            .expect("first claim");
+        store
+            .fail_publish_idempotency(
+                &key,
+                &accounts,
+                &["PUBLISH_1".to_string()],
+                &["acct-1".to_string()],
+                1_001,
+            )
+            .await
+            .expect("record partial failure");
+
+        let retry = store
+            .claim_publish_idempotency(&key, &accounts, 1_002)
+            .await
+            .expect("retry claim");
+        assert_eq!(
+            retry,
+            WechatPublishIdempotencyClaim::Proceed {
+                skip_account_ids: vec!["acct-1".to_string()]
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn publish_idempotency_rejects_a_non_hex_key() {
+        let drive = NoIoDrive {
+            head_calls: AtomicUsize::new(0),
+            put_calls: AtomicUsize::new(0),
+        };
+        let store = WechatConfigStore::new(&drive, "tenant-idem-key");
+
+        let error = store
+            .claim_publish_idempotency("../escape", &["acct-1".to_string()], 1)
+            .await
+            .expect_err("unsafe key must be rejected");
+
+        assert!(matches!(error, KnowledgeStorageError::InvalidRequest(_)));
         assert_eq!(drive.put_calls.load(Ordering::SeqCst), 0);
     }
 

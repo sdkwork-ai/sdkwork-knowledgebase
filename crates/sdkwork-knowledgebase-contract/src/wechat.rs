@@ -123,12 +123,20 @@ pub struct KnowledgeWechatArticle {
 pub struct KnowledgeWechatArticlesPublishRequest {
     pub account_ids: Vec<String>,
     pub articles: Vec<KnowledgeWechatArticle>,
+    /// Draft/publish switch, not a follower notification: `false` only saves a draft,
+    /// while omitted or `true` submits the draft for publication
+    /// (`cgi-bin/freepublish/submit`), which does **not** push a message to followers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub send_notification: Option<bool>,
+    /// Fan-tag targeted mass send (`cgi-bin/message/mass/sendall`), which is not
+    /// implemented. Rejected instead of silently publishing to every follower.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_notification: Option<bool>,
+    /// Target tag id for `group_notification`. Only the `"all"` sentinel is accepted;
+    /// any other value is rejected because targeted delivery does not exist yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_group_id: Option<String>,
+    /// Scheduled publication is not implemented; rejected rather than silently ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule_time: Option<String>,
 }

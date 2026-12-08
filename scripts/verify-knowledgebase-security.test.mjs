@@ -82,7 +82,8 @@ describe('knowledgebase security standard alignment', () => {
     // replaced them: scheduling and fan-tag targeting fail closed before any
     // outbound call, and the submit path is the bounded freepublish pipeline.
     assert.match(service, /scheduleTime is not supported/);
-    assert.match(service, /groupNotification \(fan-tag targeted publish\) is not supported/);
+    assert.match(service, /groupNotification \(fan-tag targeted mass send\) is not supported/);
+    assert.match(service, /selectedGroupId is not supported for fan-tag targeting/);
     assert.match(service, /submit_freepublish/);
     assert.doesNotMatch(service, /status: "completed"\.to_string\(\)/);
   });

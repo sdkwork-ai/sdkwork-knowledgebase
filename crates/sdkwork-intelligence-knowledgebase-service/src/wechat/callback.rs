@@ -967,11 +967,11 @@ mod tests {
 
     #[test]
     fn publish_job_finished_ignores_other_events_and_rejects_broken_payloads() {
-        assert!(extract_publish_job_finished(
-            "<xml><Event><![CDATA[TEXT]]></Event></xml>"
-        )
-        .expect("non-publish event is not an error")
-        .is_none());
+        assert!(
+            extract_publish_job_finished("<xml><Event><![CDATA[TEXT]]></Event></xml>")
+                .expect("non-publish event is not an error")
+                .is_none()
+        );
 
         assert!(extract_publish_job_finished(
             "<xml><Event><![CDATA[PUBLISHJOBFINISH]]></Event></xml>"

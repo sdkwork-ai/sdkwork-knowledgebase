@@ -188,7 +188,15 @@ Derived copies are never edited as competing contract authorities.
   write propagates storage errors so WeChat redelivers instead of losing the outcome. The preview
   operation is a local dry run that returns `status: "validated"` and performs no upstream call;
   it validates article text and field bounds but not the publish-time cover prerequisite, and the
-  client labels it "validate preview" and states that nothing is sent.
+  client labels it "validate preview" and states that nothing is sent. Publish requests are
+  content-addressed for idempotency: a SHA-256 digest over the sorted account ids, the
+  draft-only flag, and the article payload claims
+  `wechat/v1/publish-idempotency/{digest}.json` under the tenant's advisory lock before any
+  upstream call. A repeat inside the 10 minute window, or a concurrent claim younger than the
+  120 s in-progress lease, returns `accepted` without touching WeChat; a partially failed
+  attempt records the accounts that already published so the retry skips them instead of
+  duplicating them. Editing any article changes the digest, which is a new publication. A
+  caller-supplied idempotency key and API-facing per-account results remain open requirements.
 - Wiki publication projects Drive nodes under the fixed `sources/raw` root into per-file source,
   publication, visibility, route, render, and index state. Wiki persistence scope is the deployment
   organization that owns the space, never a personal session's organization claim, so every

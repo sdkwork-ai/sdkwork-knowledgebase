@@ -1,7 +1,9 @@
 use crate::ports::knowledge_drive_storage::KnowledgeDriveStorage;
 use crate::wechat::api_client::{WechatApiClient, WechatApiClientError, WechatDraftArticle};
 use crate::wechat::callback::unix_now_secs;
-use crate::wechat::config_store::{WechatConfigStore, WechatPublishResultArtifact};
+use crate::wechat::config_store::{
+    WechatConfigStore, WechatPublishIdempotencyClaim, WechatPublishResultArtifact,
+};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine;
 use sdkwork_knowledgebase_contract::wechat::{
@@ -203,9 +205,23 @@ impl<'a> KnowledgeWechatService<'a> {
         // so it may not reject here.)
         if request.group_notification.unwrap_or(false) {
             return Err(KnowledgeWechatServiceError::InvalidRequest(
-                "groupNotification (fan-tag targeted publish) is not supported; articles publish to all followers"
+                "groupNotification (fan-tag targeted mass send) is not supported; a publish submits the \
+                 draft for publication and does not notify followers"
                     .to_string(),
             ));
+        }
+        // A targeted group id without the mass-send flag used to be ignored, which would
+        // publish to the whole account while the caller believed it targeted one tag.
+        if let Some(group_id) = request
+            .selected_group_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != "all")
+        {
+            return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
+                "selectedGroupId is not supported for fan-tag targeting: {group_id}; omit it or use the \
+                 \"all\" sentinel to publish to the whole account"
+            )));
         }
         let draft_only = request.send_notification == Some(false);
         validate_articles(&request.articles)?;
@@ -214,6 +230,8 @@ impl<'a> KnowledgeWechatService<'a> {
         // Resolve every target before the first upstream call. Otherwise a bad later
         // account (unknown id or missing AppSecret) would fail after an earlier account
         // had already published, and the caller's retry would publish it twice.
+        // Validation also runs before the idempotency claim: a request rejected here has
+        // no upstream effect, so it must not leave a claim that blocks the corrected retry.
         let mut targets = Vec::with_capacity(request.account_ids.len());
         for account_id in &request.account_ids {
             let account = self
@@ -238,32 +256,86 @@ impl<'a> KnowledgeWechatService<'a> {
             targets.push((account_id.clone(), account.app_id, app_secret));
         }
 
-        for (account_id, app_id, app_secret) in targets {
-            let draft_articles = self
-                .upload_draft_covers(&app_id, &app_secret, &prepared)
-                .await?;
-            let draft_media_id = self
-                .api_client
-                .add_draft(&app_id, &app_secret, draft_articles)
-                .await?;
-            if draft_only {
+        // Content-addressed idempotency: an identical payload inside the duplicate window
+        // (a double click, a client retry, a gateway retry) must not publish twice.
+        let now = unix_now_secs().unwrap_or_default();
+        let idempotency_key = publish_idempotency_key(&request);
+        let skip_account_ids = match self
+            .config_store
+            .claim_publish_idempotency(&idempotency_key, &request.account_ids, now)
+            .await
+            .map_err(KnowledgeWechatServiceError::Storage)?
+        {
+            WechatPublishIdempotencyClaim::Duplicate { publish_ids } => {
                 tracing::info!(
-                    account_id = %account_id,
-                    draft_media_id = %draft_media_id,
-                    "wechat draft saved (sendNotification=false); no freepublish submitted"
+                    publish_ids = ?publish_ids,
+                    "wechat publish request is a duplicate; no upstream call was made"
                 );
-                continue;
+                return Ok(KnowledgeWechatOperationResult {
+                    accepted: true,
+                    status: "accepted".to_string(),
+                });
             }
-            let publish_id = self
-                .api_client
-                .submit_freepublish(&app_id, &app_secret, &draft_media_id)
-                .await?;
-            self.record_publish_submission(&account_id, &publish_id).await;
-            tracing::info!(
-                account_id = %account_id,
-                draft_media_id = %draft_media_id,
-                publish_id = %publish_id,
-                "wechat articles publish submitted"
+            WechatPublishIdempotencyClaim::Proceed { skip_account_ids } => skip_account_ids,
+        };
+        if !skip_account_ids.is_empty() {
+            targets.retain(|(account_id, _, _)| {
+                let skip = skip_account_ids.iter().any(|done| done == account_id);
+                if skip {
+                    tracing::info!(
+                        account_id = %account_id,
+                        "skipping an account that already published in the previous attempt"
+                    );
+                }
+                !skip
+            });
+        }
+
+        let mut published_account_ids = skip_account_ids;
+        let mut publish_ids: Vec<String> = Vec::new();
+        for (account_id, app_id, app_secret) in targets {
+            match self
+                .publish_to_account(&account_id, &app_id, &app_secret, &prepared, draft_only)
+                .await
+            {
+                Ok(publish_id) => {
+                    if let Some(publish_id) = publish_id {
+                        publish_ids.push(publish_id);
+                    }
+                    published_account_ids.push(account_id);
+                }
+                Err(error) => {
+                    if let Err(record_error) = self
+                        .config_store
+                        .fail_publish_idempotency(
+                            &idempotency_key,
+                            &request.account_ids,
+                            &publish_ids,
+                            &published_account_ids,
+                            now,
+                        )
+                        .await
+                    {
+                        tracing::warn!(
+                            error = %record_error,
+                            "failed to record the partial wechat publish outcome"
+                        );
+                    }
+                    return Err(error);
+                }
+            }
+        }
+
+        if let Err(error) = self
+            .config_store
+            .complete_publish_idempotency(&idempotency_key, &request.account_ids, &publish_ids, now)
+            .await
+        {
+            // The publish already reached WeChat; a failed bookkeeping write must not turn
+            // it into an error. The stale in-progress lease still blocks immediate repeats.
+            tracing::warn!(
+                error = %error,
+                "failed to mark the wechat publish request complete"
             );
         }
 
@@ -384,6 +456,45 @@ impl<'a> KnowledgeWechatService<'a> {
             .fetch_access_token(&account.app_id, app_secret)
             .await
             .map_err(KnowledgeWechatServiceError::from)
+    }
+
+    /// Publishes (or drafts) the prepared articles for one account.
+    async fn publish_to_account(
+        &self,
+        account_id: &str,
+        app_id: &str,
+        app_secret: &str,
+        prepared: &[PreparedDraftArticle],
+        draft_only: bool,
+    ) -> Result<Option<String>, KnowledgeWechatServiceError> {
+        let draft_articles = self
+            .upload_draft_covers(app_id, app_secret, prepared)
+            .await?;
+        let draft_media_id = self
+            .api_client
+            .add_draft(app_id, app_secret, draft_articles)
+            .await?;
+        if draft_only {
+            tracing::info!(
+                account_id = %account_id,
+                draft_media_id = %draft_media_id,
+                "wechat draft saved (sendNotification=false); no freepublish submitted"
+            );
+            return Ok(None);
+        }
+        let publish_id = self
+            .api_client
+            .submit_freepublish(app_id, app_secret, &draft_media_id)
+            .await?;
+        self.record_publish_submission(account_id, &publish_id)
+            .await;
+        tracing::info!(
+            account_id = %account_id,
+            draft_media_id = %draft_media_id,
+            publish_id = %publish_id,
+            "wechat articles publish submitted"
+        );
+        Ok(Some(publish_id))
     }
 
     /// Best-effort audit write: a failure here must never turn an accepted upstream
@@ -609,6 +720,30 @@ fn validate_publish_request(
     Ok(())
 }
 
+/// Deterministic digest of everything that decides the upstream effect, so identical
+/// payloads collide on purpose while any content edit produces a new key.
+fn publish_idempotency_key(request: &KnowledgeWechatArticlesPublishRequest) -> String {
+    let mut account_ids = request.account_ids.clone();
+    account_ids.sort();
+    let canonical = serde_json::json!({
+        "accountIds": account_ids,
+        "draftOnly": request.send_notification == Some(false),
+        "articles": request
+            .articles
+            .iter()
+            .map(|article| serde_json::json!({
+                "id": article.id,
+                "title": article.title,
+                "author": article.author,
+                "content": article.content,
+                "cover": article.cover,
+                "abstract": article.r#abstract,
+            }))
+            .collect::<Vec<_>>(),
+    });
+    sdkwork_utils_rust::sha256_hash(canonical.to_string().as_bytes())
+}
+
 #[derive(Debug, Error)]
 pub enum KnowledgeWechatServiceError {
     #[error("invalid wechat request: {0}")]
@@ -706,8 +841,7 @@ mod tests {
             KnowledgeWechatServiceError::InvalidRequest(_)
         ));
         // Preview is a content dry run, so it accepts the same article without a cover.
-        prepare_draft_articles(&[uncovered], false)
-            .expect("preview must not require a cover");
+        prepare_draft_articles(&[uncovered], false).expect("preview must not require a cover");
     }
 
     #[test]
@@ -1243,8 +1377,7 @@ mod tests {
         let stored = objects
             .get("wechat/v1/publish/acct-1/publish-PUBLISH_ID_1.json")
             .expect("publish submission must be recorded");
-        let value: serde_json::Value =
-            serde_json::from_slice(stored).expect("publish record json");
+        let value: serde_json::Value = serde_json::from_slice(stored).expect("publish record json");
         assert_eq!(value["stage"], "submitted");
         assert_eq!(value["accountId"], "acct-1");
         assert_eq!(value["publishId"], "PUBLISH_ID_1");
@@ -1284,5 +1417,144 @@ mod tests {
             error,
             KnowledgeWechatServiceError::InvalidRequest(_)
         ));
+    }
+
+    #[tokio::test]
+    async fn publish_suppresses_a_repeated_identical_request() {
+        let _cipher_guard =
+            crate::wechat::secret_cipher::test_support::TestEncryptionKeyGuard::with_key(
+                "service-publish-idempotency-test-key",
+            );
+        let server = MockServer::start().await;
+        mount_token_endpoint(&server, 1).await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/draft/add"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "media_id": "DRAFT_ID_IDEMPOTENT"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/freepublish/submit"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errcode": 0,
+                "publish_id": "PUBLISH_ID_IDEMPOTENT"
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let drive = InMemoryWechatConfigDrive::new();
+        let service = seeded_service(&drive, Arc::new(mock_api_client(&server.uri()))).await;
+
+        service
+            .publish_articles(publish_request(vec![article()]))
+            .await
+            .expect("first publish");
+        let duplicate = service
+            .publish_articles(publish_request(vec![article()]))
+            .await
+            .expect("an identical repeated request must be accepted without republishing");
+
+        assert!(duplicate.accepted);
+        assert_eq!(duplicate.status, "accepted");
+    }
+
+    #[tokio::test]
+    async fn publish_allows_a_retry_after_a_failed_attempt() {
+        let _cipher_guard =
+            crate::wechat::secret_cipher::test_support::TestEncryptionKeyGuard::with_key(
+                "service-publish-retry-test-key",
+            );
+        let server = MockServer::start().await;
+        mount_token_endpoint(&server, 1).await;
+        // Both attempts must reach draft/add: a failed attempt is never treated as a
+        // completed duplicate, otherwise a transient failure could never be retried.
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/draft/add"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "media_id": "DRAFT_ID_RETRY"
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/freepublish/submit"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errcode": 45009,
+                "errmsg": "reach max api daily quota limit"
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+        let drive = InMemoryWechatConfigDrive::new();
+        let service = seeded_service(&drive, Arc::new(mock_api_client(&server.uri()))).await;
+
+        service
+            .publish_articles(publish_request(vec![article()]))
+            .await
+            .expect_err("the first attempt fails upstream");
+        service
+            .publish_articles(publish_request(vec![article()]))
+            .await
+            .expect_err("the retry reaches upstream again instead of being suppressed");
+    }
+
+    #[tokio::test]
+    async fn publish_does_not_claim_idempotency_when_target_validation_fails() {
+        let _cipher_guard =
+            crate::wechat::secret_cipher::test_support::TestEncryptionKeyGuard::with_key(
+                "service-publish-claim-order-test-key",
+            );
+        let server = MockServer::start().await;
+        mount_token_endpoint(&server, 2).await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/draft/add"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "media_id": "DRAFT_ID_ORDER"
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/freepublish/submit"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errcode": 0,
+                "publish_id": "PUBLISH_ID_ORDER"
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+        let drive = InMemoryWechatConfigDrive::new();
+        let service = seeded_service(&drive, Arc::new(mock_api_client(&server.uri()))).await;
+        let mut broken = configured_account("acct-2");
+        broken.app_secret = None;
+        service
+            .replace_official_accounts(vec![configured_account("acct-1"), broken])
+            .await
+            .expect("seed a broken second account");
+        let mut request = publish_request(vec![article()]);
+        request.account_ids = vec!["acct-1".to_string(), "acct-2".to_string()];
+
+        service
+            .publish_articles(request.clone())
+            .await
+            .expect_err("an account without appSecret fails validation before any publish");
+
+        // Repairing the configuration must let the identical request publish: the failed
+        // attempt performed no upstream call and must not have claimed the idempotency key.
+        service
+            .replace_official_accounts(vec![
+                configured_account("acct-1"),
+                configured_account("acct-2"),
+            ])
+            .await
+            .expect("repair the second account");
+        let result = service
+            .publish_articles(request)
+            .await
+            .expect("the repaired request publishes both accounts");
+
+        assert!(result.accepted);
     }
 }
