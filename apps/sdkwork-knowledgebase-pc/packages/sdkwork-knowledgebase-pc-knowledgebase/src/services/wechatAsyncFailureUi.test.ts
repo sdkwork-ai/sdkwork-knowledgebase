@@ -324,7 +324,21 @@ describe('WeChat async failure UI', () => {
     );
 
     await act(async () => {
-      root.render(React.createElement(WechatPublishPage));
+      // Preview validates article content before it dispatches, so the fixture needs a body.
+      root.render(
+        React.createElement(WechatPublishPage, {
+          documents: [
+            {
+              id: 'doc-preview-1',
+              title: 'Preview article',
+              type: 'richtext' as const,
+              updatedAt: '2026-01-01T00:00:00.000Z',
+              author: 'Author',
+              content: '<p>Body</p>',
+            },
+          ],
+        }),
+      );
       await Promise.resolve();
     });
     await click(findButton('sendPreview'));

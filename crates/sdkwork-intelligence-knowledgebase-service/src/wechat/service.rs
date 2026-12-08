@@ -15,15 +15,19 @@ use thiserror::Error;
 const MAX_WECHAT_PUBLISH_ACCOUNTS: usize = 20;
 const MAX_WECHAT_ARTICLES_PER_OPERATION: usize = 8;
 const MAX_WECHAT_PREVIEW_RECIPIENTS: usize = 20;
-const MAX_WECHAT_ARTICLE_CONTENT_BYTES: usize = 2 * 1024 * 1024;
 /// WeChat article field limits enforced locally so payloads fail with typed errors
-/// instead of an upstream errcode round trip.
-const MAX_WECHAT_ARTICLE_TITLE_CHARS: usize = 64;
+/// instead of an upstream errcode round trip. The numbers mirror the official
+/// `draft/add` contract: title at most 32 characters, author at most 16, digest at
+/// most 120, and content *strictly* fewer than 20 000 characters and less than 1 MiB.
+const MAX_WECHAT_ARTICLE_CONTENT_BYTES: usize = 1024 * 1024;
+const MAX_WECHAT_ARTICLE_TITLE_CHARS: usize = 32;
+const MAX_WECHAT_ARTICLE_AUTHOR_CHARS: usize = 16;
 const MAX_WECHAT_ARTICLE_DIGEST_CHARS: usize = 120;
 const MAX_WECHAT_ARTICLE_CONTENT_CHARS: usize = 20_000;
 /// Cover images arrive embedded in the request as base64; this bounds the decoded size
-/// accepted for a permanent image material upload.
-const MAX_WECHAT_ARTICLE_COVER_BYTES: usize = 5 * 1024 * 1024;
+/// accepted for a permanent image material upload. WeChat's own cover guidance is a
+/// 2.35:1 image of about 900x383, so 1 MiB leaves ample headroom.
+const MAX_WECHAT_ARTICLE_COVER_BYTES: usize = 1024 * 1024;
 const WECHAT_ARTICLE_COVER_DATA_URI_PREFIX: &str = "data:image/";
 
 /// An article cover classified out of the request's string-valued `cover` field.
@@ -45,6 +49,7 @@ struct EmbeddedCoverImage {
 
 /// One article prepared for the draft API: the client payload plus any cover bytes that
 /// still need an upload. Built once per request, before any account loop runs.
+#[derive(Debug)]
 struct PreparedDraftArticle {
     draft: WechatDraftArticle,
     embedded_cover: Option<EmbeddedCoverImage>,
@@ -203,7 +208,7 @@ impl<'a> KnowledgeWechatService<'a> {
         }
         let draft_only = request.send_notification == Some(false);
         validate_articles(&request.articles)?;
-        let prepared = prepare_draft_articles(&request.articles)?;
+        let prepared = prepare_draft_articles(&request.articles, true)?;
 
         for account_id in &request.account_ids {
             let account = self
@@ -281,7 +286,10 @@ impl<'a> KnowledgeWechatService<'a> {
             ));
         }
         validate_articles(&request.articles)?;
-        prepare_draft_articles(&request.articles)?;
+        // Preview validates the article text and upstream field limits; the cover is a
+        // publish-time prerequisite and is enforced by the publish path (and by the
+        // editor before it submits).
+        prepare_draft_articles(&request.articles, false)?;
         let account = self
             .config_store
             .find_official_account(&request.account_id)
@@ -380,19 +388,28 @@ fn validate_articles(
                 "article title and content must not be empty".to_string(),
             ));
         }
-        if content.len() > MAX_WECHAT_ARTICLE_CONTENT_BYTES {
-            return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
-                "article content exceeds {MAX_WECHAT_ARTICLE_CONTENT_BYTES} bytes"
-            )));
-        }
         if article.title.chars().count() > MAX_WECHAT_ARTICLE_TITLE_CHARS {
             return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
                 "article title exceeds {MAX_WECHAT_ARTICLE_TITLE_CHARS} characters"
             )));
         }
-        if content.chars().count() > MAX_WECHAT_ARTICLE_CONTENT_CHARS {
+        // WeChat documents the author field as optional with a 16-character bound; a
+        // blank author is accepted and serialized as an empty string.
+        if !is_blank(Some(article.author.as_str()))
+            && article.author.chars().count() > MAX_WECHAT_ARTICLE_AUTHOR_CHARS
+        {
             return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
-                "article content exceeds {MAX_WECHAT_ARTICLE_CONTENT_CHARS} characters"
+                "article author exceeds {MAX_WECHAT_ARTICLE_AUTHOR_CHARS} characters"
+            )));
+        }
+        if content.len() >= MAX_WECHAT_ARTICLE_CONTENT_BYTES {
+            return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
+                "article content must be under {MAX_WECHAT_ARTICLE_CONTENT_BYTES} bytes"
+            )));
+        }
+        if content.chars().count() >= MAX_WECHAT_ARTICLE_CONTENT_CHARS {
+            return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
+                "article content must be under {MAX_WECHAT_ARTICLE_CONTENT_CHARS} characters"
             )));
         }
         if let Some(digest) = article.r#abstract.as_deref() {
@@ -408,36 +425,49 @@ fn validate_articles(
 
 /// Validates each cover and assembles the draft payload that `draft/add` consumes.
 /// Pure function: no storage or WeChat IO, so preview can run it as part of its dry run.
+///
+/// WeChat requires `thumb_media_id` for every `article_type: news` entry. Publish passes
+/// `require_cover = true` so a missing cover fails locally instead of as an upstream
+/// errcode after a draft was already created; preview passes `false` because it is a
+/// content dry run.
 fn prepare_draft_articles(
     articles: &[KnowledgeWechatArticle],
+    require_cover: bool,
 ) -> Result<Vec<PreparedDraftArticle>, KnowledgeWechatServiceError> {
-    articles
-        .iter()
-        .map(|article| {
-            let cover_source = classify_article_cover(article)?;
-            let draft = WechatDraftArticle {
-                title: article.title.clone(),
-                author: article.author.clone(),
-                digest: article
-                    .r#abstract
-                    .clone()
-                    .filter(|digest| !is_blank(Some(digest))),
-                content: article.content.clone().unwrap_or_default(),
-                content_source_url: None,
-                thumb_media_id: match &cover_source {
-                    Some(CoverSource::MediaId(media_id)) => Some(media_id.clone()),
-                    _ => None,
-                },
-            };
-            Ok(PreparedDraftArticle {
-                embedded_cover: match cover_source {
-                    Some(CoverSource::Embedded(cover)) => Some(cover),
-                    _ => None,
-                },
-                draft,
-            })
-        })
-        .collect()
+    let mut prepared = Vec::with_capacity(articles.len());
+    for article in articles {
+        let cover_source = classify_article_cover(article)?;
+        if require_cover && cover_source.is_none() {
+            return Err(KnowledgeWechatServiceError::InvalidRequest(
+                "article cover is required: WeChat needs a permanent cover media id \
+                 (thumb_media_id) for news articles; send a data:image/...;base64 cover or an \
+                 already uploaded media id"
+                    .to_string(),
+            ));
+        }
+        let draft = WechatDraftArticle {
+            title: article.title.clone(),
+            author: article.author.clone(),
+            digest: article
+                .r#abstract
+                .clone()
+                .filter(|digest| !is_blank(Some(digest))),
+            content: article.content.clone().unwrap_or_default(),
+            content_source_url: None,
+            thumb_media_id: match &cover_source {
+                Some(CoverSource::MediaId(media_id)) => Some(media_id.clone()),
+                _ => None,
+            },
+        };
+        prepared.push(PreparedDraftArticle {
+            embedded_cover: match cover_source {
+                Some(CoverSource::Embedded(cover)) => Some(cover),
+                _ => None,
+            },
+            draft,
+        });
+    }
+    Ok(prepared)
 }
 
 /// Classifies one article cover. The publish contract carries no binary media field, so
@@ -568,7 +598,9 @@ mod tests {
             title: "Title".to_string(),
             author: "Author".to_string(),
             content: Some("<p>Body</p>".to_string()),
-            cover: None,
+            // A pass-through permanent material id: WeChat requires a cover for news articles
+            // and this variant triggers no material upload.
+            cover: Some("PRIOR_MEDIA_ID".to_string()),
             r#abstract: Some("Digest".to_string()),
         }
     }
@@ -599,13 +631,40 @@ mod tests {
         over_title.title = "题".repeat(MAX_WECHAT_ARTICLE_TITLE_CHARS + 1);
         assert!(validate_articles(&[over_title]).is_err());
 
+        let mut over_author = article();
+        over_author.author = "作".repeat(MAX_WECHAT_ARTICLE_AUTHOR_CHARS + 1);
+        assert!(validate_articles(&[over_author]).is_err());
+
         let mut over_digest = article();
         over_digest.r#abstract = Some("d".repeat(MAX_WECHAT_ARTICLE_DIGEST_CHARS + 1));
         assert!(validate_articles(&[over_digest]).is_err());
 
-        let mut over_content = article();
-        over_content.content = Some("x".repeat(MAX_WECHAT_ARTICLE_CONTENT_CHARS + 1));
-        assert!(validate_articles(&[over_content]).is_err());
+        // WeChat requires content to be strictly fewer than 20 000 characters and under 1 MiB,
+        // so the exact boundaries must already be rejected.
+        let mut at_content_char_limit = article();
+        at_content_char_limit.content = Some("x".repeat(MAX_WECHAT_ARTICLE_CONTENT_CHARS));
+        assert!(validate_articles(&[at_content_char_limit]).is_err());
+
+        let mut at_content_byte_limit = article();
+        at_content_byte_limit.content = Some("x".repeat(MAX_WECHAT_ARTICLE_CONTENT_BYTES));
+        assert!(validate_articles(&[at_content_byte_limit]).is_err());
+    }
+
+    #[test]
+    fn article_preparation_requires_a_cover_for_news_articles() {
+        let mut uncovered = article();
+        uncovered.cover = None;
+
+        let error = prepare_draft_articles(&[uncovered.clone()], true)
+            .expect_err("WeChat news articles require a cover media id");
+
+        assert!(matches!(
+            error,
+            KnowledgeWechatServiceError::InvalidRequest(_)
+        ));
+        // Preview is a content dry run, so it accepts the same article without a cover.
+        prepare_draft_articles(&[uncovered], false)
+            .expect("preview must not require a cover");
     }
 
     #[test]
@@ -628,7 +687,8 @@ mod tests {
             Ok(Some(CoverSource::MediaId(_)))
         ));
 
-        let blank_cover = article();
+        let mut blank_cover = article();
+        blank_cover.cover = None;
         assert!(matches!(classify_article_cover(&blank_cover), Ok(None)));
 
         let mut remote_url = article();

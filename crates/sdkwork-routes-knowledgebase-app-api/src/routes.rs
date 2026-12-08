@@ -110,6 +110,11 @@ where
     build_router_with_shared_app_api(Arc::new(api))
 }
 
+/// A publish request carries up to eight WeChat articles plus their embedded base64
+/// covers, so it overrides the router-wide 1 MiB bound. The service layer still enforces
+/// the official per-article content and cover limits.
+const WECHAT_PUBLISH_BODY_LIMIT_BYTES: usize = 12 * 1024 * 1024;
+
 #[allow(clippy::too_many_arguments)]
 pub fn build_router_with_full_app_api(
     space: Arc<dyn KnowledgeSpaceAppService>,
@@ -279,7 +284,8 @@ fn build_business_router(api: Arc<dyn KnowledgeAppApi>) -> Router {
         )
         .route(
             paths::WECHAT_ARTICLES_PUBLISH,
-            post(publish_wechat_articles),
+            post(publish_wechat_articles)
+                .layer(axum::extract::DefaultBodyLimit::max(WECHAT_PUBLISH_BODY_LIMIT_BYTES)),
         )
         .route(
             paths::WECHAT_ARTICLES_PREVIEW,

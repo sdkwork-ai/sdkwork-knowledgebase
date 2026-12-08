@@ -69,9 +69,24 @@ struct DraftAddResponse {
 
 #[derive(Debug, Deserialize)]
 struct FreepublishSubmitResponse {
-    publish_id: Option<String>,
+    publish_id: Option<PublishIdValue>,
+    /// Present for article publishes; kept for traceability even though the operation
+    /// result contract cannot carry it yet.
+    #[allow(dead_code)]
+    msg_data_id: Option<serde_json::Value>,
     errcode: Option<i64>,
     errmsg: Option<String>,
+}
+
+/// WeChat documents `publish_id` as an `int` but returns it as a quoted string in the
+/// published example, so both wire shapes must decode. A strict `String` field would
+/// turn an accepted publish task into a decoding failure and a duplicate retry.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum PublishIdValue {
+    Text(String),
+    Signed(i64),
+    Unsigned(u64),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -517,7 +532,7 @@ impl WechatApiClient {
             .map_err(redacted_reqwest_error)?;
         let body: FreepublishSubmitResponse = parse_wechat_json(response).await?;
         ensure_wechat_ok("freepublish submit", body.errcode, body.errmsg)?;
-        required_upstream_field("freepublish submit", "publish_id", body.publish_id)
+        publish_id_string(body.publish_id)
     }
 }
 
@@ -628,6 +643,18 @@ fn required_upstream_field(
     value.filter(|value| !value.is_empty()).ok_or_else(|| {
         WechatApiClientError::Api(format!("wechat {operation} response is missing {field}"))
     })
+}
+
+/// Normalizes a `publish_id` that upstream may return as a JSON string or a JSON number.
+fn publish_id_string(value: Option<PublishIdValue>) -> Result<String, WechatApiClientError> {
+    match value {
+        Some(PublishIdValue::Text(text)) if !text.is_empty() => Ok(text),
+        Some(PublishIdValue::Signed(number)) => Ok(number.to_string()),
+        Some(PublishIdValue::Unsigned(number)) => Ok(number.to_string()),
+        _ => Err(WechatApiClientError::Api(
+            "wechat freepublish submit response is missing publish_id".to_string(),
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -929,6 +956,31 @@ mod tests {
             .expect("freepublish submit");
 
         assert_eq!(publish_id, "PUBLISH_ID_1");
+    }
+
+    #[tokio::test]
+    async fn submit_freepublish_accepts_a_numeric_publish_id() {
+        let server = MockServer::start().await;
+        mount_token_endpoint(&server, 1).await;
+        Mock::given(method("POST"))
+            .and(path("/cgi-bin/freepublish/submit"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "errcode": 0,
+                "errmsg": "ok",
+                "publish_id": 100000001,
+                "msg_data_id": 206227730
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = mock_client(&server.uri());
+
+        let publish_id = client
+            .submit_freepublish("wx-app", "app-secret", "DRAFT_ID_1")
+            .await
+            .expect("numeric publish_id must decode instead of failing after submission");
+
+        assert_eq!(publish_id, "100000001");
     }
 
     #[tokio::test]

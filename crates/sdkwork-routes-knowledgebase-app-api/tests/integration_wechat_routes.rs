@@ -239,7 +239,8 @@ async fn integration_wechat_publish_rejects_account_without_app_secret_before_up
                             "id": "article-1",
                             "title": "Title",
                             "author": "Author",
-                            "content": "<p>Hello</p>"
+                            "content": "<p>Hello</p>",
+                            "cover": "MEDIA_ID_PREVIEW"
                         }]
                     })
                     .to_string(),
@@ -307,7 +308,8 @@ async fn integration_wechat_preview_validates_without_outbound_calls() {
                             "id": "article-1",
                             "title": "Title",
                             "author": "Author",
-                            "content": "<p>Hello</p>"
+                            "content": "<p>Hello</p>",
+                            "cover": "MEDIA_ID_PUBLISH"
                         }]
                     })
                     .to_string(),
@@ -404,7 +406,8 @@ async fn integration_wechat_publish_runs_draft_and_freepublish_pipeline() {
                             "id": "article-1",
                             "title": "Title",
                             "author": "Author",
-                            "content": "<p>Hello</p>"
+                            "content": "<p>Hello</p>",
+                            "cover": "MEDIA_ID_PUBLISH_PIPELINE"
                         }]
                     })
                     .to_string(),
@@ -504,7 +507,8 @@ async fn integration_wechat_publish_with_send_notification_false_saves_draft_wit
                             "id": "article-1",
                             "title": "Title",
                             "author": "Author",
-                            "content": "<p>Hello</p>"
+                            "content": "<p>Hello</p>",
+                            "cover": "MEDIA_ID_DRAFT_ONLY"
                         }],
                         "sendNotification": false
                     })

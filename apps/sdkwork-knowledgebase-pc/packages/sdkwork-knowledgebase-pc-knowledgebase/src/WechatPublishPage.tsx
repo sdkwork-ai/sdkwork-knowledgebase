@@ -18,7 +18,7 @@ import {
 import {
   resolvePrimaryKnowledgebaseKbId,
   uploadKnowledgebaseMediaUrl} from './services/knowledgeFileUploadService';
-import { DocumentMeta } from './services/document';
+import { DocumentService, DocumentMeta } from './services/document';
 import { AiAssistantPanel } from './AiAssistantPanel';
 
 import { sanitizeEditorHtml } from '@sdkwork/sdkwork-knowledgebase-pc-commons/htmlSanitizer';
@@ -151,6 +151,117 @@ export function WechatPublishPage({ documents: defaultDocuments = [], onClose }:
   const [selectedIndex, setSelectedIndex] = useState(0);
   const selectedArticle = articles[selectedIndex];
 
+  // The publish entry point receives document metadata (tree/list rows), which never
+  // carries the article body. Hydrate the body of every text document through the
+  // document service so "publish a knowledge base article" sends real content instead of
+  // an empty draft that the WeChat API rejects.
+  const attemptedContentHydrationRef = useRef<Set<string>>(new Set());
+  const [isHydratingContent, setIsHydratingContent] = useState(false);
+
+  useEffect(() => {
+    const pending = documents.filter(
+      (doc) =>
+        (doc.type === 'richtext' || doc.type === 'markdown' || doc.type === 'code') &&
+        !doc.content &&
+        !attemptedContentHydrationRef.current.has(doc.id),
+    );
+    if (!pending.length) {
+      return;
+    }
+    let cancelled = false;
+    setIsHydratingContent(true);
+    void (async () => {
+      for (const doc of pending) {
+        if (cancelled) {
+          return;
+        }
+        // Mark before awaiting so a failing read cannot retrigger this effect forever.
+        attemptedContentHydrationRef.current.add(doc.id);
+        try {
+          const body = await DocumentService.getDocumentContent(doc.id);
+          if (cancelled) {
+            return;
+          }
+          const rendered = processDocumentContent({ ...doc, content: body });
+          if (!rendered) {
+            continue;
+          }
+          setArticles((current) =>
+            current.map((article) =>
+              article.id === doc.id && !article.content
+                ? { ...article, content: rendered }
+                : article,
+            ),
+          );
+        } catch (error) {
+          console.error(error);
+          toast.error(
+            t('wechatContentLoadFailed', {
+              defaultValue: '无法读取文章正文，请在发布前手动补充内容。',
+            }),
+          );
+        }
+      }
+      if (!cancelled) {
+        setIsHydratingContent(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [documents, t]);
+
+  // Mirrors the server-side WeChat limits so the editor reports them before a request
+  // that the API would reject.
+  const firstSubmitIssue = (
+    candidates: WechatArticle[],
+    requireCover: boolean,
+  ): string | null => {
+    for (const article of candidates) {
+      const title = (article.title || '').trim();
+      const content = article.content || '';
+      if (!title) {
+        return t('wechatIssueTitleRequired', { defaultValue: '请填写文章标题。' });
+      }
+      if (Array.from(title).length > 32) {
+        return t('wechatIssueTitleTooLong', {
+          defaultValue: '标题不能超过 32 个字（微信图文限制）。',
+        });
+      }
+      if (!content.trim()) {
+        return t('wechatIssueContentRequired', {
+          defaultValue: '文章正文为空，微信图文需要正文内容。',
+        });
+      }
+      if (Array.from(content).length >= 20000) {
+        return t('wechatIssueContentTooLong', {
+          defaultValue: '正文超过 2 万个字符，微信图文无法接收。',
+        });
+      }
+      if (requireCover && !(article.cover || '').trim()) {
+        return t('wechatIssueCoverRequired', {
+          defaultValue: '请先设置封面图，微信图文必须有封面。',
+        });
+      }
+    }
+    return null;
+  };
+
+  const ensureArticleContentReady = (requireCover: boolean): boolean => {
+    if (isHydratingContent) {
+      toast.error(
+        t('wechatContentLoading', { defaultValue: '正在从知识库加载文章正文，请稍候。' }),
+      );
+      return false;
+    }
+    const issue = firstSubmitIssue(articles, requireCover);
+    if (issue) {
+      toast.error(issue);
+      return false;
+    }
+    return true;
+  };
+
   // Official Accounts state and default values block with grouping support
   const [oaGroups, setOaGroups] = useState<string[]>(t('oaGroups', { returnObjects: true }) as string[]);
   void useState<string>('all');
@@ -268,6 +379,10 @@ export function WechatPublishPage({ documents: defaultDocuments = [], onClose }:
   const [previewWechatId, setPreviewWechatId] = useState('');
 
   const handleConfirmSendPreview = async (recipients: string[]) => {
+    // Preview is a content dry run: the cover is enforced when publishing.
+    if (!ensureArticleContentReady(false)) {
+      return;
+    }
     setIsSendingPreview(true);
     try {
       const currentAccountId = selectedOfficialAccounts[0]?.id || '';
@@ -753,6 +868,9 @@ void (useRef<HTMLInputElement>(null));
   const [isSavingDraft, setIsSavingDraft] = useState(false);
 
   const handleSaveAsDraft = async () => {
+    if (!ensureArticleContentReady(true)) {
+      return;
+    }
     if (!selectedOfficialAccountIds.length) {
       toast.error(t('selectOfficialAccountFirst', { defaultValue: '请先选择公众号账号。' }));
       return;
@@ -780,6 +898,9 @@ void (useRef<HTMLInputElement>(null));
     selectedGroupId: string;
     scheduleTime: string | null;
   }) => {
+    if (!ensureArticleContentReady(true)) {
+      return;
+    }
     setIsPublishing(true);
     try {
       await WechatService.publishArticles(selectedOfficialAccountIds, articles, options);
@@ -1572,4 +1693,3 @@ void (useRef<HTMLInputElement>(null));
     </div>
   );
 }
-

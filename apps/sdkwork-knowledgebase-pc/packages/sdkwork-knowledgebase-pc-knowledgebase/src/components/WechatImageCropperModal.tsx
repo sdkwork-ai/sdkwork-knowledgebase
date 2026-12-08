@@ -1,5 +1,60 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  COVER_QUALITY_LADDER,
+  WECHAT_COVER_MAX_BYTES,
+  computeCoverCropRect,
+  coverOutputSize,
+  estimateDataUrlDecodedBytes,
+  type WechatCoverAspect,
+} from '../utils/wechatCover';
+
+const COVER_ENCODE_FAILED =
+  '封面图片无法转换为微信可用的格式，请改用本地上传的图片后重试。';
+const COVER_TOO_LARGE =
+  '封面图片压缩后仍超过 1 MiB，请换一张尺寸更小的图片。';
+
+/**
+ * Loads the cover through CORS so its pixels can be exported. Remote knowledge-base
+ * images are cross-origin; without this the canvas would be tainted and WeChat would
+ * receive an unusable URL instead of image bytes.
+ */
+async function loadCrossOriginBitmap(src: string): Promise<ImageBitmap> {
+  const response = await fetch(src, { credentials: 'omit', mode: 'cors' });
+  if (!response.ok) {
+    throw new Error(`cover fetch failed with status ${response.status}`);
+  }
+  return createImageBitmap(await response.blob());
+}
+
+function encodeCoverJpeg(source: CanvasImageSource, aspect: WechatCoverAspect, rect: {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+}): string | null {
+  const { width, height } = coverOutputSize(aspect);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return null;
+  }
+  // WeChat crops by aspect ratio; pad short edges white instead of leaving transparency,
+  // which JPEG cannot represent and WeChat renders as black.
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, width, height);
+  for (const quality of COVER_QUALITY_LADDER) {
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (estimateDataUrlDecodedBytes(dataUrl) <= WECHAT_COVER_MAX_BYTES) {
+      return dataUrl;
+    }
+  }
+  return null;
+}
+
 
 export interface WechatImageCropperModalProps {
   isOpen: boolean;
@@ -16,11 +71,16 @@ export interface WechatImageCropperModalProps {
 }
 
 export function WechatImageCropperModal({ isOpen, imageSrc, onClose, onConfirm, onBack }: WechatImageCropperModalProps) {
-  const [aspectMode, setAspectMode] = useState<'2.35' | '1:1'>('2.35');
+  const [aspectMode, setAspectMode] = useState<WechatCoverAspect>('2.35');
   const [zoom, setZoom] = useState(1);
   const [offsetX, setOffsetX] = useState(0);
   const [offsetY, setOffsetY] = useState(0);
-  
+
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const [isApplying, setIsApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [naturalSize, setNaturalSize] = useState({ w: 0, h: 0 });
@@ -71,15 +131,59 @@ export function WechatImageCropperModal({ isOpen, imageSrc, onClose, onConfirm, 
 
   if (!isOpen) return null;
 
-  const handleApply = () => {
-    onConfirm({
-      cover: imageSrc,
-      coverZoom: zoom,
-      coverOffsetX: offsetX,
-      coverOffsetY: offsetY,
-      coverAspect: aspectMode
-    });
-    onClose();
+  /**
+   * Renders the visible crop viewport into a bounded `data:image/jpeg;base64` payload.
+   * The publish API only accepts embedded image data or an already uploaded media id, so a
+   * remote URL (every knowledge-base image source) must be converted here or the publish
+   * is rejected upstream.
+   */
+  const handleApply = async () => {
+    setIsApplying(true);
+    setApplyError(null);
+    try {
+      const viewport = viewportRef.current;
+      const image = imageRef.current;
+      if (!viewport || !image) {
+        throw new Error('cover cropper is not mounted');
+      }
+      const rect = computeCoverCropRect({
+        viewport: viewport.getBoundingClientRect(),
+        image: image.getBoundingClientRect(),
+        naturalWidth: image.naturalWidth,
+        naturalHeight: image.naturalHeight,
+      });
+      if (!rect) {
+        throw new Error('cover crop geometry is unavailable');
+      }
+      let dataUrl: string | null = null;
+      try {
+        dataUrl = encodeCoverJpeg(image, aspectMode, rect);
+      } catch {
+        // A cross-origin image taints the canvas; retry from a CORS-enabled bitmap.
+        dataUrl = null;
+      }
+      if (!dataUrl) {
+        const bitmap = await loadCrossOriginBitmap(imageSrc);
+        dataUrl = encodeCoverJpeg(bitmap, aspectMode, rect);
+      }
+      if (!dataUrl) {
+        setApplyError(COVER_TOO_LARGE);
+        return;
+      }
+      onConfirm({
+        cover: dataUrl,
+        coverZoom: zoom,
+        coverOffsetX: offsetX,
+        coverOffsetY: offsetY,
+        coverAspect: aspectMode
+      });
+      onClose();
+    } catch (error) {
+      console.error(error);
+      setApplyError(COVER_ENCODE_FAILED);
+    } finally {
+      setIsApplying(false);
+    }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -129,6 +233,7 @@ export function WechatImageCropperModal({ isOpen, imageSrc, onClose, onConfirm, 
             
             {/* Cropping Viewport */}
             <div 
+              ref={viewportRef}
               className={`relative overflow-hidden bg-white shadow-sm flex items-center justify-center transition-[width,height] ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
               style={{ width: currentDim.w, height: currentDim.h }}
               onWheel={handleWheel}
@@ -147,6 +252,7 @@ export function WechatImageCropperModal({ isOpen, imageSrc, onClose, onConfirm, 
               </div>
 
               <img 
+                ref={imageRef}
                 src={imageSrc} 
                 className="max-w-none pointer-events-none select-none transition-transform duration-75"
                 style={{
@@ -286,13 +392,20 @@ export function WechatImageCropperModal({ isOpen, imageSrc, onClose, onConfirm, 
           >
             {onBack ? '上一步' : '取消'}
           </button>
-          <button 
-            onClick={handleApply} 
-            className="px-8 py-2 text-sm text-white bg-[#07c160] hover:bg-[#06ad56] rounded transition-colors"
+          <button
+            onClick={handleApply}
+            disabled={isApplying}
+            className="px-8 py-2 text-sm text-white bg-[#07c160] hover:bg-[#06ad56] rounded transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            确认
+            {isApplying ? '处理中...' : '确认'}
           </button>
         </div>
+
+        {applyError ? (
+          <p role="alert" className="pb-4 text-center text-sm text-red-600">
+            {applyError}
+          </p>
+        ) : null}
 
       </div>
     </div>
