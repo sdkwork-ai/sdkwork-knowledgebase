@@ -180,7 +180,11 @@ Derived copies are never edited as competing contract authorities.
   20,000 characters and 1 MiB, cover at most 1 MiB) and requires a permanent cover for every
   `news` article. Because WeChat rejects remote cover URLs, the editor renders the crop viewport
   into a bounded `data:image/jpeg;base64` cover; the server accepts either that embedded data or
-  an already-uploaded app-scoped WeChat media id. Every accepted `freepublish/submit` writes a
+  an already-uploaded app-scoped WeChat media id. A locally picked cover file is read as a data
+  URL before cropping, because the Drive download domain does not allow the knowledge-base
+  origin and the browser canvas cannot read a Drive-hosted image; covers picked from the asset
+  library, AI generation, or the article body still resolve to Drive URLs and therefore need
+  the server-side Drive reference read, which remains an open requirement. Every accepted `freepublish/submit` writes a
   durable publish-task record at `wechat/v1/publish/{accountId}/publish-{publishId}.json` with
   `stage: submitted`; the callback consumes the `PUBLISHJOBFINISH` event and overwrites the same
   record with `stage: finished`, `publishStatus`, article id/url, and the failed article index.

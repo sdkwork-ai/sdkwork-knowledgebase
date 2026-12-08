@@ -1,3 +1,9 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * `readFileAsDataUrl` needs the DOM `FileReader`, so this suite runs under jsdom while the
+ * geometry tests stay pure.
+ */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +12,7 @@ import {
   coverOutputSize,
   estimateDataUrlDecodedBytes,
   isWechatCoverDataUrl,
+  readFileAsDataUrl,
 } from './wechatCover';
 
 const viewport = { left: 100, top: 50, width: 560, height: 238 };
@@ -101,5 +108,21 @@ describe('data url helpers', () => {
     expect(isWechatCoverDataUrl('https://cdn.example.test/cover.png')).toBe(false);
     expect(isWechatCoverDataUrl('data:image/svg+xml;base64,AAAA')).toBe(false);
     expect(isWechatCoverDataUrl('MEDIA_ID')).toBe(false);
+  });
+});
+
+describe('readFileAsDataUrl', () => {
+  it('reads a locally picked image as a base64 image data url', async () => {
+    const file = new File([new Uint8Array([1, 2, 3])], 'cover.png', { type: 'image/png' });
+
+    const dataUrl = await readFileAsDataUrl(file);
+
+    expect(dataUrl.startsWith('data:image/png;base64,')).toBe(true);
+  });
+
+  it('rejects a non-image file', async () => {
+    const file = new File(['%PDF-1.4'], 'cover.pdf', { type: 'application/pdf' });
+
+    await expect(readFileAsDataUrl(file)).rejects.toThrow('cover file is not an image');
   });
 });

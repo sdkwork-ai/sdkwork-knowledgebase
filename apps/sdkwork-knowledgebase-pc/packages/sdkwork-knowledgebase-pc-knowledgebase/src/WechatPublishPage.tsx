@@ -29,6 +29,7 @@ import { WechatSendPreviewModal } from './WechatSendPreviewModal';
 import { NotesAppModal } from './NotesAppModal';
 import { CloudDriveModal } from './CloudDriveModal';
 import { WechatImageCropperModal } from './components/WechatImageCropperModal';
+import { readFileAsDataUrl } from './utils/wechatCover';
 import { WechatAiImageModal } from './components/WechatAiImageModal';
 import { WechatScanModal } from './components/WechatScanModal';
 import { marked } from 'marked';
@@ -957,15 +958,12 @@ void (useRef<HTMLInputElement>(null));
       return;
     }
 
-    const kbId = resolvePrimaryKnowledgebaseKbId();
-    if (!kbId || !isKnowledgebaseApiAvailable()) {
-      toast.error(t('uploadRequiresKnowledgebaseApi', { defaultValue: '请先登录并选择知识库后再上传封面。' }));
-      return;
-    }
-
     try {
-      const url = await uploadKnowledgebaseMediaUrl(file, 'image', kbId);
-      setTempCoverToCrop(url);
+      // Convert the picked file locally instead of uploading it to Drive: the crop canvas
+      // cannot read Drive-hosted pixels (cross-origin without CORS), and the cover never
+      // needs to persist in Drive because only the base64 payload reaches WeChat.
+      const dataUrl = await readFileAsDataUrl(file);
+      setTempCoverToCrop(dataUrl);
       setIsCropperOpen(true);
     } catch (error) {
       console.error(error);

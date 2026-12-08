@@ -95,6 +95,30 @@ export function isWechatCoverDataUrl(value: string): boolean {
 /** JPEG quality ladder used when the first encode exceeds the byte budget. */
 export const COVER_QUALITY_LADDER = [0.9, 0.75, 0.6, 0.45] as const;
 
+/**
+ * Reads a locally picked image as a base64 data URL.
+ *
+ * The crop canvas can only export pixels it is allowed to read. Locally picked files stay
+ * same-origin, while Drive-hosted download URLs are cross-origin and the Drive service does
+ * not allow the knowledge base origin, so covering from the file itself is the only path
+ * that works without a server-side Drive read.
+ */
+export function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error('cover file could not be read'));
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === 'string' && result.startsWith('data:image/')) {
+        resolve(result);
+        return;
+      }
+      reject(new Error('cover file is not an image'));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) {
     return min;
