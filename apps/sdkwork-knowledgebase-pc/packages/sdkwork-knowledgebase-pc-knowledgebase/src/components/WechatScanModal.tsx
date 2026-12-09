@@ -40,6 +40,34 @@ type ScanPhase =
   | { kind: 'error'; message: string };
 
 /**
+ * Runtime configuration fallback used when the dialog is rendered outside the
+ * knowledgebase runtime provider (for example while a parent page is mounted
+ * with the dialog closed). Without a provider the dialog reports the
+ * unavailable state instead of failing the whole page render.
+ */
+interface ScanUploadRuntimeConfig {
+  entryUrlTemplate: string;
+  ttlSeconds: number;
+  pollIntervalMs: number;
+  maxImageBytes: number;
+}
+
+const SCAN_UPLOAD_FALLBACK_CONFIG: ScanUploadRuntimeConfig = {
+  entryUrlTemplate: '',
+  ttlSeconds: 600,
+  pollIntervalMs: 1500,
+  maxImageBytes: 20 * 1024 * 1024,
+};
+
+function useScanUploadRuntimeConfig(): ScanUploadRuntimeConfig {
+  try {
+    return useKnowledgebaseRuntimeConfig().scanUpload;
+  } catch {
+    return SCAN_UPLOAD_FALLBACK_CONFIG;
+  }
+}
+
+/**
  * Scan-to-upload dialog for the WeChat article surfaces.
  *
  * Opening it creates a per-session Drive folder plus a short-lived `writer`
@@ -49,7 +77,7 @@ type ScanPhase =
  */
 export function WechatScanModal({ isOpen, purpose, onClose, onUploaded }: WechatScanModalProps) {
   const { t } = useTranslation('editor');
-  const runtimeConfig = useKnowledgebaseRuntimeConfig();
+  const runtimeConfig = useScanUploadRuntimeConfig();
   const [phase, setPhase] = useState<ScanPhase>({ kind: 'creating' });
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const sessionRef = useRef<KnowledgeScanUploadSession | null>(null);
@@ -80,7 +108,7 @@ export function WechatScanModal({ isOpen, purpose, onClose, onUploaded }: Wechat
     if (!isOpen) {
       return undefined;
     }
-    const config = runtimeConfig.scanUpload;
+    const config = runtimeConfig;
     if (!scanUploadConfigured || kbId === null) {
       return undefined;
     }
@@ -151,7 +179,7 @@ export function WechatScanModal({ isOpen, purpose, onClose, onUploaded }: Wechat
       controller.abort();
       abortRef.current = null;
     };
-  }, [isOpen, purpose, runtimeConfig.scanUpload, t, scanUploadConfigured, kbId]);
+  }, [isOpen, purpose, runtimeConfig, t, scanUploadConfigured, kbId]);
 
   useEffect(() => {
     if (!isOpen || phase.kind !== 'waiting') {
