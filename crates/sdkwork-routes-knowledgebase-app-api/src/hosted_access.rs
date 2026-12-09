@@ -20,7 +20,7 @@ use sdkwork_knowledgebase_contract::rag::{
 use sdkwork_knowledgebase_contract::{
     ingest::IngestionJob, GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace,
     KnowledgeSpaceMember, KnowledgeSpaceMemberRole, KnowledgeSpaceMemberSubjectType,
-    UpdateKnowledgeSpaceRequest,
+    KnowledgeSpaceStatus, UpdateKnowledgeSpaceRequest,
 };
 use sdkwork_utils_rust::{is_blank, SdkWorkPageData};
 use std::collections::HashSet;
@@ -470,6 +470,46 @@ fn space_service<'a>(
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())
         .with_drive_space_provisioner(runtime.drive_space_provisioner())
         .with_access_control(runtime.access_control())
+}
+
+/// Lists the caller's own knowledge spaces (App API `GET /knowledge/spaces`).
+///
+/// Only spaces the caller created (`kb_space.created_by`) are returned, so the
+/// list cannot enumerate another actor's private space. Spaces in the internal
+/// `provisioning` state are never listed, and shared/group-managed spaces stay
+/// out of this window until an access-control listing capability exists.
+pub(crate) async fn list_spaces_with_context(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    cursor: Option<String>,
+    page_size: Option<u32>,
+) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = require_numeric_actor_id(context)?;
+    let normalized_page_size = crate::pagination::normalize_api_page_size(page_size)?;
+    let after_id = crate::pagination::parse_opaque_u64_cursor(cursor.as_deref()).map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_parameter",
+            "cursor must reference a valid knowledge space position",
+        )
+    })?;
+    let (spaces, next_cursor, has_more) = runtime
+        .space_store()
+        .list_spaces_page(after_id, normalized_page_size)
+        .await
+        .map_err(ApiError::from)?;
+    let items = spaces
+        .into_iter()
+        .filter(|space| {
+            space.status == KnowledgeSpaceStatus::Active && space.created_by == actor_id
+        })
+        .collect::<Vec<_>>();
+    Ok(crate::pagination::cursor_page_data(
+        items,
+        next_cursor,
+        has_more,
+        normalized_page_size,
+    ))
 }
 
 pub(crate) async fn list_space_members_with_context(

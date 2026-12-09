@@ -188,6 +188,8 @@ pub mod knowledge_wiki_source_file_command_result;
 pub use knowledge_wiki_source_file_command_result::KnowledgeWikiSourceFileCommandResult;
 pub mod group_launches_consume_response;
 pub use group_launches_consume_response::GroupLaunchesConsumeResponse;
+pub mod spaces_list_response;
+pub use spaces_list_response::SpacesListResponse;
 pub mod spaces_create_response201;
 pub use spaces_create_response201::SpacesCreateResponse201;
 pub mod spaces_retrieve_response;

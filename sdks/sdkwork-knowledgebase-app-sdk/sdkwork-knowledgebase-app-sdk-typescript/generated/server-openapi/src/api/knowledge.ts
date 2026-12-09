@@ -956,6 +956,11 @@ export class KnowledgeSpacesBrowserApi {
   }
 }
 
+export interface KnowledgeSpacesListParams {
+  cursor?: string;
+  pageSize?: number;
+}
+
 export class KnowledgeSpacesApi {
   private client: HttpClient;
   public readonly browser: KnowledgeSpacesBrowserApi;
@@ -969,6 +974,15 @@ export class KnowledgeSpacesApi {
     this.members = new KnowledgeSpacesMembersApi(client);
   }
 
+
+/** List knowledge spaces */
+  async list(params?: KnowledgeSpacesListParams, requestOptions?: ApiRequestOptions): Promise<{ items: KnowledgeSpace[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: KnowledgeSpace[]; pageInfo: PageInfo; }>(appendQueryString(appApiPath(`/knowledge/spaces`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
 
 /** Create a knowledge space */
   async create(body: CreateKnowledgeSpaceRequest, requestOptions?: ApiRequestOptions): Promise<KnowledgeSpace> {

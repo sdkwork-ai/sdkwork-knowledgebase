@@ -225,6 +225,33 @@ pub async fn assemble_api_router_with_pool_for_environment(
     assemble_api_router_with_pool_and_provider_credential_resolver(pool, resolver).await
 }
 
+/// Served app-api router for a co-deployed in-process consumer.
+///
+/// The gateway contribution router is intentionally unwrapped: the host applies
+/// the Web Framework once for the whole composition. A consumer that dispatches
+/// into the surface itself (the Agents knowledge grounding adapter,
+/// `APPLICATION_GATEWAY_SPEC.md` §2.3 / `APP_SDK_INTEGRATION_SPEC.md` §5.2) is
+/// not behind that host pipeline, so it must receive a router that authenticates
+/// the forwarded caller tokens and projects the Knowledgebase request context
+/// exactly as an external HTTP request would. This function is that router.
+///
+/// The runtime is the same environment-composed runtime the module uses; the
+/// returned router must only be used for in-process dispatch and never merged
+/// into the host router (which already mounts the contribution).
+pub async fn served_router_with_pool(
+    pool: sdkwork_database_sqlx::DatabasePool,
+    environment: &str,
+) -> Result<axum::Router, String> {
+    let contribution =
+        assemble_api_router_with_pool_for_environment(pool, environment).await?;
+    // The Knowledgebase framework layer derives its authorization policy from
+    // the crate-owned route manifest, so only the router is needed here.
+    Ok(sdkwork_routes_knowledgebase_app_api::wrap_router_with_web_framework_from_env(
+        contribution.router,
+    )
+    .await)
+}
+
 fn managed_provider_credential_resolver(
     environment: &str,
 ) -> Result<Arc<dyn KnowledgeEngineProviderCredentialResolver>, String> {

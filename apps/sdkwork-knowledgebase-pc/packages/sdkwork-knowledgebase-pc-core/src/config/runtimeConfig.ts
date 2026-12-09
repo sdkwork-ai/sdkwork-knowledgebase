@@ -46,6 +46,17 @@ export interface SdkworkAuthRuntimeConfig {
   refreshEnabled: boolean;
 }
 
+export interface SdkworkScanUploadConfig {
+  /** Landing URL the QR code encodes; must contain the `{token}` placeholder. */
+  entryUrlTemplate: string;
+  /** Share-link lifetime used by one scan-upload session. */
+  ttlSeconds: number;
+  /** Folder poll interval while the desktop waits for the phone upload. */
+  pollIntervalMs: number;
+  /** Largest image the desktop reads back from Drive. */
+  maxImageBytes: number;
+}
+
 export interface KnowledgebaseRuntimeConfig {
   deploymentProfile: SdkworkDeploymentProfile;
   environment: SdkworkEnvironment;
@@ -61,6 +72,7 @@ export interface KnowledgebaseRuntimeConfig {
   sdkBaseUrls: SdkworkSdkBaseUrlConfig;
   auth: SdkworkAuthRuntimeConfig;
   featureFlags: KnowledgebaseFeatureFlags;
+  scanUpload: SdkworkScanUploadConfig;
 }
 
 export interface RuntimeEnv {
@@ -80,6 +92,10 @@ export interface RuntimeEnv {
   VITE_SDKWORK_KNOWLEDGEBASE_DEV_SAME_ORIGIN_API?: string;
   VITE_SDKWORK_KNOWLEDGEBASE_TOKEN_MANAGER_MODE?: string;
   VITE_SDKWORK_KNOWLEDGEBASE_TOKEN_STORAGE?: string;
+  VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_ENTRY_URL?: string;
+  VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_TTL_SECONDS?: string;
+  VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_POLL_INTERVAL_MS?: string;
+  VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_MAX_IMAGE_BYTES?: string;
   DEV?: boolean;
   MODE?: string;
   PROD?: boolean;
@@ -451,5 +467,22 @@ export function createRuntimeConfig(env: RuntimeEnv = import.meta.env): Knowledg
       environment,
       env as Record<string, string | undefined>,
     ),
+    scanUpload: {
+      entryUrlTemplate: trim(env.VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_ENTRY_URL ?? ''),
+      ttlSeconds: parsePositiveInt(env.VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_TTL_SECONDS, 600),
+      pollIntervalMs: parsePositiveInt(env.VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_POLL_INTERVAL_MS, 2000),
+      maxImageBytes: parsePositiveInt(
+        env.VITE_SDKWORK_KNOWLEDGEBASE_SCAN_UPLOAD_MAX_IMAGE_BYTES,
+        20 * 1024 * 1024,
+      ),
+    },
   };
+}
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  const parsed = Number.parseInt(trim(value), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }

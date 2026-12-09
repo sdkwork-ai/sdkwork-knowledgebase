@@ -420,6 +420,15 @@ impl FullAppApi {
 
 #[async_trait]
 impl KnowledgeAppApi for FullAppApi {
+    async fn list_spaces(
+        &self,
+        context: KnowledgeAppRequestContext,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> ApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>> {
+        self.space.list_spaces(context, cursor, page_size).await
+    }
+
     async fn create_space(
         &self,
         context: KnowledgeAppRequestContext,

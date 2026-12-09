@@ -45,7 +45,7 @@ use sdkwork_utils_rust::{is_blank, SdkWorkPageData};
 use crate::{
     hosted_access::{
         create_space_with_context, delete_space_with_context, grant_space_member_with_context,
-        list_space_members_with_context, require_document_access,
+        list_space_members_with_context, list_spaces_with_context, require_document_access,
         require_document_access_with_role, require_ingest_access, require_okf_concept_space_access,
         require_okf_concept_space_access_with_role, require_space_access,
         require_space_access_with_role, revoke_space_member_with_context,
@@ -76,6 +76,15 @@ impl HostedSpaceService {
 
 #[async_trait]
 impl KnowledgeSpaceAppService for HostedSpaceService {
+    async fn list_spaces(
+        &self,
+        context: KnowledgeAppRequestContext,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
+        list_spaces_with_context(&self.runtime, &context, cursor, page_size).await
+    }
+
     async fn create_space(
         &self,
         context: KnowledgeAppRequestContext,

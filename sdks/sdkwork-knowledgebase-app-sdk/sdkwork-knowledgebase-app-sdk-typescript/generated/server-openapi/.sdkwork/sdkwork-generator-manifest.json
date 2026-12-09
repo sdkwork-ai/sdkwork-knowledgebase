@@ -44,7 +44,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "0e70ec5477d77691e2a3b96ce41a13f01a56f8e0db4070ba6c6d67d956eb20cf"
+      "sha256": "f5e1386141a71aaf087dab9b9a2bc3c3a9e78f580c83df951a3d8e96b9de33f4"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "0c49b9fd7df31baddb63a8fa334e44fafeb0fdbe708496b404c1c7bf61c8ffc1"
+      "sha256": "82e21f7d57e3741a95bd194764f1ca8ec1215ae9b8d7435737e7523c784342a9"
     },
     {
       "path": "src/api/paths.ts",
@@ -220,7 +220,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "4dee994499cd44d9ffa9b2813f2546d611037fac1971e507d3db07499b417c7c"
+      "sha256": "d9162ad96d555775789a982d0b88fac3a69d2618dfa5611d397ae08601b300bb"
     },
     {
       "path": "src/types/ingestion-job-state.ts",
@@ -761,6 +761,10 @@
     {
       "path": "src/types/spaces-create-response201.ts",
       "sha256": "ab32e40dbcb1b13450f098e67837cd456a29a1d956d51d825e6d73ff8497f595"
+    },
+    {
+      "path": "src/types/spaces-list-response.ts",
+      "sha256": "1be88145bbcb291f408346424ac08445245969e0fa24af15525fe09c76d84556"
     },
     {
       "path": "src/types/spaces-members-create-response201.ts",

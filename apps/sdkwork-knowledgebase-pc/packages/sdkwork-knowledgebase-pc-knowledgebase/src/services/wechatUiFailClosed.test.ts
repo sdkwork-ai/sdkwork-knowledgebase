@@ -14,6 +14,23 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+// The scan dialog reads the runtime config through its provider; the static
+// render below has no React tree, so supply the one value it needs.
+vi.mock('sdkwork-knowledgebase-pc-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('sdkwork-knowledgebase-pc-core')>();
+  return {
+    ...actual,
+    useKnowledgebaseRuntimeConfig: () => ({
+      scanUpload: {
+        entryUrlTemplate: '',
+        ttlSeconds: 600,
+        pollIntervalMs: 2000,
+        maxImageBytes: 1048576,
+      },
+    }),
+  };
+});
+
 function readSource(relativePath: string): string {
   return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 }
@@ -28,11 +45,13 @@ describe('WeChat interaction fail-closed UI', () => {
     const markup = renderToStaticMarkup(
       React.createElement(WechatScanModal, {
         isOpen: true,
+        purpose: 'cover',
         onClose: vi.fn(),
+        onUploaded: vi.fn(),
       }),
     );
 
-    expect(markup).toContain('wechatScanUnavailable');
+    expect(markup).toContain('wechatScanUnavailableDescription');
     expect(markup).not.toContain('mockScanUpload');
   });
 

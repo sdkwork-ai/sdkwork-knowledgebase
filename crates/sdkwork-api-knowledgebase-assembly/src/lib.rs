@@ -12,7 +12,7 @@ pub use bootstrap::{
     assemble_api_router_with_pool_for_environment, assemble_app_api_contribution,
     assemble_app_api_contribution_from_environment, assemble_business_routes,
     assemble_business_routes_from_environment, web_module, web_module_with_pool,
-    web_module_with_pool_for_environment, ApiAssembly,
+    web_module_with_pool_for_environment, served_router_with_pool, ApiAssembly,
 };
 
 pub fn assembly_route_count() -> usize {

@@ -36,7 +36,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "39db0186df26156f831cce37785dfc531a6a8144bc893ab1680bd485a0608836"
+      "sha256": "b850873eec63ac8add2e288108d01b2ed2353f54cb5a75916cef17efe22a5178"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "f6e55e534eb5300d2740eba9200d550877d1bf1309fa997f3e6a390eb9d091c9"
+      "sha256": "6a4025f2801678f59bbd1e7bcd57ecb63410c5a1857f61fb0503cc64dd91871e"
     },
     {
       "path": "src/api/mod.rs",
@@ -472,7 +472,7 @@
     },
     {
       "path": "src/models/mod.rs",
-      "sha256": "039e9fb4d933a27e3902f6f7d6be137dc8ffd91a01c4e47fd9b412b816889af0"
+      "sha256": "3297f2f4f439e2fcb22a9d328e9a5d2e1fb5f32755d6995872e8197f3f36c676"
     },
     {
       "path": "src/models/okf_bundle_export_create_response201.rs",
@@ -633,6 +633,10 @@
     {
       "path": "src/models/spaces_create_response201.rs",
       "sha256": "417a8f152842c7c776ada7bf941fde9be746ee7fa229b201b1fba5bd64363076"
+    },
+    {
+      "path": "src/models/spaces_list_response.rs",
+      "sha256": "2fa1f3d11379fdc6d28b9bbefcfbc077a5035b432cc192df78de28b53489b412"
     },
     {
       "path": "src/models/spaces_members_create_response201.rs",

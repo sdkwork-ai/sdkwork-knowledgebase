@@ -122,6 +122,7 @@ export type { KnowledgeWikiSourceFileVersionCommandRequest } from './knowledge-w
 export type { ChangeKnowledgeWikiSourceFileVisibilityRequest } from './change-knowledge-wiki-source-file-visibility-request';
 export type { KnowledgeWikiSourceFileCommandResult } from './knowledge-wiki-source-file-command-result';
 export type { GroupLaunchesConsumeResponse } from './group-launches-consume-response';
+export type { SpacesListResponse } from './spaces-list-response';
 export type { SpacesCreateResponse201 } from './spaces-create-response201';
 export type { SpacesRetrieveResponse } from './spaces-retrieve-response';
 export type { SpacesUpdateResponse } from './spaces-update-response';

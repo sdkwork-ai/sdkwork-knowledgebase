@@ -51,6 +51,23 @@ pub struct KnowledgeAppRequestContext {
 
 #[async_trait]
 pub trait KnowledgeSpaceAppService: Send + Sync + 'static {
+    /// Lists the spaces the caller created, newest first by id.
+    ///
+    /// The result is cursor-paginated over the deployment tenant/organization
+    /// scope and filtered to the caller's own spaces (`kb_space.created_by`), so
+    /// an App API list can never enumerate another actor's private space. Shared
+    /// and group-managed spaces are not part of this window; they remain
+    /// reachable through their explicit routes.
+    async fn list_spaces(
+        &self,
+        context: KnowledgeAppRequestContext,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
+        let _ = (context, cursor, page_size);
+        Err(ApiError::unsupported_operation("spaces.list"))
+    }
+
     async fn create_space(
         &self,
         context: KnowledgeAppRequestContext,
@@ -614,6 +631,15 @@ pub trait KnowledgeAgentAppService: Send + Sync + 'static {
 
 #[async_trait]
 pub trait KnowledgeAppApi: Send + Sync + 'static {
+    async fn list_spaces(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
+        Err(ApiError::unsupported_operation("spaces.list"))
+    }
+
     async fn create_space(
         &self,
         _context: KnowledgeAppRequestContext,

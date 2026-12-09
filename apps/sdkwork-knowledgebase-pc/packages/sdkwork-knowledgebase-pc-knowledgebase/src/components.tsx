@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { isBlank } from '@sdkwork/utils';
-import { useNavigate } from 'react-router-dom';
 import {
   clearKbNavIntent,
   dispatchLocateKbFile,
@@ -29,6 +28,7 @@ import { KnowledgeFileList } from './KnowledgeFileList';
 import { EditorPanel } from './EditorPanel';
 import { CreateKbModal } from './CreateKbModal';
 import { PublishModal } from './PublishModal';
+import { ContentPublishSurface } from './ContentPublishSurface';
 import { KnowledgeBaseSettingsModal } from './KnowledgeBaseSettingsModal';
 import { KnowledgeBaseMarketModal } from './KnowledgeBaseMarketModal';
 import { CloudDriveModal } from './CloudDriveModal';
@@ -111,7 +111,6 @@ export function KnowledgeBaseApp({
   };
 
   const { t } = useTranslation(['kb', 'common']);
-  const navigate = useNavigate();
   const activeKbStorageKey = accountScopedStorageKey(
     KNOWLEDGEBASE_ACCOUNT_SCOPED_STORAGE_KEYS.activeKnowledgeBase,
   );
@@ -216,6 +215,7 @@ export function KnowledgeBaseApp({
   const [isMarketOpen, setIsMarketOpen] = useState<boolean>(false);
   const [settingsKb, setSettingsKb] = useState<KnowledgeBase | null>(null);
   const [publishDocsContext, setPublishDocsContext] = useState<DocumentMeta[]>([]);
+  const [wechatPublishDocs, setWechatPublishDocs] = useState<DocumentMeta[] | null>(null);
   const [newKbTitle, setNewKbTitle] = useState('');
   const [newKbType, setNewKbType] = useState<'team' | 'personal' | 'public'>('personal');
   const [newKbIcon, setNewKbIcon] = useState('📘');
@@ -1014,9 +1014,22 @@ export function KnowledgeBaseApp({
             setPublishDocsContext([]);
           }}
           onWechatFlow={() => {
+            // Hand the selected documents to the in-app publish workspace. A
+            // host-route navigation cannot be used here: the embedded knowledge
+            // surface mounts under a router that declares no publish route, so
+            // the navigation would be dropped and the click would look dead.
+            const documentsToPublish = publishDocsContext;
             setIsPublishModalOpen(false);
-            navigate('/wechat-publish', { state: { documents: publishDocsContext } });
+            setPublishDocsContext([]);
+            setWechatPublishDocs(documentsToPublish);
           }}
+        />
+      )}
+
+      {!isEphemeralFixedWorkspace && wechatPublishDocs !== null && (
+        <ContentPublishSurface
+          documents={wechatPublishDocs}
+          onClose={() => setWechatPublishDocs(null)}
         />
       )}
 

@@ -13,12 +13,15 @@ import {
   KnowledgebaseAppError,
   KnowledgebaseErrorCodes,
   readRegisteredSpaces,
+  requireDriveApiClient,
   resolveUserFacingErrorMessage,
   type ErrorTranslateFn} from 'sdkwork-knowledgebase-pc-core';
 import {
   resolvePrimaryKnowledgebaseKbId,
   uploadKnowledgebaseMediaUrl} from './services/knowledgeFileUploadService';
 import { DocumentService, DocumentMeta } from './services/document';
+import { resolveKnowledgeBrowserParentDriveNodeId } from './services/knowledgeBrowserParentResolver';
+import { resolveDriveNodeDownloadUrl } from './services/knowledgeDriveMediaService';
 import { AiAssistantPanel } from './AiAssistantPanel';
 
 import { sanitizeEditorHtml } from '@sdkwork/sdkwork-knowledgebase-pc-commons/htmlSanitizer';
@@ -1641,7 +1644,51 @@ void (useRef<HTMLInputElement>(null));
       {/* 3. WeChat scanning code upload modal */}
       <WechatScanModal 
         isOpen={isWechatScanOpen}
+        purpose={imageActionTarget === 'cover' ? 'cover' : 'editor-image'}
         onClose={() => setIsWechatScanOpen(false)}
+        onUploaded={async (result) => {
+          setIsWechatScanOpen(false);
+          if (imageActionTarget === 'cover') {
+            setTempCoverToCrop(result.dataUrl);
+            setIsCropperOpen(true);
+            return;
+          }
+          const kbId = resolvePrimaryKnowledgebaseKbId();
+          if (!kbId) {
+            toast.error(t('uploadRequiresKnowledgebaseApi', { defaultValue: '请先登录并选择知识库后再上传图片。' }));
+            return;
+          }
+          try {
+            // The image must survive the scan dialog's cleanup: move it out of
+            // the per-session folder into the knowledge base's files root
+            // before the dialog deletes that folder. When the move is not
+            // possible the folder is kept instead of deleting a live image.
+            const parentId = await resolveKnowledgeBrowserParentDriveNodeId(kbId, null);
+            let keepSession = parentId === undefined;
+            if (parentId !== undefined) {
+              try {
+                await requireDriveApiClient().drive.nodes.move(result.nodeId, {
+                  targetParentNodeId: parentId,
+                });
+              } catch (moveError) {
+                console.error(moveError);
+                keepSession = true;
+              }
+            }
+            const url = await resolveDriveNodeDownloadUrl(result.nodeId);
+            if (!url) {
+              toast.error(t('wechatScanInsertFailed', { defaultValue: '图片已上传，但暂时无法获取访问地址。' }));
+              return keepSession ? { keepSession } : undefined;
+            }
+            insertHtmlToEditor(
+              `<p><img src="${url}" alt="Uploaded Image" style="border-radius: 12px; max-width: 100%; margin: 16px 0; border: 1px solid var(--color-kb-panel-border);" /></p>`,
+            );
+            return keepSession ? { keepSession } : undefined;
+          } catch (error) {
+            console.error(error);
+            toastKnowledgebaseError(error, tErrors);
+          }
+        }}
       />
 
       {/* 4. AI Match Cover modal */}
