@@ -198,6 +198,15 @@ export interface WechatArticle {
 export interface WechatCommandResult {
   accepted: boolean;
   status: string;
+  outcomes?: WechatPublishOutcome[];
+}
+
+export interface WechatPublishOutcome {
+  accountId: string;
+  accepted: boolean;
+  status: 'accepted' | 'duplicate' | 'failed';
+  publishId?: string;
+  error?: string;
 }
 
 export class WechatService {
@@ -271,6 +280,7 @@ export class WechatService {
       groupNotification?: boolean;
       selectedGroupId?: string;
       scheduleTime?: string | null;
+      idempotencyKey?: string;
     },
   ): Promise<WechatCommandResult> {
     if (!selectedAccountIds.length || !articles.length) {
@@ -283,6 +293,7 @@ export class WechatService {
       groupNotification: options?.groupNotification,
       selectedGroupId: options?.selectedGroupId,
       scheduleTime: options?.scheduleTime ?? undefined,
+      idempotencyKey: options?.idempotencyKey,
     });
   }
 

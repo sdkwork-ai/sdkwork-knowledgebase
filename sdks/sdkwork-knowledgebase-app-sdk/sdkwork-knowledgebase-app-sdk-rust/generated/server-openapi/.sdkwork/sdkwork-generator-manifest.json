@@ -12,7 +12,7 @@
   "generatedFiles": [
     {
       "path": "bin/publish-core.mjs",
-      "sha256": "a47e95119bf3eafcbcb2102f7024c147f967924e4e3f343d1a29effb4b6765df"
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
     },
     {
       "path": "bin/publish.ps1",
@@ -408,7 +408,7 @@
     },
     {
       "path": "src/models/knowledge_wechat_articles_publish_request.rs",
-      "sha256": "cfc9defbe866fbaa0ad9caf22b2d85cd21201f439aed3111b558ecb16dc3a3c6"
+      "sha256": "4032ec25e8396ac85069047b0b20b24863cffb956652ba2de74fd5bea0c68c92"
     },
     {
       "path": "src/models/knowledge_wechat_fan_tag.rs",
@@ -424,7 +424,11 @@
     },
     {
       "path": "src/models/knowledge_wechat_operation_result.rs",
-      "sha256": "20e7bc0cb3a4661d4e7db13402a6a52c9d07cca8019142efc3df9ee456e3d8e2"
+      "sha256": "79b9056eba9fbd68b4ff60801ac3e8c32294de5d6de132a4bbfcefb46e0d2b1e"
+    },
+    {
+      "path": "src/models/knowledge_wechat_publish_outcome.rs",
+      "sha256": "2be488ded936e0549ea0edbd610fb5f26a710df92d7bc9a4dc80e7389fd7d836"
     },
     {
       "path": "src/models/knowledge_wechat_replace_applets_request.rs",
@@ -468,7 +472,7 @@
     },
     {
       "path": "src/models/mod.rs",
-      "sha256": "bc7c09997bf431cc409b396de802e9238fb72aea6d90752674c6fc862d31e5b9"
+      "sha256": "039e9fb4d933a27e3902f6f7d6be137dc8ffd91a01c4e47fd9b412b816889af0"
     },
     {
       "path": "src/models/okf_bundle_export_create_response201.rs",

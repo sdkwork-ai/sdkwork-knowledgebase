@@ -140,6 +140,8 @@ pub mod knowledge_wechat_articles_preview_request;
 pub use knowledge_wechat_articles_preview_request::KnowledgeWechatArticlesPreviewRequest;
 pub mod knowledge_wechat_operation_result;
 pub use knowledge_wechat_operation_result::KnowledgeWechatOperationResult;
+pub mod knowledge_wechat_publish_outcome;
+pub use knowledge_wechat_publish_outcome::KnowledgeWechatPublishOutcome;
 pub mod knowledge_git_sync_request;
 pub use knowledge_git_sync_request::KnowledgeGitSyncRequest;
 pub mod knowledge_git_sync_result;

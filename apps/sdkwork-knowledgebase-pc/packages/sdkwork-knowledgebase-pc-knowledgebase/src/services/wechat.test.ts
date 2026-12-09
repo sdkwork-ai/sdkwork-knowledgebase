@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  configureKnowledgebaseAppSdk,
   KnowledgebaseErrorCodes,
   setKnowledgebaseApiEnabled,
 } from 'sdkwork-knowledgebase-pc-core';
@@ -65,4 +66,45 @@ describe('WechatService fail-closed behavior', () => {
       await assertion;
     },
   );
+});
+
+describe('WechatService publish idempotency and outcomes', () => {
+  it('forwards the caller idempotency key and surfaces per-account outcomes', async () => {
+    const publish = vi.fn(async () => ({
+      accepted: true,
+      status: 'partial',
+      outcomes: [
+        { accountId: 'official-1', accepted: true, status: 'accepted', publishId: 'PUBLISH_1' },
+        { accountId: 'official-2', accepted: false, status: 'failed', error: 'upstream rejected' },
+      ],
+    }));
+    configureKnowledgebaseAppSdk({
+      client: {
+        knowledge: {
+          wechat: {
+            articles: { publish },
+          },
+        },
+      } as never,
+      setTokenManager() {
+        // The service boundary is stubbed; the registry still requires a client.
+      },
+    });
+    setKnowledgebaseApiEnabled(true);
+
+    const result = await WechatService.publishArticles(
+      ['official-1', 'official-2'],
+      [article],
+      { idempotencyKey: 'publish-attempt-1' },
+    );
+
+    expect(publish).toHaveBeenCalledWith(
+      expect.objectContaining({ idempotencyKey: 'publish-attempt-1' }),
+    );
+    expect(result.status).toBe('partial');
+    expect(result.outcomes).toEqual([
+      { accountId: 'official-1', accepted: true, status: 'accepted', publishId: 'PUBLISH_1' },
+      { accountId: 'official-2', accepted: false, status: 'failed', error: 'upstream rejected' },
+    ]);
+  });
 });

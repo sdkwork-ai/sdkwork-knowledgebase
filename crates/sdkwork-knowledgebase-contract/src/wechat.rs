@@ -123,6 +123,10 @@ pub struct KnowledgeWechatArticle {
 pub struct KnowledgeWechatArticlesPublishRequest {
     pub account_ids: Vec<String>,
     pub articles: Vec<KnowledgeWechatArticle>,
+    /// Caller-supplied idempotency key. When present, a retry of the same logical
+    /// command reuses it instead of relying on the payload digest alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
     /// Draft/publish switch, not a follower notification: `false` only saves a draft,
     /// while omitted or `true` submits the draft for publication
     /// (`cgi-bin/freepublish/submit`), which does **not** push a message to followers.
@@ -154,6 +158,23 @@ pub struct KnowledgeWechatArticlesPreviewRequest {
 pub struct KnowledgeWechatOperationResult {
     pub accepted: bool,
     pub status: String,
+    /// Per-target outcomes for a multi-account publish. A successful call that
+    /// partially failed reports `status: "partial"` and lists the successful,
+    /// duplicated, and failed accounts instead of discarding the failed ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outcomes: Vec<KnowledgeWechatPublishOutcome>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeWechatPublishOutcome {
+    pub account_id: String,
+    pub accepted: bool,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

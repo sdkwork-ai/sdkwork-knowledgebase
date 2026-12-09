@@ -87,6 +87,7 @@ export type { KnowledgeWechatArticle } from './knowledge-wechat-article';
 export type { KnowledgeWechatArticlesPublishRequest } from './knowledge-wechat-articles-publish-request';
 export type { KnowledgeWechatArticlesPreviewRequest } from './knowledge-wechat-articles-preview-request';
 export type { KnowledgeWechatOperationResult } from './knowledge-wechat-operation-result';
+export type { KnowledgeWechatPublishOutcome } from './knowledge-wechat-publish-outcome';
 export type { KnowledgeGitSyncRequest } from './knowledge-git-sync-request';
 export type { KnowledgeGitSyncResult } from './knowledge-git-sync-result';
 export type { KnowledgeMarketCatalogItem } from './knowledge-market-catalog-item';

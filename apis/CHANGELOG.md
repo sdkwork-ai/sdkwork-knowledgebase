@@ -28,6 +28,13 @@ Corrections applied before first launch; no published SDK consumer migration is 
 - **Rate-limit tiers** use canonical `sdkwork_web_contract::RateLimitTier` values
   (`auth-critical`, `standard`); the invalid `write-heavy`/`read` values were
   removed.
+- **WeChat publish idempotency and outcomes**: `wechat.articles.publish` accepts an
+  optional caller-supplied `idempotencyKey` (at most 128 characters) and
+  `KnowledgeWechatOperationResult` carries per-account `outcomes`
+  (`accepted` / `duplicate` / `failed`). A multi-account publish that partially
+  fails returns `status: "partial"` with the successful and failed accounts
+  listed, and a retry with the same key skips accounts that already published
+  instead of duplicating them.
 
 ## App API (`/app/v3/api`)
 

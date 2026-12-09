@@ -151,6 +151,7 @@
   "delete": "Delete",
   "publishErrorMsg": "Publishing failed. Please check your selected accounts or content.",
   "wechatPublishSuccess": "Publish task submitted to WeChat. Check the official account backend for the result.",
+  "wechatPublishPartial": "{{failed}} account(s) failed; retry after fixing them — accounts that already succeeded will not be republished.",
   "wechatContentLoading": "Loading the article body from the knowledge base, please wait.",
   "wechatContentLoadFailed": "The article body could not be loaded. Add the content manually before publishing.",
   "wechatIssueTitleRequired": "Enter an article title.",

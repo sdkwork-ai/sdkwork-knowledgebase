@@ -1543,7 +1543,19 @@ function alignCommandResultSchemas(spec) {
   const replacements = {
     // WeChat publish/preview carry their real statuses: accepted (publish
     // submitted upstream) and validated (preview passed all publish checks).
-    KnowledgeWechatOperationResult: commandResultSchema(['accepted', 'validated']),
+    KnowledgeWechatOperationResult: {
+      ...commandResultSchema(['accepted', 'validated', 'partial']),
+      properties: {
+        ...commandResultSchema(['accepted', 'validated', 'partial']).properties,
+        outcomes: {
+          type: 'array',
+          maxItems: 20,
+          items: {
+            $ref: '#/components/schemas/KnowledgeWechatPublishOutcome',
+          },
+        },
+      },
+    },
     KnowledgeGitSyncResult: {
       ...commandResultSchema(),
       required: ['accepted', 'status', 'hash', 'syncedCount'],

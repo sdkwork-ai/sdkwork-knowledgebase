@@ -125,7 +125,10 @@ pub enum WechatPublishIdempotencyClaim {
     Proceed { skip_account_ids: Vec<String> },
     /// The same payload was already fully submitted, or another request is publishing it
     /// right now. The caller must not call WeChat again.
-    Duplicate { publish_ids: Vec<String> },
+    Duplicate {
+        account_ids: Vec<String>,
+        publish_ids: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -355,11 +358,13 @@ impl<'a> WechatConfigStore<'a> {
                 match record.state.as_str() {
                     "submitted" if age <= PUBLISH_IDEMPOTENCY_DUPLICATE_WINDOW_SECS => {
                         return Ok(WechatPublishIdempotencyClaim::Duplicate {
+                            account_ids: record.account_ids,
                             publish_ids: record.publish_ids,
                         });
                     }
                     "in_progress" if age <= PUBLISH_IDEMPOTENCY_IN_PROGRESS_LEASE_SECS => {
                         return Ok(WechatPublishIdempotencyClaim::Duplicate {
+                            account_ids: record.account_ids,
                             publish_ids: record.publish_ids,
                         });
                     }
@@ -1527,6 +1532,7 @@ mod tests {
         assert_eq!(
             duplicate,
             WechatPublishIdempotencyClaim::Duplicate {
+                account_ids: accounts.clone(),
                 publish_ids: vec!["PUBLISH_1".to_string()]
             }
         );

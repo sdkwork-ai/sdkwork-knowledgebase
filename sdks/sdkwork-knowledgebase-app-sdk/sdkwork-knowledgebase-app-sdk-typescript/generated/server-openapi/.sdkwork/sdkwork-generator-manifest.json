@@ -12,7 +12,7 @@
   "generatedFiles": [
     {
       "path": "bin/publish-core.mjs",
-      "sha256": "a47e95119bf3eafcbcb2102f7024c147f967924e4e3f343d1a29effb4b6765df"
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
     },
     {
       "path": "bin/publish.ps1",
@@ -220,7 +220,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "5d5b4858a527e3187a27af8be2e8150b5124f1b98671132ed7bf8f540cd379e6"
+      "sha256": "4dee994499cd44d9ffa9b2813f2546d611037fac1971e507d3db07499b417c7c"
     },
     {
       "path": "src/types/ingestion-job-state.ts",
@@ -496,7 +496,7 @@
     },
     {
       "path": "src/types/knowledge-wechat-articles-publish-request.ts",
-      "sha256": "8bd00b8396124cf4e376d8e024925aa3b1c14f9b9aab9c234bacb8ef801c30d8"
+      "sha256": "16fb0ced9dcd48b89d550ffa6b86a504a0cb0e89fd28f4aa5663fcbae5bbda7a"
     },
     {
       "path": "src/types/knowledge-wechat-fan-tag.ts",
@@ -512,7 +512,11 @@
     },
     {
       "path": "src/types/knowledge-wechat-operation-result.ts",
-      "sha256": "2ba2fc6cd01c518ea2b523a4949242db86aecacccfb53bb4caa50ee80dbb6cfd"
+      "sha256": "d9947aee18aa9e41f08eb377804f897da12d1d7a4cfb92d74cfecbb46f3802a2"
+    },
+    {
+      "path": "src/types/knowledge-wechat-publish-outcome.ts",
+      "sha256": "0999155912befda99bb4c9bda8c0454fb1e28b0f42d0c9b5e0a09f8bc8d7dfbf"
     },
     {
       "path": "src/types/knowledge-wechat-replace-applets-request.ts",

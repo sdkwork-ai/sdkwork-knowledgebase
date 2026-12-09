@@ -24,4 +24,8 @@ pub struct KnowledgeWechatArticlesPublishRequest {
     #[serde(rename = "scheduleTime")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule_time: Option<String>,
+
+    #[serde(rename = "idempotencyKey")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
 }

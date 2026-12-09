@@ -9,13 +9,14 @@ use base64::Engine;
 use sdkwork_knowledgebase_contract::wechat::{
     KnowledgeWechatApplet, KnowledgeWechatArticle, KnowledgeWechatArticlesPreviewRequest,
     KnowledgeWechatArticlesPublishRequest, KnowledgeWechatFanTag, KnowledgeWechatFanTagList,
-    KnowledgeWechatOfficialAccount, KnowledgeWechatOperationResult,
+    KnowledgeWechatOfficialAccount, KnowledgeWechatOperationResult, KnowledgeWechatPublishOutcome,
 };
 use sdkwork_utils_rust::is_blank;
 use std::sync::Arc;
 use thiserror::Error;
 
 const MAX_WECHAT_PUBLISH_ACCOUNTS: usize = 20;
+const MAX_WECHAT_IDEMPOTENCY_KEY_CHARS: usize = 128;
 const MAX_WECHAT_ARTICLES_PER_OPERATION: usize = 8;
 const MAX_WECHAT_PREVIEW_RECIPIENTS: usize = 20;
 /// WeChat article field limits enforced locally so payloads fail with typed errors
@@ -259,21 +260,52 @@ impl<'a> KnowledgeWechatService<'a> {
         // Content-addressed idempotency: an identical payload inside the duplicate window
         // (a double click, a client retry, a gateway retry) must not publish twice.
         let now = unix_now_secs().unwrap_or_default();
-        let idempotency_key = publish_idempotency_key(&request);
+        let idempotency_key = request
+            .idempotency_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|key| !is_blank(Some(key)))
+            .map(|caller_key| {
+                // The caller key is the operation identity: a retry reuses it
+                // and skips accounts that already succeeded, even when the
+                // failed article's content was corrected between attempts.
+                format!(
+                    "caller:{}",
+                    sdkwork_utils_rust::sha256_hash(caller_key.as_bytes())
+                )
+            })
+            .unwrap_or_else(|| publish_idempotency_key(&request));
         let skip_account_ids = match self
             .config_store
             .claim_publish_idempotency(&idempotency_key, &request.account_ids, now)
             .await
             .map_err(KnowledgeWechatServiceError::Storage)?
         {
-            WechatPublishIdempotencyClaim::Duplicate { publish_ids } => {
+            WechatPublishIdempotencyClaim::Duplicate {
+                account_ids,
+                publish_ids,
+            } => {
                 tracing::info!(
                     publish_ids = ?publish_ids,
                     "wechat publish request is a duplicate; no upstream call was made"
                 );
+                let outcomes = account_ids
+                    .iter()
+                    .enumerate()
+                    .map(|(index, account_id)| KnowledgeWechatPublishOutcome {
+                        account_id: account_id.clone(),
+                        accepted: true,
+                        status: "duplicate".to_string(),
+                        publish_id: (account_ids.len() == publish_ids.len())
+                            .then(|| publish_ids.get(index).cloned())
+                            .flatten(),
+                        error: None,
+                    })
+                    .collect();
                 return Ok(KnowledgeWechatOperationResult {
                     accepted: true,
                     status: "accepted".to_string(),
+                    outcomes,
                 });
             }
             WechatPublishIdempotencyClaim::Proceed { skip_account_ids } => skip_account_ids,
@@ -291,6 +323,16 @@ impl<'a> KnowledgeWechatService<'a> {
             });
         }
 
+        let mut outcomes: Vec<KnowledgeWechatPublishOutcome> = skip_account_ids
+            .iter()
+            .map(|account_id| KnowledgeWechatPublishOutcome {
+                account_id: account_id.clone(),
+                accepted: true,
+                status: "accepted".to_string(),
+                publish_id: None,
+                error: None,
+            })
+            .collect();
         let mut published_account_ids = skip_account_ids;
         let mut publish_ids: Vec<String> = Vec::new();
         for (account_id, app_id, app_secret) in targets {
@@ -299,12 +341,26 @@ impl<'a> KnowledgeWechatService<'a> {
                 .await
             {
                 Ok(publish_id) => {
-                    if let Some(publish_id) = publish_id {
-                        publish_ids.push(publish_id);
+                    if let Some(publish_id) = &publish_id {
+                        publish_ids.push(publish_id.clone());
                     }
+                    outcomes.push(KnowledgeWechatPublishOutcome {
+                        account_id: account_id.clone(),
+                        accepted: true,
+                        status: "accepted".to_string(),
+                        publish_id,
+                        error: None,
+                    });
                     published_account_ids.push(account_id);
                 }
                 Err(error) => {
+                    outcomes.push(KnowledgeWechatPublishOutcome {
+                        account_id: account_id.clone(),
+                        accepted: false,
+                        status: "failed".to_string(),
+                        publish_id: None,
+                        error: Some(error.to_string()),
+                    });
                     if let Err(record_error) = self
                         .config_store
                         .fail_publish_idempotency(
@@ -321,7 +377,14 @@ impl<'a> KnowledgeWechatService<'a> {
                             "failed to record the partial wechat publish outcome"
                         );
                     }
-                    return Err(error);
+                    if published_account_ids.is_empty() {
+                        return Err(error);
+                    }
+                    return Ok(KnowledgeWechatOperationResult {
+                        accepted: true,
+                        status: "partial".to_string(),
+                        outcomes,
+                    });
                 }
             }
         }
@@ -342,6 +405,7 @@ impl<'a> KnowledgeWechatService<'a> {
         Ok(KnowledgeWechatOperationResult {
             accepted: true,
             status: "accepted".to_string(),
+            outcomes,
         })
     }
 
@@ -400,6 +464,7 @@ impl<'a> KnowledgeWechatService<'a> {
         Ok(KnowledgeWechatOperationResult {
             accepted: true,
             status: "validated".to_string(),
+            outcomes: Vec::new(),
         })
     }
 
@@ -717,6 +782,15 @@ fn validate_publish_request(
             ),
         ));
     }
+    if request
+        .idempotency_key
+        .as_deref()
+        .is_some_and(|key| key.chars().count() > MAX_WECHAT_IDEMPOTENCY_KEY_CHARS)
+    {
+        return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
+            "idempotencyKey must be at most {MAX_WECHAT_IDEMPOTENCY_KEY_CHARS} characters"
+        )));
+    }
     Ok(())
 }
 
@@ -1006,6 +1080,7 @@ mod tests {
             group_notification: None,
             selected_group_id: None,
             schedule_time: None,
+            idempotency_key: None,
         }
     }
 

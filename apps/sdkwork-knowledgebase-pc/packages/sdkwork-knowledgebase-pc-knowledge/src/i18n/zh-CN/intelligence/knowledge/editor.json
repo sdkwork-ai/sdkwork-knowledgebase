@@ -151,6 +151,7 @@
   "delete": "删除",
   "publishErrorMsg": "发布失败，请检查选中的公众号或文章内容。",
   "wechatPublishSuccess": "发布任务已提交给微信，发布结果请在公众号后台查看。",
+  "wechatPublishPartial": "部分公众号已提交成功，{{failed}} 个失败；可修正后重试，已成功的账号不会重复发布。",
   "wechatContentLoading": "正在从知识库加载文章正文，请稍候。",
   "wechatContentLoadFailed": "无法读取文章正文，请在发布前手动补充内容。",
   "wechatIssueTitleRequired": "请填写文章标题。",

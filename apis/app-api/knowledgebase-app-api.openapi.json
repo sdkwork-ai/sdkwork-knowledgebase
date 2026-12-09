@@ -14632,6 +14632,10 @@
           },
           "scheduleTime": {
             "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "maxLength": 128
           }
         }
       },
@@ -14675,8 +14679,50 @@
             "type": "string",
             "enum": [
               "accepted",
-              "validated"
+              "validated",
+              "partial"
             ]
+          },
+          "outcomes": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeWechatPublishOutcome"
+            }
+          }
+        }
+      },
+      "KnowledgeWechatPublishOutcome": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "accepted",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "duplicate",
+              "failed"
+            ]
+          },
+          "publishId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 512
           }
         }
       },

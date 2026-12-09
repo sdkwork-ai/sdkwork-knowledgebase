@@ -190,9 +190,26 @@ fn contract_regression_guards_pin_wechat_envelopes_and_okf_space_param() {
     assert_eq!(
         spec["components"]["schemas"]["KnowledgeWechatOperationResult"]["properties"]["status"]
             ["enum"],
-        json!(["accepted", "validated"]),
+        json!(["accepted", "validated", "partial"]),
         "operation result status enum drifted"
     );
+    assert_eq!(
+        spec["components"]["schemas"]["KnowledgeWechatArticlesPublishRequest"]["properties"]
+            ["idempotencyKey"]["maxLength"],
+        json!(128)
+    );
+    assert_eq!(
+        spec["components"]["schemas"]["KnowledgeWechatOperationResult"]["properties"]["outcomes"]
+            ["maxItems"],
+        json!(20)
+    );
+    let outcome = &spec["components"]["schemas"]["KnowledgeWechatPublishOutcome"];
+    assert_eq!(outcome["additionalProperties"], json!(false));
+    assert_eq!(
+        outcome["properties"]["status"]["enum"],
+        json!(["accepted", "duplicate", "failed"])
+    );
+    assert_eq!(outcome["properties"]["error"]["maxLength"], json!(512));
 
     for path in [
         "/app/v3/api/knowledge/okf/index",

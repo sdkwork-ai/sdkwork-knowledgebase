@@ -883,6 +883,24 @@ void (useRef<HTMLInputElement>(null));
 
   const [isSavingDraft, setIsSavingDraft] = useState(false);
 
+  // One caller-supplied idempotency key per logical publish attempt. The
+  // backend combines it with the payload digest, so a retry of the same
+  // content reuses the claim (and skips accounts that already succeeded)
+  // while an edited article becomes a new publish.
+  const publishIdempotencyKeyRef = useRef('');
+  const getPublishIdempotencyKey = () => {
+    if (!publishIdempotencyKeyRef.current) {
+      publishIdempotencyKeyRef.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `kb-wechat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    return publishIdempotencyKeyRef.current;
+  };
+  const resetPublishIdempotencyKey = () => {
+    publishIdempotencyKeyRef.current = '';
+  };
+
   const handleSaveAsDraft = async () => {
     if (!ensureArticleContentReady(true)) {
       return;
@@ -897,8 +915,16 @@ void (useRef<HTMLInputElement>(null));
     }
     setIsSavingDraft(true);
     try {
-      await WechatService.publishArticles(selectedOfficialAccountIds, articles, {
-        sendNotification: false});
+      const result = await WechatService.publishArticles(selectedOfficialAccountIds, articles, {
+        sendNotification: false,
+        idempotencyKey: getPublishIdempotencyKey(),
+      });
+      const failed = result.outcomes?.filter((outcome) => outcome.status === 'failed').length ?? 0;
+      if (result.status === 'partial' || failed > 0) {
+        toast.info(t('wechatPublishPartial', { failed }));
+        return;
+      }
+      resetPublishIdempotencyKey();
       toast.success(t('saveSuccess', { defaultValue: '保存成功' }));
     } catch (error) {
       console.error(error);
@@ -919,7 +945,18 @@ void (useRef<HTMLInputElement>(null));
     }
     setIsPublishing(true);
     try {
-      await WechatService.publishArticles(selectedOfficialAccountIds, articles, options);
+      const result = await WechatService.publishArticles(selectedOfficialAccountIds, articles, {
+        ...options,
+        idempotencyKey: getPublishIdempotencyKey(),
+      });
+      const failed = result.outcomes?.filter((outcome) => outcome.status === 'failed').length ?? 0;
+      if (result.status === 'partial' || failed > 0) {
+        // Keep the key: the retry must reuse the same claim so the accounts
+        // that already published are skipped instead of published twice.
+        toast.info(t('wechatPublishPartial', { failed }));
+        return;
+      }
+      resetPublishIdempotencyKey();
       toast.success(t('wechatPublishSuccess'));
       if (onClose) {
         setTimeout(() => {

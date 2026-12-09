@@ -7,4 +7,5 @@ export interface KnowledgeWechatArticlesPublishRequest {
   groupNotification?: boolean;
   selectedGroupId?: string;
   scheduleTime?: string;
+  idempotencyKey?: string;
 }
