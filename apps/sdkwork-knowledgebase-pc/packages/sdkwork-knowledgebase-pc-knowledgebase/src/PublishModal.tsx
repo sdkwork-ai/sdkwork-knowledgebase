@@ -8,19 +8,73 @@ export interface PublishModalProps {
   onWechatFlow?: () => void;
 }
 
-const PUBLISH_PLATFORMS = [
-  { id: 'wechat', name: '微信公众号', icon: '💬', desc: '支持多图文发布 (Official API)', disabled: false },
-  { id: 'wordpress', name: 'WordPress', icon: '📝', desc: 'REST API 同步', disabled: true },
-  { id: 'ghost', name: 'Ghost', icon: '👻', desc: 'Ghost Admin API', disabled: true },
-  { id: 'notion', name: 'Notion', icon: '📓', desc: 'Notion API (Block Sync)', disabled: true },
-  { id: 'medium', name: 'Medium', icon: 'M', desc: '基于 User API', disabled: true },
-  { id: 'hashnode', name: 'Hashnode', icon: 'H', desc: 'GraphQL API', disabled: true },
-  { id: 'blogger', name: 'Blogger', icon: 'B', desc: 'Google Blogger API', disabled: true },
-  { id: 'shopify', name: 'Shopify', icon: '🛒', desc: 'Shopify Blog API', disabled: true },
-  { id: 'devto', name: 'Dev.to', icon: '👨‍💻', desc: '基于 Forem API', disabled: true },
-  { id: 'yuque', name: '语雀', icon: '🕊️', desc: '语雀 Open API', disabled: true },
-  { id: 'zhihu', name: '知乎', icon: 'Z', desc: '基于专栏草稿发布', disabled: true },
+type PublishPlatformAvailability = 'available' | 'platform-tool' | 'unavailable';
+
+interface PublishPlatform {
+  id: string;
+  name: string;
+  icon: string;
+  desc: string;
+  availability: PublishPlatformAvailability;
+}
+
+// Capability matrix aligned with the platform content-publish service:
+// WeChat is the only channel the Knowledgebase app-api owns end to end.
+// Facebook / X / Douyin belong to the platform content-publish tool and are
+// not callable from this page yet; Toutiao and Xiaohongshu expose no public
+// creator-publishing API. Do not list CMS/blog integrations that no provider
+// implements — the previous "coming soon" grid advertised capabilities that
+// did not exist.
+const PUBLISH_PLATFORMS: PublishPlatform[] = [
+  {
+    id: 'wechat',
+    name: '微信公众号',
+    icon: '💬',
+    desc: '已接入：多图文、预览与发布',
+    availability: 'available',
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    icon: 'f',
+    desc: '由平台内容发布工具提供，知识库暂未接入',
+    availability: 'platform-tool',
+  },
+  {
+    id: 'twitter',
+    name: 'X / Twitter',
+    icon: 'X',
+    desc: '由平台内容发布工具提供，知识库暂未接入',
+    availability: 'platform-tool',
+  },
+  {
+    id: 'douyin',
+    name: '抖音',
+    icon: '🎵',
+    desc: '由平台内容发布工具提供，知识库暂未接入',
+    availability: 'platform-tool',
+  },
+  {
+    id: 'toutiao',
+    name: '头条号',
+    icon: 'T',
+    desc: '平台无公开的创作者发布 API，暂不支持',
+    availability: 'unavailable',
+  },
+  {
+    id: 'xiaohongshu',
+    name: '小红书',
+    icon: 'R',
+    desc: '平台无公开的创作者发布 API，暂不支持',
+    availability: 'unavailable',
+  },
 ];
+
+const AVAILABILITY_LABEL: Record<PublishPlatformAvailability, string> = {
+  available: '已接入',
+  'platform-tool': '平台工具提供',
+  unavailable: '暂不支持',
+};
 
 export function PublishModal({ documents, onClose, onWechatFlow }: PublishModalProps) {
   const [selectedPlatform, setSelectedPlatform] = useState<string>('wechat');
@@ -31,9 +85,9 @@ export function PublishModal({ documents, onClose, onWechatFlow }: PublishModalP
   };
 
   const handlePublish = () => {
-    // The only enabled platform right now is WeChat, which hands off to the
-    // dedicated WeChat publish flow; aggregating additional platforms is a
-    // future feature and will introduce real in-progress state when it lands.
+    // WeChat is the only platform with an in-app publish flow. Other entries
+    // are capability labels, not silent no-ops: the button is disabled for
+    // every non-available platform.
     if (selectedPlatform === 'wechat') {
       onWechatFlow?.();
     }
@@ -72,32 +126,33 @@ export function PublishModal({ documents, onClose, onWechatFlow }: PublishModalP
           <div className="flex-1 flex flex-col min-w-0 bg-[var(--color-kb-editor)]">
             <div className="px-6 py-4 border-b border-[var(--color-kb-panel-border)]/50 text-[13px] font-bold text-[var(--color-kb-text-heading)] uppercase tracking-wider flex items-center justify-between">
               <span>选择发布平台</span>
-              <span className="text-[11px] font-medium text-[var(--color-kb-accent)] bg-[var(--color-kb-accent)]/10 px-2.5 py-1 rounded-md">多选发布尚未开启</span>
+              <span className="text-[11px] font-medium text-[var(--color-kb-accent)] bg-[var(--color-kb-accent)]/10 px-2.5 py-1 rounded-md">当前仅公众号可直接发布</span>
             </div>
             {apiMode && (
               <div className="mx-5 mt-4 flex shrink-0 items-start gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50 px-4 py-3 text-[12px] text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <span>API 模式下微信公众号预览与发布已接入 Knowledgebase SDK；其他第三方平台请使用网站托管部署。</span>
+                <span>微信公众号已接入 Knowledgebase SDK；Facebook / X / 抖音请使用平台内容发布工具；头条号与小红书暂无公开创作者发布 API。</span>
               </div>
             )}
             <div className="flex-1 overflow-y-auto p-5 grid grid-cols-2 gap-4 auto-rows-max">
               {PUBLISH_PLATFORMS.map(platform => {
                 const isSelected = selectedPlatform === platform.id;
+                const isDisabled = platform.availability !== 'available';
                 return (
                   <div
                     key={platform.id}
                     onClick={() => {
-                      if (platform.disabled) return;
+                      if (isDisabled) return;
                       togglePlatform(platform.id);
                     }}
                     className={`flex items-center p-3.5 rounded-2xl border-2 transition-all ${
-                      platform.disabled 
+                      isDisabled
                         ? 'opacity-40 cursor-not-allowed bg-[var(--color-kb-panel)]/50 border-transparent grayscale select-none' 
                         : 'cursor-pointer active:scale-[0.98]'
                     } ${
-                      isSelected && !platform.disabled
+                      isSelected && !isDisabled
                         ? 'border-[var(--color-kb-accent)] bg-[var(--color-kb-accent)]/5 shadow-md' 
-                        : !platform.disabled
+                        : !isDisabled
                           ? 'border-transparent hover:border-[var(--color-kb-panel-border)]/80 hover:bg-[var(--color-kb-panel-hover)] bg-[var(--color-kb-panel)]/20' 
                           : ''
                     }`}
@@ -109,15 +164,15 @@ export function PublishModal({ documents, onClose, onWechatFlow }: PublishModalP
                       <div className={`text-[13.5px] font-bold truncate ${isSelected ? 'text-[var(--color-kb-accent)]' : 'text-[var(--color-kb-text-heading)]'}`}>
                         {platform.name}
                       </div>
-                      <div className={`text-[11px] font-medium truncate mt-0.5 ${platform.disabled ? 'text-zinc-400' : isSelected ? 'text-[var(--color-kb-accent)]/80' : 'text-[var(--color-kb-text-muted)]'}`}>
-                        {platform.disabled ? '即将推出...' : platform.desc}
+                      <div className={`text-[11px] font-medium truncate mt-0.5 ${isDisabled ? 'text-zinc-400' : isSelected ? 'text-[var(--color-kb-accent)]/80' : 'text-[var(--color-kb-text-muted)]'}`}>
+                        {AVAILABILITY_LABEL[platform.availability]} · {platform.desc}
                       </div>
                     </div>
                     <div className="ml-3 flex-shrink-0">
-                      {isSelected && !platform.disabled ? (
+                      {isSelected && !isDisabled ? (
                         <div className="w-5 h-5 bg-[var(--color-kb-accent)] text-white rounded-full flex items-center justify-center shadow-sm"><Check size={12} strokeWidth={3} /></div>
                       ) : (
-                        <div className={`w-5 h-5 border-2 border-[var(--color-kb-panel-border)] rounded-full bg-[var(--color-kb-editor)] shadow-sm ${platform.disabled ? 'opacity-50' : ''}`} />
+                        <div className={`w-5 h-5 border-2 border-[var(--color-kb-panel-border)] rounded-full bg-[var(--color-kb-editor)] shadow-sm ${isDisabled ? 'opacity-50' : ''}`} />
                       )}
                     </div>
                   </div>
@@ -129,7 +184,7 @@ export function PublishModal({ documents, onClose, onWechatFlow }: PublishModalP
         
         <div className="px-6 py-4 border-t border-[var(--color-kb-panel-border)] bg-[var(--color-kb-panel)]/50 flex items-center justify-between z-10 shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
           <div className="text-[12.5px] font-bold text-[var(--color-kb-text-muted)] bg-[var(--color-kb-editor)] px-3 py-1.5 rounded-lg border border-[var(--color-kb-panel-border)]/80 shadow-sm">
-            已选中 <span className="text-[var(--color-kb-text-heading)] mx-1">{selectedPlatform && !PUBLISH_PLATFORMS.find(p => p.id === selectedPlatform)?.disabled ? 1 : 0}</span> 个聚合渠道
+            已选中 <span className="text-[var(--color-kb-text-heading)] mx-1">{selectedPlatform && PUBLISH_PLATFORMS.find(p => p.id === selectedPlatform)?.availability === 'available' ? 1 : 0}</span> 个可发布渠道
           </div>
           <div className="flex space-x-3">
             <button
@@ -140,7 +195,7 @@ export function PublishModal({ documents, onClose, onWechatFlow }: PublishModalP
             </button>
             <button
               onClick={handlePublish}
-              disabled={!selectedPlatform || PUBLISH_PLATFORMS.find(p => p.id === selectedPlatform)?.disabled}
+              disabled={!selectedPlatform || PUBLISH_PLATFORMS.find(p => p.id === selectedPlatform)?.availability !== 'available'}
               className="px-6 py-2.5 text-[13px] font-extrabold bg-[var(--color-kb-accent)] hover:bg-[var(--color-kb-accent-hover)] text-white rounded-xl transition-all disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed shadow-md hover:shadow-lg active:scale-95 flex items-center space-x-2"
             >
               <Send size={15} strokeWidth={2.5} />
