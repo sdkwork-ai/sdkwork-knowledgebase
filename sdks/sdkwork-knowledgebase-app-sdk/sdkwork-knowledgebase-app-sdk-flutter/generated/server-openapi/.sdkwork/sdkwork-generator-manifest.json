@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "generator": "@sdkwork/sdk-generator",
+  "sdk": {
+    "name": "sdkwork-knowledgebase-app-sdk",
+    "version": "1.0.0",
+    "language": "flutter",
+    "sdkType": "app",
+    "protocol": "http",
+    "packageName": null
+  },
+  "generatedFiles": [
+    {
+      "path": "bin/publish-core.mjs",
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
+    },
+    {
+      "path": "bin/publish.ps1",
+      "sha256": "d33098ab9fb4a03ff09c5ae72fdde57d21f0e1ffa17a6c02155ce0600f3c7c9a"
+    },
+    {
+      "path": "bin/publish.sh",
+      "sha256": "fffdc9107c6db283c0b4ffc651ce55c3b266242edb0ac980d7fff6eee9ec31ca"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "ecb55fcda2ed37d190a142ed7f8fe40ecc076276324fd22efd4fd15ab8610ee5"
+    },
+    {
+      "path": "lib/app_client.dart",
+      "sha256": "0315fb759093e099cd1e125ff3dc5597562dfd04c3ee9aafd00a348c573d1752"
+    },
+    {
+      "path": "lib/knowledgebase_app_sdk.dart",
+      "sha256": "96b99f6712df9c7603abf748d9a9e438acc510adfa574ba1c32b5ef3d0685c56"
+    },
+    {
+      "path": "lib/src/api/api.dart",
+      "sha256": "f98ebb247903d03ed9e5c2d864392429523fac0e88777dd65e3888ccf3a4ed98"
+    },
+    {
+      "path": "lib/src/api/knowledge.dart",
+      "sha256": "6f6bbfeaca6392ce882ca0b4f9ea1557efb60679466993e3df9caf72c47f31fd"
+    },
+    {
+      "path": "lib/src/api/paths.dart",
+      "sha256": "fc74022b8530edc3908245114ac0c9bf5268bba34f1852dcb4ffbde5cef81be1"
+    },
+    {
+      "path": "lib/src/api/response_helpers.dart",
+      "sha256": "8295b6cc4e67bb9d54a1b0a98c4282dcf8ea0cb126835a32797dd4d2c91a4214"
+    },
+    {
+      "path": "lib/src/http/client.dart",
+      "sha256": "ea2b776af28f97c0efbdac5f943217b7fb3884c595f805a91e1629a6784ee721"
+    },
+    {
+      "path": "lib/src/models.dart",
+      "sha256": "b04f971c0e26ecf22f529eed648eb6e6b2d8334bec7ef49dd19cf2f38fecc639"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "7840cc7d2b36ff364ac16c2fc5ec15b861bfe96854eecf81fb59b00edb8b1447"
+    },
+    {
+      "path": "pubspec_overrides.yaml",
+      "sha256": "5ccf90e0ffa0922f263b9e4e0c0ea7c3cc75574f10fc7ee037306bddd769e342"
+    },
+    {
+      "path": "pubspec.yaml",
+      "sha256": "71e9e23245c4404066f60d674b4181066ebf3e8546fa532eaa695fc8bce3a29b"
+    },
+    {
+      "path": "README.md",
+      "sha256": "d99a36d709554b457e619e154e78269ef943670294b6890ec309a8079a429247"
+    },
+    {
+      "path": "sdkwork-sdk.json",
+      "sha256": "a6d48442c4f4c4fbe7540df6fc9916a0d882a1454aae6fb21eb4d557ca414cf8"
+    }
+  ],
+  "scaffoldFiles": [
+    "custom/README.md"
+  ],
+  "customRoots": [
+    "custom/"
+  ]
+}
