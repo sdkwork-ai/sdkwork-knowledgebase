@@ -4216,6 +4216,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "sdkwork-utils-rust",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
@@ -4322,6 +4323,7 @@ dependencies = [
  "reqwest",
  "ring",
  "rsa",
+ "rustls",
  "sdkwork-database-config",
  "sdkwork-database-sqlx",
  "sdkwork-iam-bootstrap",
@@ -4339,6 +4341,7 @@ dependencies = [
  "tracing",
  "urlencoding",
  "uuid",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
