@@ -132,3 +132,6 @@ tables:
   - name: kb_tenant_quota_usage
     lifecycle_status: active
     owner: knowledgebase-platform
+  - name: kb_audit_legal_hold
+    lifecycle_status: active
+    owner: knowledgebase-platform

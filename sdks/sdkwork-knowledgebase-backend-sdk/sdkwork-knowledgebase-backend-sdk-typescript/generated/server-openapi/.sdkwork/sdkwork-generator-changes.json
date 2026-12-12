@@ -9,14 +9,19 @@
     "protocol": "http",
     "packageName": "@sdkwork/knowledgebase-backend-sdk"
   },
-  "changeFingerprint": "e66f28130c0ae29ad7f8fecb0ba81948a1859ba4632c6f4592b2958fdcfba8a6",
+  "changeFingerprint": "3c08c8fd6b79ae5f4cdf0456da3a15a07cdf9706d6d894ed8d7610010199df0d",
   "changes": {
-    "createdGeneratedFiles": [],
+    "createdGeneratedFiles": [
+      "src/types/knowledge-space-scope.ts"
+    ],
     "updatedGeneratedFiles": [
-      "src/types/index.ts"
+      "bin/publish-core.mjs",
+      "src/api/knowledge.ts",
+      "src/types/create-knowledge-space-request.ts",
+      "src/types/index.ts",
+      "src/types/knowledge-space.ts"
     ],
     "unchangedGeneratedFiles": [
-      "bin/publish-core.mjs",
       "bin/publish.ps1",
       "bin/publish.sh",
       "bin/sdk-gen.bat",
@@ -28,7 +33,6 @@
       "sdkwork-sdk.json",
       "src/api/base.ts",
       "src/api/index.ts",
-      "src/api/knowledge.ts",
       "src/api/paths.ts",
       "src/auth/index.ts",
       "src/http/client.ts",
@@ -50,7 +54,6 @@
       "src/types/create-knowledge-engine-provider-credential-reference-request.ts",
       "src/types/create-knowledge-engine-provider-migration-operation-request.ts",
       "src/types/create-knowledge-source-request.ts",
-      "src/types/create-knowledge-space-request.ts",
       "src/types/export-knowledge-audit-events-request.ts",
       "src/types/field-error.ts",
       "src/types/group-knowledgebase-launch-capability.ts",
@@ -123,7 +126,6 @@
       "src/types/knowledge-space-member-subject-type.ts",
       "src/types/knowledge-space-member.ts",
       "src/types/knowledge-space-status.ts",
-      "src/types/knowledge-space.ts",
       "src/types/knowledge-tenant-quota-status.ts",
       "src/types/knowledge-tenant-status-enum.ts",
       "src/types/knowledge-tenant-status.ts",
@@ -209,9 +211,7 @@
       "src/types/update-knowledge-engine-provider-binding-request.ts",
       "tsconfig.json"
     ],
-    "deletedGeneratedFiles": [
-      "src/types/problem-details.ts"
-    ],
+    "deletedGeneratedFiles": [],
     "scaffoldedFiles": [],
     "preservedScaffoldFiles": [
       "custom/build-runtime.mjs",
@@ -222,30 +222,46 @@
   "impact": {
     "schemaVersion": 1,
     "areas": [
-      "models"
+      "api-surface",
+      "models",
+      "publish-workflow"
     ],
     "details": [
       {
+        "area": "api-surface",
+        "paths": [
+          "src/api/knowledge.ts"
+        ]
+      },
+      {
         "area": "models",
         "paths": [
+          "src/types/create-knowledge-space-request.ts",
           "src/types/index.ts",
-          "src/types/problem-details.ts"
+          "src/types/knowledge-space-scope.ts",
+          "src/types/knowledge-space.ts"
+        ]
+      },
+      {
+        "area": "publish-workflow",
+        "paths": [
+          "bin/publish-core.mjs"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: models. Verification is required."
+    "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: models. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -263,7 +279,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -281,14 +297,12 @@
   },
   "executionDecision": {
     "schemaVersion": 1,
-    "riskLevel": "high",
+    "riskLevel": "medium",
     "nextAction": "verify",
     "requiresManualReview": false,
     "applyRequiresExpectedFingerprint": false,
     "summary": "Changes have been applied. Run the required verification plan now.",
     "reasons": [
-      "deleted-generated-files",
-      "manual-review-required",
       "verification-required"
     ]
   },

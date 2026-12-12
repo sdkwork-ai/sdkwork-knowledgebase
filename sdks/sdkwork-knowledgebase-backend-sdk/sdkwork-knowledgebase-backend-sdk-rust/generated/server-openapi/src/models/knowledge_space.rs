@@ -19,4 +19,7 @@ pub struct KnowledgeSpace {
 
     #[serde(rename = "okfBundleInitialized")]
     pub okf_bundle_initialized: bool,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
 }

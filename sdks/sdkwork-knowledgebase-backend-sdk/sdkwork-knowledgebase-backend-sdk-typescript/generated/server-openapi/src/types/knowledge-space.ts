@@ -1,3 +1,4 @@
+import type { KnowledgeSpaceScope } from './knowledge-space-scope';
 import type { KnowledgeSpaceStatus } from './knowledge-space-status';
 
 export interface KnowledgeSpace {
@@ -8,4 +9,5 @@ export interface KnowledgeSpace {
   driveSpaceId?: string | null;
   status: KnowledgeSpaceStatus;
   okfBundleInitialized: boolean;
+  scope?: KnowledgeSpaceScope;
 }

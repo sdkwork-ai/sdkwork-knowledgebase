@@ -1514,6 +1514,7 @@ impl KnowledgeBackendApi for HostedBackendApi {
         &self,
         cursor: Option<String>,
         page_size: Option<u32>,
+        scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
     ) -> BackendApiResult<SdkWorkPageData<KnowledgeSpace>> {
         let normalized_page_size =
             sdkwork_routes_knowledgebase_backend_api::pagination::normalize_page_size(page_size)
@@ -1540,7 +1541,7 @@ impl KnowledgeBackendApi for HostedBackendApi {
         let (items, next_cursor, has_more) = self
             .runtime
             .space_store()
-            .list_spaces_page(cursor_id, normalized_page_size)
+            .list_spaces_page(cursor_id, normalized_page_size, scope)
             .await
             .map_err(|error| map_internal(error.to_string()))?;
         Ok(

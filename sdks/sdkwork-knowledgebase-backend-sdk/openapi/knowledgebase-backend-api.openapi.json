@@ -5272,6 +5272,14 @@
               "maximum": 200,
               "default": 20
             }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/KnowledgeSpaceScope"
+            }
           }
         ]
       }
@@ -7789,6 +7797,9 @@
               "string",
               "null"
             ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/KnowledgeSpaceScope"
           }
         }
       },
@@ -7831,6 +7842,9 @@
           },
           "okfBundleInitialized": {
             "type": "boolean"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/KnowledgeSpaceScope"
           }
         }
       },
@@ -7841,6 +7855,15 @@
           "active",
           "archived",
           "deleted"
+        ]
+      },
+      "KnowledgeSpaceScope": {
+        "type": "string",
+        "enum": [
+          "personal",
+          "team",
+          "public",
+          "enterprise"
         ]
       },
       "KnowledgeIngestRequest": {

@@ -53,6 +53,9 @@ pub const POSTGRES_INGESTION_JOB_LEASE_MIGRATION: &str =
 pub const POSTGRES_LIVE_WIKI_PUBLICATION_MIGRATION: &str =
     include_str!("../migrations/postgres/V202607210001__live_wiki_publication.sql");
 
+pub const POSTGRES_KNOWLEDGE_SPACE_SCOPE_MIGRATION: &str =
+    include_str!("../migrations/postgres/V202612120001__knowledge_space_scope.sql");
+
 // Legacy migration SQL retained for contract tests only. Runtime PostgreSQL bootstrap uses
 // application-root `database/` via `sdkwork-knowledgebase-database-host`; the folded
 // baseline there is the schema authority and carries the post-baseline migrations

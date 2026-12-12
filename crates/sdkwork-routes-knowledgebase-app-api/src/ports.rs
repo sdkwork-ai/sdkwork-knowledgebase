@@ -20,7 +20,7 @@ use sdkwork_knowledgebase_contract::{
     KnowledgeMarketCatalogItem, KnowledgeMarketSubscriptionRequest,
     KnowledgeMarketSubscriptionResult, KnowledgeMediaTaskRequest, KnowledgeMediaTaskResult,
     KnowledgeOkfBundleFile, KnowledgeOkfConceptRevision, KnowledgeRetrievalRequest,
-    KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceMember,
+    KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeSpaceScope,
     KnowledgeSpaceMemberSubjectType, KnowledgeWechatApplet, KnowledgeWechatAppletList,
     KnowledgeWechatArticlesPreviewRequest, KnowledgeWechatArticlesPublishRequest,
     KnowledgeWechatFanTag, KnowledgeWechatFanTagList, KnowledgeWechatOfficialAccount,
@@ -63,8 +63,9 @@ pub trait KnowledgeSpaceAppService: Send + Sync + 'static {
         context: KnowledgeAppRequestContext,
         cursor: Option<String>,
         page_size: Option<u32>,
+        scope: Option<KnowledgeSpaceScope>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
-        let _ = (context, cursor, page_size);
+        let _ = (context, cursor, page_size, scope);
         Err(ApiError::unsupported_operation("spaces.list"))
     }
 
@@ -636,6 +637,7 @@ pub trait KnowledgeAppApi: Send + Sync + 'static {
         _context: KnowledgeAppRequestContext,
         _cursor: Option<String>,
         _page_size: Option<u32>,
+        _scope: Option<KnowledgeSpaceScope>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(ApiError::unsupported_operation("spaces.list"))
     }

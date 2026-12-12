@@ -11,35 +11,47 @@
   "status": "ok",
   "mode": "apply",
   "hasChanges": true,
-  "hasDestructiveChanges": true,
-  "changeFingerprint": "926b204e9834f8f84d051c19fd7d85eb485a28556b0e728c0fda7ba0e9028d9c",
+  "hasDestructiveChanges": false,
+  "changeFingerprint": "7b7b96f245e0ea0ac47ce16b822805b667854e41efae05c431f4f518b0a4fb68",
   "changeImpact": {
     "schemaVersion": 1,
     "areas": [
-      "models"
+      "api-surface",
+      "models",
+      "publish-workflow"
     ],
     "details": [
       {
+        "area": "api-surface",
+        "paths": [
+          "src/api/knowledge.rs"
+        ]
+      },
+      {
         "area": "models",
         "paths": [
-          "src/models/mod.rs",
-          "src/models/problem_details.rs"
+          "src/models/create_knowledge_space_request.rs",
+          "src/models/knowledge_space.rs"
+        ]
+      },
+      {
+        "area": "publish-workflow",
+        "paths": [
+          "bin/publish-core.mjs"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: models. Verification is required."
+    "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required."
   },
   "executionDecision": {
     "schemaVersion": 1,
-    "riskLevel": "high",
+    "riskLevel": "medium",
     "nextAction": "verify",
     "requiresManualReview": false,
     "applyRequiresExpectedFingerprint": false,
     "summary": "Changes have been applied. Run the required verification plan now.",
     "reasons": [
-      "deleted-generated-files",
-      "manual-review-required",
       "verification-required"
     ]
   },
@@ -51,7 +63,7 @@
         "id": "verify-check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -69,7 +81,7 @@
         "id": "verify-build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -88,13 +100,13 @@
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: models. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -112,7 +124,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -151,19 +163,21 @@
   "syncSummary": {
     "dryRun": false,
     "controlPlaneEnabled": true,
-    "writtenFiles": 1,
+    "writtenFiles": 4,
     "skippedScaffoldFiles": 1,
-    "skippedUnchangedGeneratedFiles": 169,
-    "deletedGeneratedFiles": 1,
+    "skippedUnchangedGeneratedFiles": 166,
+    "deletedGeneratedFiles": 0,
     "changeSummaryPath": ".sdkwork/sdkwork-generator-changes.json",
-    "changeFingerprint": "926b204e9834f8f84d051c19fd7d85eb485a28556b0e728c0fda7ba0e9028d9c",
+    "changeFingerprint": "7b7b96f245e0ea0ac47ce16b822805b667854e41efae05c431f4f518b0a4fb68",
     "changes": {
       "createdGeneratedFiles": [],
       "updatedGeneratedFiles": [
-        "src/models/mod.rs"
+        "bin/publish-core.mjs",
+        "src/api/knowledge.rs",
+        "src/models/create_knowledge_space_request.rs",
+        "src/models/knowledge_space.rs"
       ],
       "unchangedGeneratedFiles": [
-        "bin/publish-core.mjs",
         "bin/publish.ps1",
         "bin/publish.sh",
         "Cargo.toml",
@@ -172,7 +186,6 @@
         "README.md",
         "sdkwork-sdk.json",
         "src/api/base.rs",
-        "src/api/knowledge.rs",
         "src/api/mod.rs",
         "src/api/paths.rs",
         "src/client.rs",
@@ -194,7 +207,6 @@
         "src/models/create_knowledge_engine_provider_credential_reference_request.rs",
         "src/models/create_knowledge_engine_provider_migration_operation_request.rs",
         "src/models/create_knowledge_source_request.rs",
-        "src/models/create_knowledge_space_request.rs",
         "src/models/export_knowledge_audit_events_request.rs",
         "src/models/field_error.rs",
         "src/models/group_knowledgebase_launch_capability.rs",
@@ -252,9 +264,9 @@
         "src/models/knowledge_source.rs",
         "src/models/knowledge_space_member_list.rs",
         "src/models/knowledge_space_member.rs",
-        "src/models/knowledge_space.rs",
         "src/models/knowledge_tenant_quota_status.rs",
         "src/models/knowledge_tenant_status.rs",
+        "src/models/mod.rs",
         "src/models/okf_bundle_export_create_response201.rs",
         "src/models/okf_bundle_export_request.rs",
         "src/models/okf_bundle_export_retrieve_response.rs",
@@ -333,9 +345,7 @@
         "src/models/tenants_current_list_response.rs",
         "src/models/update_knowledge_engine_provider_binding_request.rs"
       ],
-      "deletedGeneratedFiles": [
-        "src/models/problem_details.rs"
-      ],
+      "deletedGeneratedFiles": [],
       "scaffoldedFiles": [],
       "preservedScaffoldFiles": [
         "custom/README.md"
@@ -345,30 +355,44 @@
     "impact": {
       "schemaVersion": 1,
       "areas": [
-        "models"
+        "api-surface",
+        "models",
+        "publish-workflow"
       ],
       "details": [
         {
+          "area": "api-surface",
+          "paths": [
+            "src/api/knowledge.rs"
+          ]
+        },
+        {
           "area": "models",
           "paths": [
-            "src/models/mod.rs",
-            "src/models/problem_details.rs"
+            "src/models/create_knowledge_space_request.rs",
+            "src/models/knowledge_space.rs"
+          ]
+        },
+        {
+          "area": "publish-workflow",
+          "paths": [
+            "bin/publish-core.mjs"
           ]
         }
       ],
       "requiresVerification": true,
-      "summary": "Detected impact areas: models. Verification is required."
+      "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required."
     },
     "verificationPlan": {
       "shouldRun": true,
       "runPhase": "now",
-      "summary": "Detected impact areas: models. Verification is required. Run the required verification commands now against the generated SDK output.",
+      "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
       "steps": [
         {
           "id": "check",
           "title": "Unified package check",
           "required": true,
-          "rationale": "Validate the generated package with the unified publish helper. Triggered by: models.",
+          "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
           "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
           "command": "node",
           "args": [
@@ -386,7 +410,7 @@
           "id": "build",
           "title": "Unified package build",
           "required": true,
-          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: models.",
+          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
           "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
           "command": "node",
           "args": [
@@ -404,14 +428,12 @@
     },
     "executionDecision": {
       "schemaVersion": 1,
-      "riskLevel": "high",
+      "riskLevel": "medium",
       "nextAction": "verify",
       "requiresManualReview": false,
       "applyRequiresExpectedFingerprint": false,
       "summary": "Changes have been applied. Run the required verification plan now.",
       "reasons": [
-        "deleted-generated-files",
-        "manual-review-required",
         "verification-required"
       ]
     },

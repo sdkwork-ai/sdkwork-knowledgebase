@@ -40,6 +40,7 @@ async fn provider_binding_lifecycle_is_scoped_versioned_and_atomically_switchabl
             description: None,
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode:
                 sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External,
         })
@@ -163,6 +164,7 @@ async fn provider_binding_rejects_stale_versions_and_cross_implementation_creden
             description: None,
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode:
                 sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External,
         })

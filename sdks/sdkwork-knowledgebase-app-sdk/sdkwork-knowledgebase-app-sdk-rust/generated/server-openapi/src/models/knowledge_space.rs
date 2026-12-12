@@ -24,4 +24,7 @@ pub struct KnowledgeSpace {
     #[serde(rename = "knowledgeMode")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub knowledge_mode: Option<String>,
+
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
 }

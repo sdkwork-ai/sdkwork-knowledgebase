@@ -188,6 +188,14 @@
               "minimum": 1,
               "maximum": 200
             }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/KnowledgeSpaceScope"
+            }
           }
         ],
         "security": [
@@ -11047,6 +11055,9 @@
           },
           "knowledgeMode": {
             "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/KnowledgeSpaceScope"
           }
         }
       },
@@ -11064,6 +11075,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeSpaceScope"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }
@@ -11110,6 +11131,9 @@
           },
           "knowledgeMode": {
             "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/KnowledgeSpaceScope"
           }
         }
       },
@@ -11120,6 +11144,15 @@
           "active",
           "archived",
           "deleted"
+        ]
+      },
+      "KnowledgeSpaceScope": {
+        "type": "string",
+        "enum": [
+          "personal",
+          "team",
+          "public",
+          "enterprise"
         ]
       },
       "KnowledgeIngestRequest": {

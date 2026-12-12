@@ -81,8 +81,9 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         context: KnowledgeAppRequestContext,
         cursor: Option<String>,
         page_size: Option<u32>,
+        scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
-        list_spaces_with_context(&self.runtime, &context, cursor, page_size).await
+        list_spaces_with_context(&self.runtime, &context, cursor, page_size, scope).await
     }
 
     async fn create_space(

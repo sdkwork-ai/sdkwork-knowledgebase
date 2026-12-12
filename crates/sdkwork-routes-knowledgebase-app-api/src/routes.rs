@@ -357,7 +357,7 @@ async fn list_spaces(
 ) -> Result<Response, ApiProblem> {
     let context = require_app_context(context)?;
     reject_forbidden_pagination_aliases(uri.query())?;
-    ok_list_json(state.api.list_spaces(context, query.cursor, query.page_size).await)
+    ok_list_json(state.api.list_spaces(context, query.cursor, query.page_size, query.scope).await)
 }
 
 async fn create_space(
@@ -1724,6 +1724,7 @@ struct ListSpacesQuery {
     cursor: Option<String>,
     #[serde(rename = "page_size")]
     page_size: Option<u32>,
+    scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
 }
 
 #[derive(Debug, Deserialize)]

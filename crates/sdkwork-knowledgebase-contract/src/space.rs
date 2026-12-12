@@ -11,6 +11,10 @@ pub struct CreateKnowledgeSpaceRequest {
     pub owner_subject_id: Option<String>,
     #[serde(default)]
     pub knowledge_mode: KnowledgeAgentKnowledgeMode,
+    /// Ownership/publishing scope of the new space. Defaults to `personal`
+    /// when the caller does not declare one.
+    #[serde(default)]
+    pub scope: KnowledgeSpaceScope,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,6 +22,50 @@ pub struct CreateKnowledgeSpaceRequest {
 pub struct UpdateKnowledgeSpaceRequest {
     pub name: Option<String>,
     pub description: Option<String>,
+    /// Reclassifies the space. Widening visibility is an owner-only action:
+    /// the service already requires the Owner role before applying updates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<KnowledgeSpaceScope>,
+}
+
+/// Ownership and publishing scope of a knowledge space. The scope decides
+/// which population may discover and read the space; member grants carved
+/// into the space ACL still decide write access.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KnowledgeSpaceScope {
+    /// Owned by one user; visible to the owner and explicitly granted members.
+    #[default]
+    Personal,
+    /// Owned by a group/team subject; visible to that team's members.
+    /// Group-managed (IM) spaces are team spaces.
+    Team,
+    /// Published for reading by every member of the tenant.
+    Public,
+    /// Organization-official space maintained by organization administrators;
+    /// readable by the organization's members.
+    Enterprise,
+}
+
+impl KnowledgeSpaceScope {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Personal => "personal",
+            Self::Team => "team",
+            Self::Public => "public",
+            Self::Enterprise => "enterprise",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "personal" => Some(Self::Personal),
+            "team" => Some(Self::Team),
+            "public" => Some(Self::Public),
+            "enterprise" => Some(Self::Enterprise),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +94,10 @@ pub struct KnowledgeSpace {
     pub status: KnowledgeSpaceStatus,
     pub okf_bundle_initialized: bool,
     pub knowledge_mode: KnowledgeAgentKnowledgeMode,
+    /// Ownership/publishing scope (see [`KnowledgeSpaceScope`]). Older
+    /// payloads without the field decode as `personal`.
+    #[serde(default)]
+    pub scope: KnowledgeSpaceScope,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

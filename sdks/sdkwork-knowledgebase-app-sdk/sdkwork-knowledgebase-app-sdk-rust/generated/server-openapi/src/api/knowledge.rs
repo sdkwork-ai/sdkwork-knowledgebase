@@ -29,10 +29,11 @@ impl KnowledgeApi {
     }
 
     /// List knowledge spaces
-    pub async fn spaces_list(&self, cursor: Option<&str>, page_size: Option<i64>) -> Result<serde_json::Value, SdkworkError> {
+    pub async fn spaces_list(&self, cursor: Option<&str>, page_size: Option<i64>, scope: Option<&str>) -> Result<serde_json::Value, SdkworkError> {
         let query = build_query_string(&[
             QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
             QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+            QueryParameterSpec::new("scope", scope, "form", true, false, None),
         ]);
         let path = append_query_string(app_path(&"/knowledge/spaces".to_string()), &query);
         self.client.get(&path, None, None).await

@@ -24,7 +24,7 @@ client.set_access_token("your-access-token");
     let mut query = HashMap::new();
     query.insert("cursor".to_string(), serde_json::json!("cursor"));
     query.insert("page_size".to_string(), serde_json::json!(2));
-    let result = client.knowledge().spaces_list(Some(&query)).await?;
+    let result = client.knowledge().wechat_official_accounts_list(Some(&query)).await?;
     println!("{result:?}");
     Ok(())
 }
@@ -55,11 +55,11 @@ client.set_header("X-Custom-Header", "value");
 
 ```rust
 use std::collections::HashMap;
-// List knowledge spaces
+// List WeChat official accounts
 let mut query = HashMap::new();
 query.insert("cursor".to_string(), serde_json::json!("cursor"));
 query.insert("page_size".to_string(), serde_json::json!(2));
-let result = client.knowledge().spaces_list(Some(&query)).await?;
+let result = client.knowledge().wechat_official_accounts_list(Some(&query)).await?;
 println!("{result:?}");
 ```
 
@@ -76,7 +76,7 @@ let outcome: Result<(), _> = async {
     let mut query = HashMap::new();
     query.insert("cursor".to_string(), serde_json::json!("cursor"));
     query.insert("page_size".to_string(), serde_json::json!(2));
-    client.knowledge().spaces_list(Some(&query)).await?;
+    client.knowledge().wechat_official_accounts_list(Some(&query)).await?;
     Ok(())
 }.await;
 

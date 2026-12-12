@@ -1133,6 +1133,7 @@ mod tests {
             status: sdkwork_knowledgebase_contract::space::KnowledgeSpaceStatus::Active,
             okf_bundle_initialized: true,
             knowledge_mode: Default::default(),
+            scope: sdkwork_knowledgebase_contract::space::KnowledgeSpaceScope::Team,
         }
     }
 

@@ -31,7 +31,7 @@ const params = {
   cursor: 'cursor',
   page_size: 2,
 };
-const result = await client.knowledge.spaces.list(params);
+const result = await client.knowledge.wechat.officialAccounts.list(params);
 ```
 
 ## Authentication
@@ -65,12 +65,12 @@ const client = new SdkworkKnowledgebaseAppClient({
 ### knowledge
 
 ```typescript
-// List knowledge spaces
+// List WeChat official accounts
 const params = {
   cursor: 'cursor',
   page_size: 2,
 };
-const result = await client.knowledge.spaces.list(params);
+const result = await client.knowledge.wechat.officialAccounts.list(params);
 ```
 
 ## Error Handling
@@ -83,7 +83,7 @@ try {
     cursor: 'cursor',
     page_size: 2,
   };
-  const result = await client.knowledge.spaces.list(params);
+  const result = await client.knowledge.wechat.officialAccounts.list(params);
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);

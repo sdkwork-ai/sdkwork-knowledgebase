@@ -17,7 +17,7 @@ use sdkwork_knowledgebase_contract::{
     KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList,
     KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile,
     KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList,
-    KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeTenantStatus,
+    KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeSpaceScope, KnowledgeTenantStatus,
     OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfCandidateResult,
     OkfCandidateResultList, OkfCandidateReviewRequest, OkfCompileJobRequest,
     OkfConceptPublishRequest, OkfConceptSummary, OkfIndexDocument, OkfIndexRebuildRequest,
@@ -520,6 +520,7 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
         &self,
         _cursor: Option<String>,
         _page_size: Option<u32>,
+        _scope: Option<KnowledgeSpaceScope>,
     ) -> BackendApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(BackendApiError::unsupported_operation("spaces.list"))
     }

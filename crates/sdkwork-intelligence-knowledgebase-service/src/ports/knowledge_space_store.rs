@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::space::KnowledgeSpace;
+use sdkwork_knowledgebase_contract::space::{KnowledgeSpace, KnowledgeSpaceScope};
 use thiserror::Error;
 
 #[async_trait]
@@ -99,12 +99,15 @@ pub struct CreateKnowledgeSpaceRecord {
     /// Persisted so the creator keeps object-level access without depending on the
     /// separately projected Drive ACL.
     pub created_by: u64,
+    /// Ownership/publishing scope of the new space.
+    pub scope: KnowledgeSpaceScope,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateKnowledgeSpaceRecord {
     pub name: Option<String>,
     pub description: Option<String>,
+    pub scope: Option<KnowledgeSpaceScope>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

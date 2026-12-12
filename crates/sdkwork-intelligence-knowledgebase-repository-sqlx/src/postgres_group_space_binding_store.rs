@@ -17,7 +17,7 @@ use sdkwork_knowledgebase_contract::group_space::{
     GROUP_KNOWLEDGE_SPACE_SOURCE_EVENT_ID_MAX_LENGTH, GROUP_KNOWLEDGE_SPACE_SPACE_UUID_MAX_LENGTH,
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::space::{KnowledgeSpace, KnowledgeSpaceStatus};
+use sdkwork_knowledgebase_contract::space::{KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus};
 use sdkwork_utils_rust::{is_blank, sha256_hash};
 use sqlx::{AnyPool, Row};
 use std::sync::Arc;
@@ -2347,9 +2347,9 @@ async fn insert_group_space(
         r#"
         INSERT INTO kb_space (
             id, uuid, tenant_id, organization_id, name, description, drive_space_id, status,
-            okf_bundle_initialized, knowledge_mode, created_at, updated_at, version
+            okf_bundle_initialized, knowledge_mode, created_at, updated_at, version, scope
         )
-        VALUES ($1, $2, $3, $4, $5, NULL, NULL, $6, $7, $8, {created_at_expr}, {updated_at_expr}, $11)
+        VALUES ($1, $2, $3, $4, $5, NULL, NULL, $6, $7, $8, {created_at_expr}, {updated_at_expr}, $11, $12)
         "#,
     );
     sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -2364,6 +2364,8 @@ async fn insert_group_space(
         .bind(now)
         .bind(now)
         .bind(INITIAL_VERSION)
+        // Group-managed spaces are team spaces: IM owns their membership.
+        .bind(KnowledgeSpaceScope::Team.as_str())
         .execute(&mut **transaction)
         .await
         .map_err(group_sqlx_error)?;
@@ -2379,6 +2381,7 @@ async fn insert_group_space(
         status: KnowledgeSpaceStatus::Provisioning,
         okf_bundle_initialized: false,
         knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
+        scope: KnowledgeSpaceScope::Team,
     })
 }
 
@@ -3148,7 +3151,7 @@ async fn fetch_binding_space(
     };
     let row = sqlx::query(
         r#"
-        SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode
+        SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
         FROM kb_space
         WHERE tenant_id = $1 AND organization_id = $2 AND id = $3
         "#,
@@ -3416,6 +3419,18 @@ fn group_space_from_row(
             )))
         }
     };
+    let scope_value: Option<String> = row.try_get("scope").map_err(group_sqlx_error)?;
+    let scope = match scope_value.as_deref().unwrap_or("personal") {
+        "personal" => KnowledgeSpaceScope::Personal,
+        "team" => KnowledgeSpaceScope::Team,
+        "public" => KnowledgeSpaceScope::Public,
+        "enterprise" => KnowledgeSpaceScope::Enterprise,
+        value => {
+            return Err(KnowledgeGroupSpaceBindingStoreError::Internal(format!(
+                "unsupported knowledge space scope: {value}"
+            )))
+        }
+    };
     Ok(KnowledgeSpace {
         id: group_from_i64("id", row.try_get("id").map_err(group_sqlx_error)?)?,
         uuid: row.try_get("uuid").map_err(group_sqlx_error)?,
@@ -3432,6 +3447,7 @@ fn group_space_from_row(
             .map_err(group_sqlx_error)?
             != 0,
         knowledge_mode,
+        scope,
     })
 }
 

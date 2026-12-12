@@ -477,12 +477,17 @@ fn space_service<'a>(
 /// Only spaces the caller created (`kb_space.created_by`) are returned, so the
 /// list cannot enumerate another actor's private space. Spaces in the internal
 /// `provisioning` state are never listed, and shared/group-managed spaces stay
-/// out of this window until an access-control listing capability exists.
+/// out of this window until an access-control listing capability exists. When a
+/// `scope` filter is supplied it is applied in the store query and intersected
+/// with the caller-ownership rule above, so a caller paging `public` here sees
+/// only public spaces they created; other actors' published spaces are not
+/// enumerated by this caller-scoped list.
 pub(crate) async fn list_spaces_with_context(
     runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
     cursor: Option<String>,
     page_size: Option<u32>,
+    scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
 ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
     ensure_runtime_tenant(runtime, context)?;
     let actor_id = require_numeric_actor_id(context)?;
@@ -495,7 +500,7 @@ pub(crate) async fn list_spaces_with_context(
     })?;
     let (spaces, next_cursor, has_more) = runtime
         .space_store()
-        .list_spaces_page(after_id, normalized_page_size)
+        .list_spaces_page(after_id, normalized_page_size, scope)
         .await
         .map_err(ApiError::from)?;
     let items = spaces

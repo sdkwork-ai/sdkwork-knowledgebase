@@ -145,6 +145,7 @@ async fn postgres_agent_chat_answers_from_ingested_knowledge_with_citations() {
             description: Some("agent chat e2e".to_string()),
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
         })
         .await

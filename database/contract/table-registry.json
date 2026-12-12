@@ -247,6 +247,12 @@
       "owner": "knowledgebase-platform",
       "compliance_level": "L2",
       "lifecycle_status": "active"
+    },
+    {
+      "table_name": "kb_audit_legal_hold",
+      "owner": "knowledgebase-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active"
     }
   ]
 }

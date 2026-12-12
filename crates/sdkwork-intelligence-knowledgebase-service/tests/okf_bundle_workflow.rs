@@ -54,6 +54,7 @@ async fn compile_workflow_refreshes_standard_bundle_catalog_and_drive_nodes() {
         status: KnowledgeSpaceStatus::Active,
         okf_bundle_initialized: true,
         knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+        scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
     });
     let file_entries = MemoryOkfBundleFileStore::default();
     let workspace = MemoryDriveWorkspace::default();
@@ -100,6 +101,7 @@ async fn eval_workflow_refreshes_catalog_after_linting() {
         status: KnowledgeSpaceStatus::Active,
         okf_bundle_initialized: true,
         knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+        scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
     });
     let file_entries = MemoryOkfBundleFileStore::default();
     let workspace = MemoryDriveWorkspace::default();

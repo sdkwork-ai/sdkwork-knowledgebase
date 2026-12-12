@@ -1,4 +1,5 @@
 import type { KnowledgeAgentKnowledgeMode } from './knowledge-agent-knowledge-mode';
+import type { KnowledgeSpaceScope } from './knowledge-space-scope';
 import type { KnowledgeSpaceStatus } from './knowledge-space-status';
 
 export interface KnowledgeSpace {
@@ -10,4 +11,5 @@ export interface KnowledgeSpace {
   status: KnowledgeSpaceStatus;
   okfBundleInitialized: boolean;
   knowledgeMode?: KnowledgeAgentKnowledgeMode;
+  scope?: KnowledgeSpaceScope;
 }

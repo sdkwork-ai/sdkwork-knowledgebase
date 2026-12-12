@@ -25,7 +25,8 @@ use sdkwork_intelligence_knowledgebase_service::space::{
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::space::{
-    CreateKnowledgeSpaceRequest, KnowledgeSpace, KnowledgeSpaceStatus,
+    CreateKnowledgeSpaceRequest, KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+    UpdateKnowledgeSpaceRequest,
 };
 use std::sync::Mutex;
 
@@ -101,6 +102,7 @@ async fn a_granted_reader_reaches_reads_but_not_owner_operations() {
             sdkwork_knowledgebase_contract::UpdateKnowledgeSpaceRequest {
                 name: Some("Renamed".to_string()),
                 description: None,
+                scope: None,
             },
         )
         .await
@@ -223,12 +225,53 @@ async fn creating_a_space_records_the_authenticated_creator() {
             owner_subject_type: None,
             owner_subject_id: None,
             knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
+            scope: Default::default(),
         })
         .await
         .expect("create a personal knowledge space");
 
     assert_eq!(created.created_by, CREATOR);
+    assert_eq!(created.scope, KnowledgeSpaceScope::Personal);
     assert_eq!(store.last_created_by(), Some(CREATOR));
+}
+
+#[tokio::test]
+async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() {
+    let store = MemorySpaceStore::with_space(space(CREATOR, Some("drv-kb-001")));
+    let access = RecordingAccessControl::denied();
+    let drive = StubDrive;
+    let initializer = OkfBundleInitializerService::new(&drive);
+    let service = KnowledgeSpaceService::new(&store, &initializer)
+        .with_access_control(&access)
+        .with_creator(CREATOR);
+
+    let created = service
+        .create_space(CreateKnowledgeSpaceRequest {
+            name: "Published Space".to_string(),
+            description: None,
+            owner_subject_type: None,
+            owner_subject_id: None,
+            knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
+            scope: KnowledgeSpaceScope::Public,
+        })
+        .await
+        .expect("create a public knowledge space");
+    assert_eq!(created.scope, KnowledgeSpaceScope::Public);
+
+    let updated = service
+        .update_space(
+            space_id(),
+            &TENANT.to_string(),
+            &CREATOR.to_string(),
+            UpdateKnowledgeSpaceRequest {
+                name: None,
+                description: None,
+                scope: Some(KnowledgeSpaceScope::Enterprise),
+            },
+        )
+        .await
+        .expect("the creator-owner must be able to reclassify its space");
+    assert_eq!(updated.scope, KnowledgeSpaceScope::Enterprise);
 }
 
 fn space_id() -> u64 {
@@ -246,6 +289,7 @@ fn space(created_by: u64, drive_space_id: Option<&str>) -> KnowledgeSpace {
         status: KnowledgeSpaceStatus::Active,
         okf_bundle_initialized: false,
         knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
+        scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
     }
 }
 
@@ -316,6 +360,7 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
         space.name = record.name;
         space.description = record.description;
         space.knowledge_mode = record.knowledge_mode;
+        space.scope = record.scope;
         Ok(space.clone())
     }
 
@@ -353,6 +398,9 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
             space.name = name;
         }
         space.description = record.description.or_else(|| space.description.clone());
+        if let Some(scope) = record.scope {
+            space.scope = scope;
+        }
         Ok(space.clone())
     }
 

@@ -54,3 +54,12 @@ Ordered corrections for already-initialized environments:
   migration transaction exists only so that backfill can reach every scope. No
   index is added: authorization loads the space by its scoped primary key and
   compares the owner in memory.
+- `0009_knowledge_space_scope.up.sql` — add `kb_space.scope` classifying every space
+  as `personal`, `team`, `public`, or `enterprise`, with the
+  `(tenant_id, organization_id, scope, status)` index backing the server-side scope
+  filter on space listing. The column and index are folded into the baseline, so
+  fresh installs receive them during baseline initialization and the idempotent
+  `ALTER`/`CREATE INDEX` are no-ops there. The backfill assigns `team` to
+  organization-scoped rows with no recorded creator and leaves creator-owned rows
+  at the `personal` default; `public`/`enterprise` are assigned only explicitly
+  through the create/update contract.

@@ -16,9 +16,10 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, CreateKnowledgeAuditLegalHoldRequest,
     CreateKnowledgeSourceRequest, ExportKnowledgeAuditEventsRequest, KnowledgeIndexRequest,
-    KnowledgeOkfProfileRequest, KnowledgeRetrievalProfileRequest, OkfBundleExportRequest,
-    OkfBundleImportRequest, OkfCandidateReviewRequest, OkfCompileJobRequest,
-    OkfConceptPublishRequest, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRunRequest,
+    KnowledgeOkfProfileRequest, KnowledgeRetrievalProfileRequest, KnowledgeSpaceScope,
+    OkfBundleExportRequest, OkfBundleImportRequest, OkfCandidateReviewRequest,
+    OkfCompileJobRequest, OkfConceptPublishRequest, OkfIndexRebuildRequest, OkfLogEntry,
+    OkfQualityRunRequest,
 };
 use sdkwork_utils_rust::SdkWorkCommandData;
 use serde::Deserialize;
@@ -1005,6 +1006,7 @@ pub(crate) struct ListSpacesQuery {
     pub cursor: Option<String>,
     #[serde(rename = "page_size")]
     pub page_size: Option<u32>,
+    pub scope: Option<String>,
 }
 
 pub(crate) async fn list_spaces(
@@ -1013,7 +1015,17 @@ pub(crate) async fn list_spaces(
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
     require_backend_context(&state, context)?;
-    ok_list_json(state.api.list_spaces(query.cursor, query.page_size).await)
+    let scope = match query.scope.as_deref() {
+        None => None,
+        Some(value) => Some(KnowledgeSpaceScope::parse(value).ok_or_else(|| {
+            BackendApiProblem::from(crate::error::BackendApiError::new(
+                axum::http::StatusCode::BAD_REQUEST,
+                "invalid_parameter",
+                "scope must be one of personal, team, public, enterprise",
+            ))
+        })?),
+    };
+    ok_list_json(state.api.list_spaces(query.cursor, query.page_size, scope).await)
 }
 
 pub(crate) async fn list_space_members(

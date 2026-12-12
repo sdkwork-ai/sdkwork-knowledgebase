@@ -9,15 +9,15 @@
     "protocol": "http",
     "packageName": "sdkwork-knowledgebase-app-sdk-generated-rust"
   },
-  "changeFingerprint": "38ded847540ab0e853883eb4fabd3e0679822c285cabd5c5edad6e1964dcd325",
+  "changeFingerprint": "b2126cc0edb656c34b2903eb787083b13e42c27e0e7ec4fe0be17be16fb05e0a",
   "changes": {
-    "createdGeneratedFiles": [
-      "src/models/spaces_list_response.rs"
-    ],
+    "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [
       "README.md",
       "src/api/knowledge.rs",
-      "src/models/mod.rs"
+      "src/models/create_knowledge_space_request.rs",
+      "src/models/knowledge_space.rs",
+      "src/models/update_knowledge_space_request.rs"
     ],
     "unchangedGeneratedFiles": [
       "bin/publish-core.mjs",
@@ -51,7 +51,6 @@
       "src/models/create_knowledge_document_request.rs",
       "src/models/create_knowledge_document_version_request.rs",
       "src/models/create_knowledge_space_context_binding_request.rs",
-      "src/models/create_knowledge_space_request.rs",
       "src/models/documents_content_list_response.rs",
       "src/models/documents_create_response201.rs",
       "src/models/documents_list_response.rs",
@@ -112,7 +111,6 @@
       "src/models/knowledge_source.rs",
       "src/models/knowledge_space_context_binding.rs",
       "src/models/knowledge_space_member.rs",
-      "src/models/knowledge_space.rs",
       "src/models/knowledge_wechat_applet_list.rs",
       "src/models/knowledge_wechat_applet.rs",
       "src/models/knowledge_wechat_article.rs",
@@ -133,6 +131,7 @@
       "src/models/market_listings_list_response.rs",
       "src/models/market_subscriptions_create_response201.rs",
       "src/models/media_tasks_create_response201.rs",
+      "src/models/mod.rs",
       "src/models/okf_bundle_export_create_response201.rs",
       "src/models/okf_bundle_export_request.rs",
       "src/models/okf_bundle_export_retrieve_response.rs",
@@ -173,12 +172,12 @@
       "src/models/spaces_context_bindings_create_response201.rs",
       "src/models/spaces_context_bindings_list_response.rs",
       "src/models/spaces_create_response201.rs",
+      "src/models/spaces_list_response.rs",
       "src/models/spaces_members_create_response201.rs",
       "src/models/spaces_members_list_response.rs",
       "src/models/spaces_retrieve_response.rs",
       "src/models/spaces_update_response.rs",
       "src/models/update_knowledge_space_context_binding_request.rs",
-      "src/models/update_knowledge_space_request.rs",
       "src/models/wechat_applets_list_response.rs",
       "src/models/wechat_applets_update_response.rs",
       "src/models/wechat_articles_preview_response.rs",
@@ -218,8 +217,9 @@
       {
         "area": "models",
         "paths": [
-          "src/models/mod.rs",
-          "src/models/spaces_list_response.rs"
+          "src/models/create_knowledge_space_request.rs",
+          "src/models/knowledge_space.rs",
+          "src/models/update_knowledge_space_request.rs"
         ]
       },
       {

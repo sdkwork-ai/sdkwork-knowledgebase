@@ -174,6 +174,7 @@ async fn postgres_ingest_quota_advisory_lock_is_atomic_when_database_url_configu
             description: Some("quota advisory lock probe".to_string()),
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
         })
         .await
@@ -541,6 +542,7 @@ async fn postgres_create_space_when_database_url_configured() {
             description: Some("created by postgres_optional_integration".to_string()),
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
         })
         .await
@@ -568,6 +570,7 @@ async fn postgres_browser_projection_batches_document_status_when_database_url_c
             description: Some("created by postgres_optional_integration".to_string()),
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
         })
         .await
@@ -651,6 +654,7 @@ async fn postgres_rls_hides_rows_without_session_scope_when_database_url_configu
             description: None,
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
         })
         .await
@@ -752,6 +756,7 @@ async fn postgres_ingest_to_retrieval_round_trip_when_database_url_configured() 
             description: Some("ingest-to-retrieval e2e".to_string()),
             okf_bundle_initialized: false,
             created_by: 0,
+            scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
         })
         .await

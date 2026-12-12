@@ -163,6 +163,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                 okf_bundle_initialized: false,
                 knowledge_mode: request.knowledge_mode,
                 created_by: self.creator_id.unwrap_or_default(),
+                scope: request.scope,
             })
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
@@ -257,9 +258,9 @@ impl<'a> KnowledgeSpaceService<'a> {
             ));
         }
 
-        if request.name.is_none() && request.description.is_none() {
+        if request.name.is_none() && request.description.is_none() && request.scope.is_none() {
             return Err(KnowledgeSpaceServiceError::InvalidRequest(
-                "at least one of name or description is required".to_string(),
+                "at least one of name, description, or scope is required".to_string(),
             ));
         }
 
@@ -269,6 +270,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                 UpdateKnowledgeSpaceRecord {
                     name: request.name,
                     description: request.description,
+                    scope: request.scope,
                 },
             )
             .await

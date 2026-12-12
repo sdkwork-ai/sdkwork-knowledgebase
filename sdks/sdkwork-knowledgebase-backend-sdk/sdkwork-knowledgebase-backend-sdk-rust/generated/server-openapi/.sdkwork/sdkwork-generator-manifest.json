@@ -12,7 +12,7 @@
   "generatedFiles": [
     {
       "path": "bin/publish-core.mjs",
-      "sha256": "a47e95119bf3eafcbcb2102f7024c147f967924e4e3f343d1a29effb4b6765df"
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
     },
     {
       "path": "bin/publish.ps1",
@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "d76fcb0151e00056ebfcba377987151fda73c95b81e433cb4cdbd0c3c55ea7c6"
+      "sha256": "8a8ec360e8948babe2ade4ed8252bbaac6ed0efa999a6204825eb9077f234cdb"
     },
     {
       "path": "src/api/mod.rs",
@@ -136,7 +136,7 @@
     },
     {
       "path": "src/models/create_knowledge_space_request.rs",
-      "sha256": "0a9e145c8282f159cfd29f7706e6c42d09f85c17875071370fcd1ba5837d9589"
+      "sha256": "6fff84b130b7ba96c9ddcedad001c6c7aabbd19c25bd0f056df35ba13aa31e3f"
     },
     {
       "path": "src/models/export_knowledge_audit_events_request.rs",
@@ -368,7 +368,7 @@
     },
     {
       "path": "src/models/knowledge_space.rs",
-      "sha256": "cc1b68c6bdf0e74ecbb0707e2c6230d10fc04ad32f07d4abbbab94733841754a"
+      "sha256": "0a0702890bc9b92481f23cac8ac8620989aade697943e3058e9d2d2d0b050c02"
     },
     {
       "path": "src/models/knowledge_tenant_quota_status.rs",

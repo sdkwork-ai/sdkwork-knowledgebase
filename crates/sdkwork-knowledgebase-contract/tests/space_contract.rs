@@ -1,5 +1,5 @@
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::{KnowledgeSpace, KnowledgeSpaceStatus};
+use sdkwork_knowledgebase_contract::{KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus};
 
 fn snowflake_space() -> KnowledgeSpace {
     KnowledgeSpace {
@@ -12,6 +12,7 @@ fn snowflake_space() -> KnowledgeSpace {
         status: KnowledgeSpaceStatus::Active,
         okf_bundle_initialized: true,
         knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
+        scope: KnowledgeSpaceScope::Enterprise,
     }
 }
 
@@ -24,6 +25,27 @@ fn knowledge_space_serializes_snowflake_id_as_json_string() {
         json.get("id").and_then(|value| value.as_str()),
         Some("332473351878475800")
     );
+    assert_eq!(
+        json.get("scope").and_then(|value| value.as_str()),
+        Some("enterprise")
+    );
+}
+
+#[test]
+fn knowledge_space_scope_defaults_to_personal_when_absent() {
+    let json = serde_json::json!({
+        "id": "332473351878475800",
+        "uuid": "kb-test-uuid",
+        "name": "Snowflake Space",
+        "status": "active",
+        "okfBundleInitialized": true,
+        "knowledgeMode": "rag"
+    });
+    let space: KnowledgeSpace =
+        serde_json::from_value(json).expect("deserialize knowledge space without scope");
+    assert_eq!(space.scope, KnowledgeSpaceScope::Personal);
+    assert_eq!(KnowledgeSpaceScope::parse("team"), Some(KnowledgeSpaceScope::Team));
+    assert_eq!(KnowledgeSpaceScope::parse("bogus"), None);
 }
 
 #[test]
