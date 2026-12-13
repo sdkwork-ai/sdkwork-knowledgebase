@@ -99,6 +99,11 @@
       "file": "EVENT_SPEC.md",
       "path": "../sdkwork-specs/EVENT_SPEC.md",
       "purpose": "Versioned Wiki provider events, transactional outbox, replay, and consumer idempotency."
+    },
+    {
+      "file": "CERTIFICATE_SPEC.md",
+      "path": "../sdkwork-specs/CERTIFICATE_SPEC.md",
+      "purpose": "Certificate inventory, wildcard coverage key, issuance, renewal, and TLS serving rules."
     }
   ],
   "contracts": {
