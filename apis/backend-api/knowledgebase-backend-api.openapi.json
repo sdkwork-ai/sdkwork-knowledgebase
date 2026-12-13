@@ -5248,7 +5248,7 @@
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-source-route-crate": "sdkwork-routes-knowledgebase-backend-api",
         "x-sdkwork-auth-mode": "dual-token",
-        "x-sdkwork-permission": "knowledge.platform.manage",
+        "x-sdkwork-permission": "knowledge.spaces.read",
         "x-sdkwork-tenant-scope": "tenant",
         "x-sdkwork-data-scope": "organization",
         "parameters": [
@@ -5448,7 +5448,7 @@
         "x-sdkwork-api-surface": "backend-api",
         "x-sdkwork-source-route-crate": "sdkwork-routes-knowledgebase-backend-api",
         "x-sdkwork-auth-mode": "dual-token",
-        "x-sdkwork-permission": "knowledge.platform.manage",
+        "x-sdkwork-permission": "knowledge.spaces.read",
         "x-sdkwork-tenant-scope": "tenant",
         "x-sdkwork-data-scope": "organization"
       }

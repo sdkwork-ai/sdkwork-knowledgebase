@@ -61,6 +61,7 @@ pub struct KnowledgeSpaceService<'a> {
     wiki_context: Option<KnowledgeWikiContext>,
     wiki_initializer: Option<&'a KnowledgeWikiInitializationService<'a>>,
     creator_id: Option<u64>,
+    organization_id: Option<u64>,
 }
 
 impl<'a> KnowledgeSpaceService<'a> {
@@ -77,6 +78,7 @@ impl<'a> KnowledgeSpaceService<'a> {
             wiki_context: None,
             wiki_initializer: None,
             creator_id: None,
+            organization_id: None,
         }
     }
 
@@ -111,6 +113,15 @@ impl<'a> KnowledgeSpaceService<'a> {
     /// it even when the separately projected Drive ACL is missing or stale.
     pub fn with_creator(mut self, creator_id: u64) -> Self {
         self.creator_id = (creator_id != 0).then_some(creator_id);
+        self
+    }
+
+    /// Sets the organization lane every store operation of this service
+    /// instance runs in. The value is resolved by the caller from the
+    /// verified credential's organization scope; when unset, operations keep
+    /// the store-bound deployment lane.
+    pub fn with_organization_id(mut self, organization_id: u64) -> Self {
+        self.organization_id = Some(organization_id);
         self
     }
 
@@ -157,14 +168,17 @@ impl<'a> KnowledgeSpaceService<'a> {
 
         let space = self
             .store
-            .create_space(CreateKnowledgeSpaceRecord {
-                name: request.name,
-                description: request.description,
-                okf_bundle_initialized: false,
-                knowledge_mode: request.knowledge_mode,
-                created_by: self.creator_id.unwrap_or_default(),
-                scope: request.scope,
-            })
+            .create_space_in_organization(
+                CreateKnowledgeSpaceRecord {
+                    name: request.name,
+                    description: request.description,
+                    okf_bundle_initialized: false,
+                    knowledge_mode: request.knowledge_mode,
+                    created_by: self.creator_id.unwrap_or_default(),
+                    scope: request.scope,
+                },
+                self.organization_id,
+            )
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
 
@@ -265,13 +279,14 @@ impl<'a> KnowledgeSpaceService<'a> {
         }
 
         self.store
-            .update_space(
+            .update_space_in_organization(
                 space_id,
                 UpdateKnowledgeSpaceRecord {
                     name: request.name,
                     description: request.description,
                     scope: request.scope,
                 },
+                self.organization_id,
             )
             .await
             .map_err(KnowledgeSpaceServiceError::Store)
@@ -300,7 +315,7 @@ impl<'a> KnowledgeSpaceService<'a> {
         self.get_space_with_role_check(space_id, tenant_id, actor_id, KnowledgeAccessRole::Owner)
             .await?;
         self.store
-            .mark_space_deleted(space_id)
+            .mark_space_deleted_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)
     }
@@ -324,7 +339,7 @@ impl<'a> KnowledgeSpaceService<'a> {
     ) -> Result<KnowledgeSpace, KnowledgeSpaceServiceError> {
         let space = self
             .store
-            .get_space(space_id)
+            .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
         self.authorize_space_access(&space, tenant_id, actor_id, required_role)
@@ -450,7 +465,7 @@ impl<'a> KnowledgeSpaceService<'a> {
 
         let space = self
             .store
-            .get_space(space_id)
+            .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
 
@@ -497,7 +512,7 @@ impl<'a> KnowledgeSpaceService<'a> {
 
         let space = self
             .store
-            .get_space(space_id)
+            .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
 
@@ -541,7 +556,7 @@ impl<'a> KnowledgeSpaceService<'a> {
 
         let space = self
             .store
-            .get_space(space_id)
+            .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
 
@@ -580,7 +595,7 @@ impl<'a> KnowledgeSpaceService<'a> {
     > {
         let space = self
             .store
-            .get_space(space_id)
+            .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
 
@@ -645,12 +660,13 @@ impl<'a> KnowledgeSpaceService<'a> {
 
                 space = match self
                     .store
-                    .mark_drive_space_bound(
+                    .mark_drive_space_bound_in_organization(
                         space.id,
                         BindKnowledgeDriveSpaceRecord {
                             drive_space_id: binding.drive_space_id,
                             actor_id: wiki_context.actor_id,
                         },
+                        self.organization_id,
                     )
                     .await
                     .map_err(KnowledgeSpaceServiceError::Store)
@@ -679,7 +695,7 @@ impl<'a> KnowledgeSpaceService<'a> {
 
             space = match self
                 .store
-                .mark_okf_bundle_initialized(space.id)
+                .mark_okf_bundle_initialized_in_organization(space.id, self.organization_id)
                 .await
                 .map_err(KnowledgeSpaceServiceError::Store)
             {
@@ -812,7 +828,11 @@ impl<'a> KnowledgeSpaceService<'a> {
         space_id: u64,
         error: KnowledgeSpaceServiceError,
     ) -> KnowledgeSpaceServiceError {
-        match self.store.mark_space_deleted(space_id).await {
+        match self
+            .store
+            .mark_space_deleted_in_organization(space_id, self.organization_id)
+            .await
+        {
             Ok(()) => error,
             Err(cleanup) => KnowledgeSpaceServiceError::InitializationCleanup {
                 original: error.to_string(),

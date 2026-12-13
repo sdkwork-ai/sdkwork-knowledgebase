@@ -10,7 +10,28 @@ pub trait KnowledgeSpaceStore: Send + Sync {
         record: CreateKnowledgeSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>;
 
+    /// Creates a space in an explicit organization lane; `None` keeps the
+    /// store-bound deployment lane. The lane is server-resolved from the
+    /// caller's verified credential, never from client input.
+    async fn create_space_in_organization(
+        &self,
+        record: CreateKnowledgeSpaceRecord,
+        _organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.create_space(record).await
+    }
+
     async fn get_space(&self, space_id: u64) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>;
+
+    /// Lane-scoped variant of [`get_space`](Self::get_space); `None` keeps
+    /// the store-bound deployment lane.
+    async fn get_space_in_organization(
+        &self,
+        space_id: u64,
+        _organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.get_space(space_id).await
+    }
 
     /// Returns a group-managed active space only after the caller has performed group snapshot
     /// authorization. This must not be used by generic knowledge-space routes.
@@ -39,10 +60,31 @@ pub trait KnowledgeSpaceStore: Send + Sync {
         record: BindKnowledgeDriveSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>;
 
+    /// Lane-scoped variant of
+    /// [`mark_drive_space_bound`](Self::mark_drive_space_bound).
+    async fn mark_drive_space_bound_in_organization(
+        &self,
+        space_id: u64,
+        record: BindKnowledgeDriveSpaceRecord,
+        _organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.mark_drive_space_bound(space_id, record).await
+    }
+
     async fn mark_okf_bundle_initialized(
         &self,
         space_id: u64,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>;
+
+    /// Lane-scoped variant of
+    /// [`mark_okf_bundle_initialized`](Self::mark_okf_bundle_initialized).
+    async fn mark_okf_bundle_initialized_in_organization(
+        &self,
+        space_id: u64,
+        _organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.mark_okf_bundle_initialized(space_id).await
+    }
 
     /// Makes a successfully initialized group-managed space visible to its specialized access
     /// path. Generic routes still exclude group-managed spaces.
@@ -72,6 +114,17 @@ pub trait KnowledgeSpaceStore: Send + Sync {
         record: UpdateKnowledgeSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>;
 
+    /// Lane-scoped variant of [`update_space`](Self::update_space);
+    /// `None` keeps the store-bound deployment lane.
+    async fn update_space_in_organization(
+        &self,
+        space_id: u64,
+        record: UpdateKnowledgeSpaceRecord,
+        _organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.update_space(space_id, record).await
+    }
+
     /// Updates only Knowledgebase-owned description metadata for an active group-managed space.
     /// The caller must first establish the current IM owner snapshot and projected Drive owner
     /// grant. Generic space updates intentionally remain unavailable for group-managed spaces.
@@ -86,6 +139,15 @@ pub trait KnowledgeSpaceStore: Send + Sync {
     }
 
     async fn mark_space_deleted(&self, space_id: u64) -> Result<(), KnowledgeSpaceStoreError>;
+
+    /// Lane-scoped variant of [`mark_space_deleted`](Self::mark_space_deleted).
+    async fn mark_space_deleted_in_organization(
+        &self,
+        space_id: u64,
+        _organization_id: Option<u64>,
+    ) -> Result<(), KnowledgeSpaceStoreError> {
+        self.mark_space_deleted(space_id).await
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

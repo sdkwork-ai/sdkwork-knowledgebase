@@ -551,6 +551,92 @@ async fn postgres_create_space_when_database_url_configured() {
 }
 
 #[tokio::test]
+async fn postgres_organization_lane_isolates_spaces_when_database_url_configured() {
+    let Some(database_url) = optional_postgres_database_url() else {
+        eprintln!("skipping postgres organization lane test: set SDKWORK_DATABASE_URL or DATABASE_URL to a postgres URL");
+        return;
+    };
+
+    // The pool sessions are bound to the deployment lane (organization 1);
+    // the caller lane below it is a different enterprise. Scoped operations
+    // must switch the transaction-local RLS organization so only that
+    // enterprise's rows are visible, created, read, updated, and deleted.
+    let tenant_id = 100_001;
+    let caller_organization_id = 987_654_321;
+    let creator_id = 777_001;
+    let pool = connect_scoped_pool(&database_url, tenant_id, 1).await;
+    let store = PostgresKnowledgeSpaceStore::new(pool, tenant_id, 1);
+
+    let created = store
+        .create_space_in_organization(
+            CreateKnowledgeSpaceRecord {
+                name: "organization lane fixture".to_string(),
+                description: None,
+                okf_bundle_initialized: false,
+                created_by: creator_id,
+                scope: Default::default(),
+                knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+            },
+            Some(caller_organization_id),
+        )
+        .await
+        .expect("create knowledge space in caller organization lane");
+
+    let (lane_items, _, _) = store
+        .list_spaces_page_in_organization(
+            Some(caller_organization_id),
+            None,
+            50,
+            None,
+            Some(creator_id),
+        )
+        .await
+        .expect("list caller organization lane");
+    assert!(
+        lane_items.iter().any(|space| space.id == created.id),
+        "caller lane listing must contain the lane fixture"
+    );
+
+    let (bound_items, _, _) = store
+        .list_spaces_page_in_organization(Some(1), None, 50, None, Some(creator_id))
+        .await
+        .expect("list deployment lane");
+    assert!(
+        !bound_items.iter().any(|space| space.id == created.id),
+        "deployment lane must not leak the caller enterprise fixture"
+    );
+
+    let fetched = store
+        .get_space_scoped(Some(caller_organization_id), created.id)
+        .await
+        .expect("read fixture inside its organization lane");
+    assert_eq!(fetched.id, created.id);
+    assert!(
+        store.get_space_scoped(None, created.id).await.is_err(),
+        "deployment-lane read must not resolve another enterprise's space"
+    );
+
+    let renamed = store
+        .update_space_scoped(
+            Some(caller_organization_id),
+            created.id,
+            sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::UpdateKnowledgeSpaceRecord {
+                name: Some("organization lane fixture renamed".to_string()),
+                description: None,
+                scope: None,
+            },
+        )
+        .await
+        .expect("update fixture inside its organization lane");
+    assert_eq!(renamed.name, "organization lane fixture renamed");
+
+    store
+        .mark_space_deleted_scoped(Some(caller_organization_id), created.id)
+        .await
+        .expect("delete fixture inside its organization lane");
+}
+
+#[tokio::test]
 async fn postgres_browser_projection_batches_document_status_when_database_url_configured() {
     let Some(database_url) = optional_postgres_database_url() else {
         eprintln!(

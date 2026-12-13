@@ -13,6 +13,15 @@ const targets = [
   {
     relativePath: 'sdks/sdkwork-knowledgebase-backend-sdk/openapi/knowledgebase-backend-api.openapi.json',
     permission: BACKEND_PERMISSION,
+    // Organization-scoped space reads form the read tier: enterprise
+    // administrators hold the fine-grained `knowledge.spaces.read` permission
+    // and the server scopes rows to the caller's organization lane, so these
+    // two listings declare the read permission instead of the platform
+    // manage permission every mutation keeps.
+    operationPermissions: {
+      'spaces.list': 'knowledge.spaces.read',
+      'spaces.members.list': 'knowledge.spaces.read',
+    },
     auditEvent: BACKEND_AUDIT_EVENT,
     tenantScope: 'tenant',
     dataScope: 'organization',
@@ -61,8 +70,10 @@ function applyPermissions(document, target) {
           changed = true;
         }
       } else {
-        if (operation['x-sdkwork-permission'] !== target.permission) {
-          operation['x-sdkwork-permission'] = target.permission;
+        const permission =
+          target.operationPermissions?.[operation.operationId] ?? target.permission;
+        if (operation['x-sdkwork-permission'] !== permission) {
+          operation['x-sdkwork-permission'] = permission;
           changed = true;
         }
         // Only mutations are emitted to the admin audit trail; declaring an audit event

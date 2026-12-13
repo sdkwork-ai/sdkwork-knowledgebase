@@ -5,8 +5,9 @@ use axum::{
 use std::ops::Deref;
 
 use crate::{
-    permission::can_access_knowledge_admin, routes::BackendState, BackendApiProblem,
-    KnowledgeBackendRequestContext,
+    permission::{can_access_knowledge_admin, can_read_knowledge_spaces},
+    routes::BackendState,
+    BackendApiProblem, KnowledgeBackendRequestContext,
 };
 
 /// Authenticated backend request context injected by `sdkwork-web-framework` middleware.
@@ -64,6 +65,27 @@ pub fn require_backend_mutation_context(
     require_backend_context(state, context)
 }
 
+/// Extracts and validates context for the organization-scoped space read
+/// surface (`spaces.list` / `spaces.members.list`).
+///
+/// The tenant must still match the configured runtime tenant. The
+/// organization is deliberately *not* matched against the deployment-owned
+/// runtime organization: the session organization is resolved by the server
+/// from the verified credential and defines the data lane the read is scoped
+/// to, so an enterprise administrator sees only the current enterprise's
+/// member spaces while a tenant-level (organization-less) platform session
+/// keeps reading the runtime lane. The read tier accepts
+/// `knowledge.spaces.read` or `knowledge.platform.manage`.
+pub fn require_backend_read_context(
+    state: &BackendState,
+    context: RequiredBackendContext,
+) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
+    let context = context.0;
+    ensure_runtime_tenant(state, &context)?;
+    ensure_knowledge_read_permission(&context)?;
+    Ok(context)
+}
+
 pub fn ensure_runtime_tenant(
     state: &BackendState,
     context: &KnowledgeBackendRequestContext,
@@ -108,6 +130,19 @@ fn ensure_knowledge_admin_permission(
         StatusCode::FORBIDDEN,
         "knowledge_admin_permission_required",
         "knowledge.platform.manage permission is required for backend-api operations",
+    ))
+}
+
+fn ensure_knowledge_read_permission(
+    context: &KnowledgeBackendRequestContext,
+) -> Result<(), BackendApiProblem> {
+    if can_read_knowledge_spaces(context) {
+        return Ok(());
+    }
+    Err(BackendApiProblem::new(
+        StatusCode::FORBIDDEN,
+        "knowledge_admin_permission_required",
+        "knowledge.spaces.read or knowledge.platform.manage permission is required for backend-api read operations",
     ))
 }
 

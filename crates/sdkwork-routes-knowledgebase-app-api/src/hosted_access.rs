@@ -20,7 +20,7 @@ use sdkwork_knowledgebase_contract::rag::{
 use sdkwork_knowledgebase_contract::{
     ingest::IngestionJob, GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace,
     KnowledgeSpaceMember, KnowledgeSpaceMemberRole, KnowledgeSpaceMemberSubjectType,
-    KnowledgeSpaceStatus, UpdateKnowledgeSpaceRequest,
+    UpdateKnowledgeSpaceRequest,
 };
 use sdkwork_utils_rust::{is_blank, SdkWorkPageData};
 use std::collections::HashSet;
@@ -46,25 +46,30 @@ pub(crate) fn ensure_runtime_tenant(
 }
 
 pub(crate) fn ensure_runtime_organization(
+    _runtime: &KnowledgebaseRuntime,
+    _context: &KnowledgeAppRequestContext,
+) -> ApiResult<()> {
+    // The session organization is resolved by the server from the verified
+    // credential and defines the organization lane a request runs in (see
+    // `effective_organization_id`); it is not matched against the
+    // deployment-owned runtime organization. Tenant-scope sessions
+    // (organization absent/zero) keep reading the runtime lane, while
+    // organization-scope sessions are isolated to their own enterprise lane
+    // by every lane-scoped store operation instead of being rejected here.
+    Ok(())
+}
+
+/// Resolves the organization lane for a caller-scoped space operation: the
+/// session organization when the credential carries one, otherwise the
+/// store-bound runtime lane (tenant/personal sessions).
+pub(crate) fn effective_organization_id(
     runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
-) -> ApiResult<()> {
-    let runtime_org = runtime.organization_id();
-    let context_org = context.organization_id.unwrap_or(0);
-    // Consumer app-api policy (PERMISSION_STANDARD_SPEC §Surface Authorization Tiers): a
-    // personal (tenant-scope) session (`organization_id` absent/zero) is a first-party
-    // consumer context and MUST NOT be rejected for lacking organization login scope.
-    // Personal knowledge spaces are tenant-scoped resources owned by the actor through the
-    // space access-control layer. Only a session that actively claims an organization
-    // context must match the deployment-owned runtime organization.
-    if context_org != 0 && context_org != runtime_org {
-        return Err(ApiError::new(
-            StatusCode::FORBIDDEN,
-            "organization_id_mismatch",
-            "authenticated organization does not match configured runtime organization",
-        ));
-    }
-    Ok(())
+) -> u64 {
+    context
+        .organization_id
+        .filter(|value| *value != 0)
+        .unwrap_or_else(|| runtime.organization_id())
 }
 
 pub(crate) fn require_actor_id(context: &KnowledgeAppRequestContext) -> ApiResult<String> {
@@ -212,6 +217,7 @@ pub(crate) async fn require_space_access_with_role(
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())
         .with_drive_space_provisioner(runtime.drive_space_provisioner())
         .with_access_control(runtime.access_control())
+        .with_organization_id(effective_organization_id(runtime, context))
         .get_space_with_role_check(
             space_id,
             &context.tenant_id.to_string(),
@@ -324,10 +330,14 @@ pub(crate) async fn create_space_with_context(
         // The authenticated actor owns the space it creates, so it keeps access even if the
         // Drive ACL projection for the new space is later missing or stale.
         .with_creator(actor_id)
+        // The space is stamped into the creator's organization lane (the
+        // verified session organization; tenant sessions keep the runtime
+        // lane), so enterprise members' spaces stay inside their enterprise.
+        .with_organization_id(effective_organization_id(runtime, context))
         .with_wiki_context(
             sdkwork_intelligence_knowledgebase_service::ports::knowledge_wiki_persistence::WikiPersistenceScope {
                 tenant_id: context.tenant_id,
-                organization_id: runtime.organization_id(),
+                organization_id: effective_organization_id(runtime, context),
             },
             actor_id,
         )
@@ -380,6 +390,7 @@ pub(crate) async fn update_space_with_context(
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())
         .with_drive_space_provisioner(runtime.drive_space_provisioner())
         .with_access_control(runtime.access_control())
+        .with_organization_id(effective_organization_id(runtime, context))
         .update_space(space_id, &context.tenant_id.to_string(), &actor_id, request)
         .await
         .map_err(ApiError::from)
@@ -412,6 +423,7 @@ pub(crate) async fn delete_space_with_context(
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())
         .with_drive_space_provisioner(runtime.drive_space_provisioner())
         .with_access_control(runtime.access_control())
+        .with_organization_id(effective_organization_id(runtime, context))
         .delete_space(space_id, &context.tenant_id.to_string(), &actor_id)
         .await
         .map_err(ApiError::from)
@@ -465,23 +477,29 @@ pub(crate) fn parse_member_role(role: KnowledgeSpaceMemberRole) -> KnowledgeAcce
 fn space_service<'a>(
     runtime: &'a KnowledgebaseRuntime,
     okf_initializer: &'a OkfBundleInitializerService,
+    organization_id: u64,
 ) -> KnowledgeSpaceService<'a> {
     KnowledgeSpaceService::new(runtime.space_store(), okf_initializer)
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())
         .with_drive_space_provisioner(runtime.drive_space_provisioner())
         .with_access_control(runtime.access_control())
+        .with_organization_id(organization_id)
 }
 
 /// Lists the caller's own knowledge spaces (App API `GET /knowledge/spaces`).
 ///
 /// Only spaces the caller created (`kb_space.created_by`) are returned, so the
-/// list cannot enumerate another actor's private space. Spaces in the internal
-/// `provisioning` state are never listed, and shared/group-managed spaces stay
-/// out of this window until an access-control listing capability exists. When a
-/// `scope` filter is supplied it is applied in the store query and intersected
-/// with the caller-ownership rule above, so a caller paging `public` here sees
-/// only public spaces they created; other actors' published spaces are not
-/// enumerated by this caller-scoped list.
+/// list cannot enumerate another actor's private space. The page is read from
+/// the caller's organization lane (session organization, or the runtime lane
+/// for tenant sessions), and the creator filter is applied inside the store
+/// query so each cursor page is full and `hasMore`/`nextCursor` describe the
+/// caller-owned row set rather than an unfiltered window. Spaces in the
+/// internal `provisioning` state are never listed, and shared/group-managed
+/// spaces stay out of this window until an access-control listing capability
+/// exists. When a `scope` filter is supplied it is applied in the store query
+/// and intersected with the caller-ownership rule above, so a caller paging
+/// `public` here sees only public spaces they created; other actors'
+/// published spaces are not enumerated by this caller-scoped list.
 pub(crate) async fn list_spaces_with_context(
     runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
@@ -498,17 +516,17 @@ pub(crate) async fn list_spaces_with_context(
             "cursor must reference a valid knowledge space position",
         )
     })?;
-    let (spaces, next_cursor, has_more) = runtime
+    let (items, next_cursor, has_more) = runtime
         .space_store()
-        .list_spaces_page(after_id, normalized_page_size, scope)
+        .list_spaces_page_in_organization(
+            Some(effective_organization_id(runtime, context)),
+            after_id,
+            normalized_page_size,
+            scope,
+            Some(actor_id),
+        )
         .await
         .map_err(ApiError::from)?;
-    let items = spaces
-        .into_iter()
-        .filter(|space| {
-            space.status == KnowledgeSpaceStatus::Active && space.created_by == actor_id
-        })
-        .collect::<Vec<_>>();
     Ok(crate::pagination::cursor_page_data(
         items,
         next_cursor,
@@ -546,16 +564,20 @@ pub(crate) async fn list_space_members_with_context(
         .with_registry(&file_registry)
         .with_drive_workspace(runtime.drive_workspace());
     let normalized_page_size = crate::pagination::normalize_api_page_size(page_size)?;
-    let members = space_service(runtime, &okf_initializer)
-        .list_space_members(
-            space_id,
-            &context.tenant_id.to_string(),
-            &actor_id,
-            cursor,
-            Some(normalized_page_size),
-        )
-        .await
-        .map_err(ApiError::from)?;
+    let members = space_service(
+        runtime,
+        &okf_initializer,
+        effective_organization_id(runtime, context),
+    )
+    .list_space_members(
+        space_id,
+        &context.tenant_id.to_string(),
+        &actor_id,
+        cursor,
+        Some(normalized_page_size),
+    )
+    .await
+    .map_err(ApiError::from)?;
     Ok(crate::pagination::cursor_page_data(
         members
             .members
@@ -570,6 +592,7 @@ pub(crate) async fn list_space_members_with_context(
 
 pub(crate) async fn list_space_members_admin_with_runtime(
     runtime: &KnowledgebaseRuntime,
+    organization_id: u64,
     space_id: u64,
     cursor: Option<String>,
     page_size: Option<u32>,
@@ -578,7 +601,7 @@ pub(crate) async fn list_space_members_admin_with_runtime(
         runtime,
         GroupKnowledgeSpaceScope {
             tenant_id: runtime.tenant_id(),
-            organization_id: runtime.organization_id(),
+            organization_id,
         },
         space_id,
     )
@@ -591,7 +614,7 @@ pub(crate) async fn list_space_members_admin_with_runtime(
         .with_registry(&file_registry)
         .with_drive_workspace(runtime.drive_workspace());
     let normalized_page_size = crate::pagination::normalize_api_page_size(page_size)?;
-    let members = space_service(runtime, &okf_initializer)
+    let members = space_service(runtime, &okf_initializer, organization_id)
         .list_space_members_admin(
             space_id,
             runtime.tenant_id_str(),
@@ -644,17 +667,21 @@ pub(crate) async fn grant_space_member_with_context(
         .with_registry(&file_registry)
         .with_drive_workspace(runtime.drive_workspace());
     let role = parse_member_role(request.role);
-    space_service(runtime, &okf_initializer)
-        .grant_space_member(
-            space_id,
-            &context.tenant_id.to_string(),
-            parse_member_subject_type(request.subject_type),
-            request.subject_id.trim(),
-            role,
-            &actor_id,
-        )
-        .await
-        .map_err(ApiError::from)?;
+    space_service(
+        runtime,
+        &okf_initializer,
+        effective_organization_id(runtime, context),
+    )
+    .grant_space_member(
+        space_id,
+        &context.tenant_id.to_string(),
+        parse_member_subject_type(request.subject_type),
+        request.subject_id.trim(),
+        role,
+        &actor_id,
+    )
+    .await
+    .map_err(ApiError::from)?;
     sdkwork_knowledgebase_observability::audit::record_space_member_granted(
         space_id,
         context.actor_id.unwrap_or(0),
@@ -703,16 +730,20 @@ pub(crate) async fn revoke_space_member_with_context(
     let okf_initializer = OkfBundleInitializerService::new(runtime.drive_storage())
         .with_registry(&file_registry)
         .with_drive_workspace(runtime.drive_workspace());
-    space_service(runtime, &okf_initializer)
-        .revoke_space_member(
-            space_id,
-            &context.tenant_id.to_string(),
-            parse_member_subject_type(subject_type),
-            subject_id.trim(),
-            &actor_id,
-        )
-        .await
-        .map_err(ApiError::from)?;
+    space_service(
+        runtime,
+        &okf_initializer,
+        effective_organization_id(runtime, context),
+    )
+    .revoke_space_member(
+        space_id,
+        &context.tenant_id.to_string(),
+        parse_member_subject_type(subject_type),
+        subject_id.trim(),
+        &actor_id,
+    )
+    .await
+    .map_err(ApiError::from)?;
     sdkwork_knowledgebase_observability::audit::record_space_member_revoked(
         space_id,
         context.actor_id.unwrap_or(0),

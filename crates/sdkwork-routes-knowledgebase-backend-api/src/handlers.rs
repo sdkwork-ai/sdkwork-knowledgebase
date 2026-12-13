@@ -25,7 +25,10 @@ use sdkwork_utils_rust::SdkWorkCommandData;
 use serde::Deserialize;
 
 use crate::{
-    auth::{require_backend_context, require_backend_mutation_context, RequiredBackendContext},
+    auth::{
+        require_backend_context, require_backend_mutation_context, require_backend_read_context,
+        RequiredBackendContext,
+    },
     error::{BackendApiProblem, BackendApiResult},
     ports::KnowledgeBackendRequestContext,
     response::{command_json, created_json, ok_json, ok_list_json},
@@ -1014,7 +1017,7 @@ pub(crate) async fn list_spaces(
     context: RequiredBackendContext,
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_read_context(&state, context)?;
     let scope = match query.scope.as_deref() {
         None => None,
         Some(value) => Some(KnowledgeSpaceScope::parse(value).ok_or_else(|| {
@@ -1025,7 +1028,12 @@ pub(crate) async fn list_spaces(
             ))
         })?),
     };
-    ok_list_json(state.api.list_spaces(query.cursor, query.page_size, scope).await)
+    ok_list_json(
+        state
+            .api
+            .list_spaces(&context, query.cursor, query.page_size, scope)
+            .await,
+    )
 }
 
 pub(crate) async fn list_space_members(
@@ -1034,11 +1042,11 @@ pub(crate) async fn list_space_members(
     Path(space_id): Path<u64>,
     Query(query): Query<ListSpaceMembersQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_read_context(&state, context)?;
     ok_list_json(
         state
             .api
-            .list_space_members(space_id, query.cursor, query.page_size)
+            .list_space_members(&context, space_id, query.cursor, query.page_size)
             .await,
     )
 }

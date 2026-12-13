@@ -75,6 +75,28 @@ impl HostedBackendApi {
         Self { runtime }
     }
 
+    /// Resolves the organization lane for a backend space read: the
+    /// server-resolved session organization when present, otherwise the
+    /// runtime lane. The tenant must match the runtime tenant; a mismatch
+    /// fails closed. Enterprise sessions therefore only ever read their own
+    /// enterprise's member spaces.
+    fn backend_lane_organization_id(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<u64> {
+        if context.tenant_id != self.runtime.tenant_id() {
+            return Err(BackendApiError::new(
+                axum::http::StatusCode::FORBIDDEN,
+                "tenant_id_mismatch",
+                "authenticated tenant does not match configured runtime tenant",
+            ));
+        }
+        Ok(context
+            .organization_id
+            .filter(|value| *value != 0)
+            .unwrap_or_else(|| self.runtime.organization_id()))
+    }
+
     fn provider_execution_context(
         &self,
         context: &KnowledgeBackendRequestContext,
@@ -1512,6 +1534,7 @@ impl KnowledgeBackendApi for HostedBackendApi {
 
     async fn list_spaces(
         &self,
+        context: &KnowledgeBackendRequestContext,
         cursor: Option<String>,
         page_size: Option<u32>,
         scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
@@ -1538,10 +1561,17 @@ impl KnowledgeBackendApi for HostedBackendApi {
                 "cursor must be a valid space id",
             )
         })?;
+        let organization_id = self.backend_lane_organization_id(context)?;
         let (items, next_cursor, has_more) = self
             .runtime
             .space_store()
-            .list_spaces_page(cursor_id, normalized_page_size, scope)
+            .list_spaces_page_in_organization(
+                Some(organization_id),
+                cursor_id,
+                normalized_page_size,
+                scope,
+                None,
+            )
             .await
             .map_err(|error| map_internal(error.to_string()))?;
         Ok(
@@ -1558,13 +1588,21 @@ impl KnowledgeBackendApi for HostedBackendApi {
 
     async fn list_space_members(
         &self,
+        context: &KnowledgeBackendRequestContext,
         space_id: u64,
         cursor: Option<String>,
         page_size: Option<u32>,
     ) -> BackendApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpaceMember>> {
-        list_space_members_admin_with_runtime(&self.runtime, space_id, cursor, page_size)
-            .await
-            .map_err(map_api_error)
+        let organization_id = self.backend_lane_organization_id(context)?;
+        list_space_members_admin_with_runtime(
+            &self.runtime,
+            organization_id,
+            space_id,
+            cursor,
+            page_size,
+        )
+        .await
+        .map_err(map_api_error)
     }
 
     async fn export_audit_events(

@@ -10,7 +10,9 @@ use sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::{
 };
 use sdkwork_knowledgebase_contract::okf_bundle_file::{KnowledgeOkfBundleFile, OkfBundleFileKind};
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::space::{KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus};
+use sdkwork_knowledgebase_contract::space::{
+    KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+};
 use sdkwork_utils_rust::is_blank;
 use sqlx::{any::AnyRow, AnyPool, Row};
 use std::sync::Arc;
@@ -172,8 +174,30 @@ impl PostgresKnowledgeSpaceStore {
         page_size: u32,
         scope: Option<KnowledgeSpaceScope>,
     ) -> Result<(Vec<KnowledgeSpace>, Option<String>, bool), KnowledgeSpaceStoreError> {
+        self.list_spaces_page_in_organization(None, cursor, page_size, scope, None)
+            .await
+    }
+
+    /// Lists one page in an explicit organization lane.
+    ///
+    /// `organization_id` is the server-resolved caller lane (`None` keeps
+    /// the store-bound deployment lane). When it differs from the bound
+    /// lane the page runs in a transaction whose transaction-local RLS
+    /// organization setting is switched to the caller lane first, so the
+    /// `organization_isolation` policy admits exactly that lane's rows.
+    /// `created_by` optionally restricts the page to one creator (the
+    /// app-api caller-owned listing); `0`/absent creator disables it.
+    pub async fn list_spaces_page_in_organization(
+        &self,
+        organization_id: Option<u64>,
+        cursor: Option<u64>,
+        page_size: u32,
+        scope: Option<KnowledgeSpaceScope>,
+        created_by: Option<u64>,
+    ) -> Result<(Vec<KnowledgeSpace>, Option<String>, bool), KnowledgeSpaceStoreError> {
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
+        let effective_organization_id = self.effective_organization_id(organization_id);
+        let organization_id = space_to_i64("organization_id", effective_organization_id)?;
         let page_size = i64::from(page_size.clamp(1, 200));
         let fetch_limit = page_size + 1;
         let cursor_id = cursor
@@ -182,14 +206,78 @@ impl PostgresKnowledgeSpaceStore {
         // Empty string disables the filter: `scope = ''` never matches a row,
         // and the `$n = ''` arm keeps one prepared shape for unfiltered pages.
         let scope_code = scope.map(space_scope_code).unwrap_or("");
+        let created_by_filter = match created_by {
+            Some(value) => space_to_i64("created_by", value)?,
+            None => 0,
+        };
 
-        let rows = if let Some(after_id) = cursor_id {
+        let rows = if effective_organization_id == self.organization_id {
+            self.fetch_spaces_page(
+                &self.pool,
+                tenant_id,
+                organization_id,
+                cursor_id,
+                fetch_limit,
+                scope_code,
+                created_by_filter,
+            )
+            .await?
+        } else {
+            let mut transaction = self
+                .begin_organization_transaction(effective_organization_id)
+                .await?;
+            let rows = self
+                .fetch_spaces_page(
+                    &mut *transaction,
+                    tenant_id,
+                    organization_id,
+                    cursor_id,
+                    fetch_limit,
+                    scope_code,
+                    created_by_filter,
+                )
+                .await?;
+            transaction.commit().await.map_err(space_sqlx_error)?;
+            rows
+        };
+
+        let has_more = rows.len() > page_size as usize;
+        let mut items = Vec::new();
+        for row in rows.iter().take(page_size as usize) {
+            items.push(space_from_row(row)?);
+        }
+        let next_cursor = if has_more {
+            items.last().map(|space| space.id.to_string())
+        } else {
+            None
+        };
+        Ok((items, next_cursor, has_more))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn fetch_spaces_page<'e, E>(
+        &self,
+        executor: E,
+        tenant_id: i64,
+        organization_id: i64,
+        cursor_id: Option<i64>,
+        fetch_limit: i64,
+        scope_code: &str,
+        created_by_filter: i64,
+    ) -> Result<Vec<AnyRow>, KnowledgeSpaceStoreError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Any>,
+    {
+        // `created_by_filter = 0` disables the creator arm, keeping one
+        // prepared shape for unfiltered pages (same idiom as the scope arm).
+        if let Some(after_id) = cursor_id {
             sqlx::query(
                 r#"
                 SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
                 FROM kb_space
                 WHERE tenant_id = $1 AND organization_id = $2 AND status = $3 AND id > $4
                   AND ($6 = '' OR scope = $6)
+                  AND ($7 = 0 OR created_by = $7)
                   AND NOT EXISTS (
                         SELECT 1
                         FROM kb_group_knowledge_space_binding group_binding
@@ -207,9 +295,10 @@ impl PostgresKnowledgeSpaceStore {
             .bind(after_id)
             .bind(fetch_limit)
             .bind(scope_code)
-            .fetch_all(&self.pool)
+            .bind(created_by_filter)
+            .fetch_all(executor)
             .await
-            .map_err(space_sqlx_error)?
+            .map_err(space_sqlx_error)
         } else {
             sqlx::query(
                 r#"
@@ -217,6 +306,7 @@ impl PostgresKnowledgeSpaceStore {
                 FROM kb_space
                 WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
                   AND ($5 = '' OR scope = $5)
+                  AND ($6 = 0 OR created_by = $6)
                   AND NOT EXISTS (
                         SELECT 1
                         FROM kb_group_knowledge_space_binding group_binding
@@ -233,33 +323,81 @@ impl PostgresKnowledgeSpaceStore {
             .bind(ACTIVE_STATUS)
             .bind(fetch_limit)
             .bind(scope_code)
-            .fetch_all(&self.pool)
+            .bind(created_by_filter)
+            .fetch_all(executor)
             .await
-            .map_err(space_sqlx_error)?
-        };
-
-        let has_more = rows.len() > page_size as usize;
-        let mut items = Vec::new();
-        for row in rows.iter().take(page_size as usize) {
-            items.push(space_from_row(row)?);
+            .map_err(space_sqlx_error)
         }
-        let next_cursor = if has_more {
-            items.last().map(|space| space.id.to_string())
-        } else {
-            None
-        };
-        Ok((items, next_cursor, has_more))
+    }
+
+    /// Resolves the organization lane for a scoped operation: the explicit
+    /// caller lane when present, otherwise the store-bound deployment lane.
+    fn effective_organization_id(&self, organization_id: Option<u64>) -> u64 {
+        organization_id.unwrap_or(self.organization_id)
+    }
+
+    /// Begins a transaction and switches its transaction-local RLS
+    /// organization setting to `organization_id`, so `FORCE ROW LEVEL
+    /// SECURITY` admits exactly that lane. The pool-level deployment scope
+    /// is untouched; the setting is reverted on commit/rollback.
+    async fn begin_organization_transaction(
+        &self,
+        organization_id: u64,
+    ) -> Result<sqlx::Transaction<'_, sqlx::Any>, KnowledgeSpaceStoreError> {
+        let mut transaction = self.pool.begin().await.map_err(space_sqlx_error)?;
+        sqlx::query("SELECT set_config($1, $2, true)")
+            .bind(crate::db::POSTGRES_ORGANIZATION_SESSION_KEY)
+            .bind(organization_id.to_string())
+            .execute(&mut *transaction)
+            .await
+            .map_err(space_sqlx_error)?;
+        Ok(transaction)
     }
 }
 
-#[async_trait]
-impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
-    async fn create_space(
+impl PostgresKnowledgeSpaceStore {
+    /// Creates a space in an explicit organization lane (`None` keeps the
+    /// store-bound deployment lane). Cross-lane inserts run in a
+    /// transaction with the transaction-local RLS organization switched to
+    /// the caller lane, so both the bind and the policy admit the row.
+    pub async fn create_space_scoped(
         &self,
+        organization_id: Option<u64>,
         record: CreateKnowledgeSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        let effective = self.effective_organization_id(organization_id);
+        let organization_id = space_to_i64("organization_id", effective)?;
+        if effective == self.organization_id {
+            self.insert_space_record(&self.pool, organization_id, record)
+                .await
+        } else {
+            let mut transaction = self.begin_organization_transaction(effective).await?;
+            let space = self
+                .insert_space_record(&mut *transaction, organization_id, record)
+                .await;
+            match space {
+                Ok(space) => {
+                    transaction.commit().await.map_err(space_sqlx_error)?;
+                    Ok(space)
+                }
+                Err(error) => {
+                    let _ = transaction.rollback().await;
+                    Err(error)
+                }
+            }
+        }
+    }
+
+    async fn insert_space_record<'e, E>(
+        &self,
+        executor: E,
+        organization_id: i64,
+        record: CreateKnowledgeSpaceRecord,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Any>,
+    {
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
         let id = next_i64_id(&self.id_generator).map_err(space_id_error)?;
         let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
 
@@ -304,18 +442,67 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
             .bind(&now)
             .bind(INITIAL_VERSION)
             .bind(space_scope_code(record.scope))
-            .fetch_one(&self.pool)
+            .fetch_one(executor)
             .await
             .map_err(space_sqlx_error)?;
 
         space_from_row(&row)
     }
 
-    async fn get_space(&self, space_id: u64) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+    /// Reads one active generic space in an explicit organization lane.
+    pub async fn get_space_scoped(
+        &self,
+        organization_id: Option<u64>,
+        space_id: u64,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        let effective = self.effective_organization_id(organization_id);
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
+        let organization_id = space_to_i64("organization_id", effective)?;
         let space_id_i64 = space_to_i64("space_id", space_id)?;
+        if effective == self.organization_id {
+            self.fetch_active_space(
+                &self.pool,
+                tenant_id,
+                organization_id,
+                space_id_i64,
+                space_id,
+            )
+            .await
+        } else {
+            let mut transaction = self.begin_organization_transaction(effective).await?;
+            let space = self
+                .fetch_active_space(
+                    &mut *transaction,
+                    tenant_id,
+                    organization_id,
+                    space_id_i64,
+                    space_id,
+                )
+                .await;
+            match space {
+                Ok(space) => {
+                    transaction.commit().await.map_err(space_sqlx_error)?;
+                    Ok(space)
+                }
+                Err(error) => {
+                    let _ = transaction.rollback().await;
+                    Err(error)
+                }
+            }
+        }
+    }
 
+    async fn fetch_active_space<'e, E>(
+        &self,
+        executor: E,
+        tenant_id: i64,
+        organization_id: i64,
+        space_id_i64: i64,
+        space_id: u64,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Any>,
+    {
         let row = sqlx::query(
             r#"
             SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
@@ -334,36 +521,210 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
         .bind(organization_id)
         .bind(space_id_i64)
         .bind(ACTIVE_STATUS)
-        .fetch_one(&self.pool)
+        .fetch_one(executor)
         .await
         .map_err(|error| space_fetch_error(space_id, error))?;
 
         space_from_row(&row)
     }
 
-    async fn get_group_managed_space(
+    /// Updates one active generic space in an explicit organization lane.
+    pub async fn update_space_scoped(
         &self,
+        organization_id: Option<u64>,
         space_id: u64,
+        record: UpdateKnowledgeSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
-        self.get_group_managed_space_by_status(space_id, ACTIVE_STATUS)
+        if record
+            .name
+            .as_ref()
+            .is_some_and(|name| is_blank(Some(name.as_str())))
+        {
+            return Err(KnowledgeSpaceStoreError::Conflict(
+                "name must not be blank".to_string(),
+            ));
+        }
+        let effective = self.effective_organization_id(organization_id);
+        let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
+        let organization_id = space_to_i64("organization_id", effective)?;
+        let space_id_i64 = space_to_i64("space_id", space_id)?;
+        let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
+        if effective == self.organization_id {
+            self.update_space_record(
+                &self.pool,
+                tenant_id,
+                organization_id,
+                space_id_i64,
+                space_id,
+                &now,
+                record,
+            )
             .await
+        } else {
+            let mut transaction = self.begin_organization_transaction(effective).await?;
+            let space = self
+                .update_space_record(
+                    &mut *transaction,
+                    tenant_id,
+                    organization_id,
+                    space_id_i64,
+                    space_id,
+                    &now,
+                    record,
+                )
+                .await;
+            match space {
+                Ok(space) => {
+                    transaction.commit().await.map_err(space_sqlx_error)?;
+                    Ok(space)
+                }
+                Err(error) => {
+                    let _ = transaction.rollback().await;
+                    Err(error)
+                }
+            }
+        }
     }
 
-    async fn get_group_provisioning_space(
+    #[allow(clippy::too_many_arguments)]
+    async fn update_space_record<'e, E>(
         &self,
+        executor: E,
+        tenant_id: i64,
+        organization_id: i64,
+        space_id_i64: i64,
         space_id: u64,
-    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
-        self.get_group_managed_space_by_status(space_id, PROVISIONING_STATUS)
+        now: &str,
+        record: UpdateKnowledgeSpaceRecord,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Any>,
+    {
+        // Field-level defaults are resolved inside the UPDATE (COALESCE) instead of a
+        // read-modify-write: two concurrent partial updates previously both read the same
+        // baseline and the later full-row write resurrected the field the earlier writer
+        // had just replaced.
+        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$3");
+        let query = format!(
+            r#"
+            UPDATE kb_space
+            SET name = COALESCE($1, name), description = COALESCE($2, description),
+                scope = COALESCE($8, scope),
+                updated_at = {updated_at_expr}, version = version + 1
+            WHERE tenant_id = $4 AND organization_id = $5 AND id = $6 AND status = $7
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            "#,
+        );
+        let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+            .bind(record.name)
+            .bind(record.description)
+            .bind(now)
+            .bind(tenant_id)
+            .bind(organization_id)
+            .bind(space_id_i64)
+            .bind(ACTIVE_STATUS)
+            .bind(record.scope.map(space_scope_code))
+            .fetch_one(executor)
             .await
+            .map_err(|error| space_fetch_error(space_id, error))?;
+
+        space_from_row(&row)
     }
 
-    async fn mark_drive_space_bound(
+    /// Marks the OKF bundle initialized in an explicit organization lane.
+    pub async fn mark_okf_bundle_initialized_scoped(
         &self,
+        organization_id: Option<u64>,
+        space_id: u64,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        let effective = self.effective_organization_id(organization_id);
+        let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
+        let organization_id = space_to_i64("organization_id", effective)?;
+        let space_id_i64 = space_to_i64("space_id", space_id)?;
+        let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
+        if effective == self.organization_id {
+            self.mark_okf_bundle_initialized_with_executor(
+                &self.pool,
+                tenant_id,
+                organization_id,
+                space_id_i64,
+                space_id,
+                &now,
+            )
+            .await
+        } else {
+            let mut transaction = self.begin_organization_transaction(effective).await?;
+            let space = self
+                .mark_okf_bundle_initialized_with_executor(
+                    &mut *transaction,
+                    tenant_id,
+                    organization_id,
+                    space_id_i64,
+                    space_id,
+                    &now,
+                )
+                .await;
+            match space {
+                Ok(space) => {
+                    transaction.commit().await.map_err(space_sqlx_error)?;
+                    Ok(space)
+                }
+                Err(error) => {
+                    let _ = transaction.rollback().await;
+                    Err(error)
+                }
+            }
+        }
+    }
+
+    async fn mark_okf_bundle_initialized_with_executor<'e, E>(
+        &self,
+        executor: E,
+        tenant_id: i64,
+        organization_id: i64,
+        space_id_i64: i64,
+        space_id: u64,
+        now: &str,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Any>,
+    {
+        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$1");
+        let query = format!(
+            r#"
+            UPDATE kb_space
+            SET okf_bundle_initialized = 1, updated_at = {updated_at_expr}, version = version + 1
+            WHERE tenant_id = $2 AND organization_id = $3 AND id = $4
+              AND status IN ($5, $6)
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            "#,
+        );
+        let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+            .bind(now)
+            .bind(tenant_id)
+            .bind(organization_id)
+            .bind(space_id_i64)
+            .bind(ACTIVE_STATUS)
+            .bind(PROVISIONING_STATUS)
+            .fetch_one(executor)
+            .await
+            .map_err(|error| space_fetch_error(space_id, error))?;
+
+        space_from_row(&row)
+    }
+
+    /// Binds the Drive space (and its Wiki publication) in an explicit
+    /// organization lane; the whole transaction runs with the
+    /// transaction-local RLS organization switched to that lane.
+    pub async fn mark_drive_space_bound_scoped(
+        &self,
+        organization_id: Option<u64>,
         space_id: u64,
         record: BindKnowledgeDriveSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        let effective = self.effective_organization_id(organization_id);
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
+        let organization_id = space_to_i64("organization_id", effective)?;
         let space_id_i64 = space_to_i64("space_id", space_id)?;
         let drive_space_id = require_safe_drive_id(record.drive_space_id, "drive_space_id")?;
         if record.actor_id == 0 {
@@ -375,7 +736,7 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
         let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
         let publication_id = next_i64_id(&self.id_generator).map_err(space_id_error)?;
         let publication_uuid = Uuid::new_v4().to_string();
-        let mut transaction = self.pool.begin().await.map_err(space_sqlx_error)?;
+        let mut transaction = self.begin_organization_transaction(effective).await?;
 
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$2");
         let query = format!(
@@ -479,37 +840,144 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
         Ok(space)
     }
 
-    async fn mark_okf_bundle_initialized(
+    /// Marks a space deleted (and archives its Wiki publication) in an
+    /// explicit organization lane.
+    pub async fn mark_space_deleted_scoped(
         &self,
+        organization_id: Option<u64>,
         space_id: u64,
-    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+    ) -> Result<(), KnowledgeSpaceStoreError> {
+        let effective = self.effective_organization_id(organization_id);
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
+        let organization_id = space_to_i64("organization_id", effective)?;
         let space_id_i64 = space_to_i64("space_id", space_id)?;
         let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
 
-        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$1");
+        let mut transaction = self.begin_organization_transaction(effective).await?;
+        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$2");
         let query = format!(
             r#"
             UPDATE kb_space
-            SET okf_bundle_initialized = 1, updated_at = {updated_at_expr}, version = version + 1
-            WHERE tenant_id = $2 AND organization_id = $3 AND id = $4
-              AND status IN ($5, $6)
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            SET status = $1, updated_at = {updated_at_expr}, version = version + 1
+            WHERE tenant_id = $3 AND organization_id = $4 AND id = $5
+              AND status IN ($6, $7)
             "#,
         );
-        let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-            .bind(now)
+        sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+            .bind(space_status_code(KnowledgeSpaceStatus::Deleted))
+            .bind(&now)
             .bind(tenant_id)
             .bind(organization_id)
             .bind(space_id_i64)
             .bind(ACTIVE_STATUS)
             .bind(PROVISIONING_STATUS)
-            .fetch_one(&self.pool)
+            .execute(&mut *transaction)
             .await
-            .map_err(|error| space_fetch_error(space_id, error))?;
+            .map_err(space_sqlx_error)?;
 
-        space_from_row(&row)
+        let publication_updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$4");
+        let publication_query = format!(
+            r#"
+            UPDATE kb_site_publication
+            SET wiki_status = 'ARCHIVED', status = 0, updated_at = {publication_updated_at_expr},
+                version = version + 1
+            WHERE tenant_id = $1 AND organization_id = $2 AND space_id = $3 AND status = 1
+            "#,
+        );
+        sqlx::query(sqlx::AssertSqlSafe(publication_query.as_str()))
+            .bind(tenant_id)
+            .bind(organization_id)
+            .bind(space_id_i64)
+            .bind(&now)
+            .execute(&mut *transaction)
+            .await
+            .map_err(space_sqlx_error)?;
+
+        transaction.commit().await.map_err(space_sqlx_error)?;
+
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
+    async fn create_space(
+        &self,
+        record: CreateKnowledgeSpaceRecord,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.create_space_scoped(None, record).await
+    }
+
+    async fn create_space_in_organization(
+        &self,
+        record: CreateKnowledgeSpaceRecord,
+        organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.create_space_scoped(organization_id, record).await
+    }
+
+    async fn get_space(&self, space_id: u64) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.get_space_scoped(None, space_id).await
+    }
+
+    async fn get_space_in_organization(
+        &self,
+        space_id: u64,
+        organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.get_space_scoped(organization_id, space_id).await
+    }
+
+    async fn get_group_managed_space(
+        &self,
+        space_id: u64,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.get_group_managed_space_by_status(space_id, ACTIVE_STATUS)
+            .await
+    }
+
+    async fn get_group_provisioning_space(
+        &self,
+        space_id: u64,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.get_group_managed_space_by_status(space_id, PROVISIONING_STATUS)
+            .await
+    }
+
+    async fn mark_drive_space_bound(
+        &self,
+        space_id: u64,
+        record: BindKnowledgeDriveSpaceRecord,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.mark_drive_space_bound_scoped(None, space_id, record)
+            .await
+    }
+
+    async fn mark_drive_space_bound_in_organization(
+        &self,
+        space_id: u64,
+        record: BindKnowledgeDriveSpaceRecord,
+        organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.mark_drive_space_bound_scoped(organization_id, space_id, record)
+            .await
+    }
+
+    async fn mark_okf_bundle_initialized(
+        &self,
+        space_id: u64,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.mark_okf_bundle_initialized_scoped(None, space_id)
+            .await
+    }
+
+    async fn mark_okf_bundle_initialized_in_organization(
+        &self,
+        space_id: u64,
+        organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.mark_okf_bundle_initialized_scoped(organization_id, space_id)
+            .await
     }
 
     async fn activate_group_managed_space(
@@ -590,50 +1058,17 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
         space_id: u64,
         record: UpdateKnowledgeSpaceRecord,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
-        if record
-            .name
-            .as_ref()
-            .is_some_and(|name| is_blank(Some(name.as_str())))
-        {
-            return Err(KnowledgeSpaceStoreError::Conflict(
-                "name must not be blank".to_string(),
-            ));
-        }
+        self.update_space_scoped(None, space_id, record).await
+    }
 
-        let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
-        let space_id_i64 = space_to_i64("space_id", space_id)?;
-        let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
-
-        // Field-level defaults are resolved inside the UPDATE (COALESCE) instead of a
-        // read-modify-write: two concurrent partial updates previously both read the same
-        // baseline and the later full-row write resurrected the field the earlier writer
-        // had just replaced.
-        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$3");
-        let query = format!(
-            r#"
-            UPDATE kb_space
-            SET name = COALESCE($1, name), description = COALESCE($2, description),
-                scope = COALESCE($8, scope),
-                updated_at = {updated_at_expr}, version = version + 1
-            WHERE tenant_id = $4 AND organization_id = $5 AND id = $6 AND status = $7
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
-            "#,
-        );
-        let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-            .bind(record.name)
-            .bind(record.description)
-            .bind(now)
-            .bind(tenant_id)
-            .bind(organization_id)
-            .bind(space_id_i64)
-            .bind(ACTIVE_STATUS)
-            .bind(record.scope.map(space_scope_code))
-            .fetch_one(&self.pool)
+    async fn update_space_in_organization(
+        &self,
+        space_id: u64,
+        record: UpdateKnowledgeSpaceRecord,
+        organization_id: Option<u64>,
+    ) -> Result<KnowledgeSpace, KnowledgeSpaceStoreError> {
+        self.update_space_scoped(organization_id, space_id, record)
             .await
-            .map_err(|error| space_fetch_error(space_id, error))?;
-
-        space_from_row(&row)
     }
 
     async fn update_group_managed_space_description(
@@ -678,54 +1113,16 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
     }
 
     async fn mark_space_deleted(&self, space_id: u64) -> Result<(), KnowledgeSpaceStoreError> {
-        let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
-        let organization_id = space_to_i64("organization_id", self.organization_id)?;
-        let space_id_i64 = space_to_i64("space_id", space_id)?;
-        let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceStoreError::Internal)?;
+        self.mark_space_deleted_scoped(None, space_id).await
+    }
 
-        let mut transaction = self.pool.begin().await.map_err(space_sqlx_error)?;
-        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$2");
-        let query = format!(
-            r#"
-            UPDATE kb_space
-            SET status = $1, updated_at = {updated_at_expr}, version = version + 1
-            WHERE tenant_id = $3 AND organization_id = $4 AND id = $5
-              AND status IN ($6, $7)
-            "#,
-        );
-        sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
-            .bind(space_status_code(KnowledgeSpaceStatus::Deleted))
-            .bind(&now)
-            .bind(tenant_id)
-            .bind(organization_id)
-            .bind(space_id_i64)
-            .bind(ACTIVE_STATUS)
-            .bind(PROVISIONING_STATUS)
-            .execute(&mut *transaction)
+    async fn mark_space_deleted_in_organization(
+        &self,
+        space_id: u64,
+        organization_id: Option<u64>,
+    ) -> Result<(), KnowledgeSpaceStoreError> {
+        self.mark_space_deleted_scoped(organization_id, space_id)
             .await
-            .map_err(space_sqlx_error)?;
-
-        let publication_updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$4");
-        let publication_query = format!(
-            r#"
-            UPDATE kb_site_publication
-            SET wiki_status = 'ARCHIVED', status = 0, updated_at = {publication_updated_at_expr},
-                version = version + 1
-            WHERE tenant_id = $1 AND organization_id = $2 AND space_id = $3 AND status = 1
-            "#,
-        );
-        sqlx::query(sqlx::AssertSqlSafe(publication_query.as_str()))
-            .bind(tenant_id)
-            .bind(organization_id)
-            .bind(space_id_i64)
-            .bind(&now)
-            .execute(&mut *transaction)
-            .await
-            .map_err(space_sqlx_error)?;
-
-        transaction.commit().await.map_err(space_sqlx_error)?;
-
-        Ok(())
     }
 }
 

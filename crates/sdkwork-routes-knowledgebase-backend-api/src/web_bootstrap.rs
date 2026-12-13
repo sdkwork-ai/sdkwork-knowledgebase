@@ -9,7 +9,14 @@ use sdkwork_web_core::{
 };
 
 use crate::http_route_manifest::backend_route_manifest;
-use crate::permission::can_access_knowledge_admin;
+use crate::permission::{can_access_knowledge_admin, can_read_knowledge_spaces};
+
+/// Operations served by the organization-scoped read tier: enterprise
+/// administrators holding `knowledge.spaces.read` may list their own
+/// enterprise's spaces and members, scoped server-side to the caller's
+/// organization lane. Every other backend operation keeps the platform
+/// `knowledge.platform.manage` requirement.
+const KNOWLEDGE_SPACE_READ_OPERATIONS: &[&str] = &["spaces.list", "spaces.members.list"];
 use crate::web_framework_assembly::apply_knowledgebase_web_framework;
 use crate::KnowledgeBackendRequestContext;
 
@@ -24,7 +31,7 @@ impl AuthorizationPolicy for KnowledgeBackendAuthorizationPolicy {
     fn authorize(
         &self,
         ctx: &WebRequestContext,
-        _operation_id: Option<&str>,
+        operation_id: Option<&str>,
     ) -> Result<(), WebFrameworkError> {
         let principal = ctx.principal.as_ref().ok_or_else(|| {
             WebFrameworkError::missing_credentials("authenticated principal is required")
@@ -33,6 +40,16 @@ impl AuthorizationPolicy for KnowledgeBackendAuthorizationPolicy {
             .ok_or_else(|| {
                 WebFrameworkError::forbidden("authenticated backend principal is required")
             })?;
+        let is_space_read_operation = operation_id
+            .is_some_and(|operation| KNOWLEDGE_SPACE_READ_OPERATIONS.contains(&operation));
+        if is_space_read_operation {
+            if can_read_knowledge_spaces(&backend_context) {
+                return Ok(());
+            }
+            return Err(WebFrameworkError::forbidden(
+                "knowledge.spaces.read or knowledge.platform.manage permission is required",
+            ));
+        }
         if can_access_knowledge_admin(&backend_context) {
             return Ok(());
         }

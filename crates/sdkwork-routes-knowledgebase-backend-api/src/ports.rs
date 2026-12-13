@@ -17,9 +17,9 @@ use sdkwork_knowledgebase_contract::{
     KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList,
     KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile,
     KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList,
-    KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeSpaceScope, KnowledgeTenantStatus,
-    OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfCandidateResult,
-    OkfCandidateResultList, OkfCandidateReviewRequest, OkfCompileJobRequest,
+    KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeSpaceScope,
+    KnowledgeTenantStatus, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult,
+    OkfCandidateResult, OkfCandidateResultList, OkfCandidateReviewRequest, OkfCompileJobRequest,
     OkfConceptPublishRequest, OkfConceptSummary, OkfIndexDocument, OkfIndexRebuildRequest,
     OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
 };
@@ -41,9 +41,7 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
     async fn retrieve_group_launch_capability(
         &self,
     ) -> BackendApiResult<GroupKnowledgebaseLaunchCapability> {
-        Err(BackendApiError::unsupported_operation(
-            "group.launch.list",
-        ))
+        Err(BackendApiError::unsupported_operation("group.launch.list"))
     }
 
     async fn list_sources_page(
@@ -516,8 +514,17 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
         Err(BackendApiError::unsupported_operation("tenants.current"))
     }
 
+    /// Lists knowledge spaces in the caller's organization lane.
+    ///
+    /// **Security**: `context` carries the server-resolved tenant and
+    /// organization from the verified credential; implementations MUST scope
+    /// the listing to that organization (an organization-less tenant session
+    /// reads the runtime lane) and fail closed on tenant mismatch. The
+    /// handler has already enforced the read-tier permission
+    /// (`knowledge.spaces.read` or `knowledge.platform.manage`).
     async fn list_spaces(
         &self,
+        _context: &KnowledgeBackendRequestContext,
         _cursor: Option<String>,
         _page_size: Option<u32>,
         _scope: Option<KnowledgeSpaceScope>,
@@ -525,8 +532,14 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
         Err(BackendApiError::unsupported_operation("spaces.list"))
     }
 
+    /// Lists members of a knowledge space in the caller's organization lane.
+    ///
+    /// **Security**: same caller-lane rule as [`list_spaces`](Self::list_spaces);
+    /// a space outside the caller's organization lane must surface as not
+    /// found, never as its member list.
     async fn list_space_members(
         &self,
+        _context: &KnowledgeBackendRequestContext,
         _space_id: u64,
         _cursor: Option<String>,
         _page_size: Option<u32>,
