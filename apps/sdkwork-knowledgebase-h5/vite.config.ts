@@ -23,6 +23,8 @@ function resolveViteEnvironment(mode: string | undefined, processEnv = process.e
 }
 
 export default defineConfig(({ mode }) => ({
+  // React must resolve to one instance: a second copy makes every hook in it read a null dispatcher.
+  resolve: { dedupe: ['react', 'react-dom'] },
   build: {
     outDir: resolveBrowserDistOutDir(resolveViteEnvironment(mode, process.env)),
     emptyOutDir: true,
