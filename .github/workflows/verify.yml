@@ -1,150 +1,28 @@
-name: verify
+name: Verify Application
 
+# Thin verification entrypoint. Runner setup, dependency checkouts, toolchain
+# versions, and the install command come from the reusable SDKWork CI workflow
+# and `agent.workflow.json`; this file only selects the triggers and the gate
+# scripts. Never add inline setup, install, or gate commands here — declare them
+# in `agent.workflow.json` or the repository's package scripts instead.
 on:
   push:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  supply-chain-audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
-      - name: Rust CVE audit (RustSec advisory database)
-        run: cargo audit --deny warnings
-      - name: Node.js CVE audit (pnpm audit)
-        run: pnpm audit --audit-level high
-        continue-on-error: false
-      - name: Dependency review (pull requests only)
-        if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-          deny-licenses: GPL-3.0-only, AGPL-3.0-only, SSPL-1.0
-
-  phase1:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Validate topology and architecture checks
-        run: pnpm test
-      - name: Validate release quality gates
-        run: pnpm verify
-      - name: Typecheck PC frontend
-        run: pnpm lint
-      - name: Rust format check
-        run: cargo fmt --all --check
-      - name: Rust clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Run Phase 1 verification
-        shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tools/verify_phase1.ps1
-
-  database-postgres:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: sdkwork_ai_test
-          POSTGRES_PASSWORD: sdkworkdev123
-          POSTGRES_DB: sdkwork_ai_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U sdkwork_ai_test -d sdkwork_ai_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Bootstrap PostgreSQL schema and validate drift
-        env:
-          SDKWORK_DATABASE_URL: postgresql://sdkwork_ai_test:sdkworkdev123@localhost:5432/sdkwork_ai_test
-          SDKWORK_DATABASE_ENGINE: postgresql
-        run: |
-          pnpm db:bootstrap
-          pnpm db:validate
-          pnpm db:drift:check
-      - name: Postgres repository integration
-        env:
-          SDKWORK_DATABASE_URL: postgresql://sdkwork_ai_test:sdkworkdev123@localhost:5432/sdkwork_ai_test
-        run: cargo test -p sdkwork-intelligence-knowledgebase-repository-sqlx postgres_
-
-  e2e-playwright:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Install Playwright Chromium
-        run: pnpm --dir apps/sdkwork-knowledgebase-pc run test:e2e:install
-      - name: Run Knowledgebase PC Playwright launch flows
-        run: pnpm test:e2e:playwright
-
-  staging-smoke:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.30.2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Live staging API smoke (optional)
-        env:
-          SDKWORK_KNOWLEDGEBASE_SMOKE_BASE_URL: ${{ secrets.SDKWORK_KNOWLEDGEBASE_SMOKE_BASE_URL }}
-        run: |
-          if [ -z "$SDKWORK_KNOWLEDGEBASE_SMOKE_BASE_URL" ]; then
-            echo "Skipping staging smoke: SDKWORK_KNOWLEDGEBASE_SMOKE_BASE_URL secret is not configured."
-            exit 0
-          fi
-          pnpm test:smoke
+  verify:
+    uses: sdkwork-ai/sdkwork-github-workflow/.github/workflows/sdkwork-ci.yml@b0829529b9277a3da32b90c2d36ff34ff09fa832
+    with:
+      config_path: agent.workflow.json
+      scripts: verify
+      install_command: pnpm install --frozen-lockfile
+      os_matrix: '["ubuntu-24.04"]'
+      framework_ref: b0829529b9277a3da32b90c2d36ff34ff09fa832
+    secrets:
+      SDKWORK_RELEASE_TOKEN: ${{ secrets.SDKWORK_RELEASE_TOKEN }}
