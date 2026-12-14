@@ -42,6 +42,7 @@ packages:
   - "../sdkwork-drive/sdks/sdkwork-drive-app-sdk/sdkwork-drive-app-sdk-typescript"
   - "../sdkwork-agents/sdks/sdkwork-agents-app-sdk/sdkwork-agents-app-sdk-typescript"
   - "../sdkwork-drive/apps/sdkwork-drive-common/packages/sdkwork-drive-upload-image-core"
+  - "../sdkwork-appbase/packages/common/foundation/sdkwork-appbase-component-core"
 
 catalog:
   "@monaco-editor/react": ^4.7.0
@@ -152,3 +153,6 @@ catalog:
   vite-plugin-dts: ^5.1.2
   vitest: ^4.1.12
   zustand: ^5.0.12
+overrides:
+  react: 19.3.1
+  react-dom: 19.3.1

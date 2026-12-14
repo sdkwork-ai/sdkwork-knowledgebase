@@ -13,8 +13,6 @@
     "dompurify": "^3.4.17",
     "lucide-react": "^0.546.0",
     "marked": "^18.1.1",
-    "react": "catalog:",
-    "react-dom": "catalog:",
     "react-i18next": "^17.1.0",
     "sdkwork-knowledgebase-pc-core": "workspace:*"
   },
@@ -30,5 +28,9 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     }
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

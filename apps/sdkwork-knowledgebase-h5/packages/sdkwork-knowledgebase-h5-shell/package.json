@@ -13,7 +13,9 @@
   "dependencies": {
     "@sdkwork/knowledgebase-h5-commons": "workspace:*",
     "@sdkwork/knowledgebase-h5-core": "workspace:*",
-    "react": "catalog:",
     "react-router-dom": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
   }
 }

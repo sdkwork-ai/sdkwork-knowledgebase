@@ -14,8 +14,6 @@
     "@sdkwork/utils": "workspace:*",
     "i18next": "^26.5.3",
     "lucide-react": "^0.546.0",
-    "react": "catalog:",
-    "react-dom": "catalog:",
     "react-i18next": "^17.1.0",
     "sdkwork-knowledgebase-pc-admin-core": "workspace:*",
     "sdkwork-knowledgebase-pc-core": "workspace:*"
