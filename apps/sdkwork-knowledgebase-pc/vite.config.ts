@@ -1,5 +1,6 @@
-import { resolveViteEnvironment, resolveLucideReactEntry } from '../../../sdkwork-specs/tools/vite-runtime-profile.mjs';
+import { resolveViteEnvironment, resolveLucideReactEntry, resolveViteRuntimeProfile } from '../../../sdkwork-specs/tools/vite-runtime-profile.mjs';
 import { resolveBrowserDistOutDir } from '../../../sdkwork-specs/tools/browser-dist-layout.mjs';
+import { readFileSync } from 'node:fs';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -246,6 +247,24 @@ export default defineConfig(({mode}) => {
       }),
       react(),
       tailwindcss(),
+      {
+        // Dev shadow (BROWSER_RUNTIME_ENV_SPEC section 2-3): serve the
+        // per-profile etc/browser source for public/runtime-env.json so a
+        // deploy-time document cannot poison the dev server.
+        name: 'sdkwork-knowledgebase-pc-runtime-env-dev-shadow',
+        configureServer(server) {
+          server.middlewares.use('/runtime-env.json', (req, res, next) => {
+            if (req.method !== 'GET' && req.method !== 'HEAD') {
+              next();
+              return;
+            }
+            const runtimeProfile = resolveViteRuntimeProfile(mode);
+            const source = path.join(__dirname, 'etc', 'browser', `runtime-env.${runtimeProfile.profileId}.json`);
+            res.setHeader('Content-Type', 'application/json');
+            res.end(readFileSync(source, 'utf8'));
+          });
+        },
+      },
       browserSecurityHeadersPlugin(
         // Playwright mode serves the production-shaped bundle for the E2E
         // harness, which points the API base at a local gateway port and

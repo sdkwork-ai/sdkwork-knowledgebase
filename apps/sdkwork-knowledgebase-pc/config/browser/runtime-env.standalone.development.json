@@ -15,7 +15,7 @@
   "featureFlags": {
     "enableDemoMode": true
   },
-  "notes": "Safe checked-in browser runtime example for local development. Production/staging examples disable demo mode.",
+  "notes": "Checked-in browser runtime example template for local development. Copy to a real runtime-env.*.json and adjust base URLs; never commit real secrets.",
   "auth": {
     "tokenStorage": "browser-local"
   },

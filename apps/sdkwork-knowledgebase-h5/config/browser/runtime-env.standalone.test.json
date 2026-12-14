@@ -21,12 +21,12 @@
   "auth": {
     "tokenStorage": "browser-session"
   },
+  "notes": "Standalone profile: the H5 root is served from the application same-origin ingress.",
   "appApiBaseUrl": "/",
   "backendApiBaseUrl": "/",
   "driveAppApiBaseUrl": "/",
   "appbaseAppApiBaseUrl": "/",
   "deployAppApiBaseUrl": "/",
   "openApiBaseUrl": "/",
-  "sdkBaseUrl": "/",
-  "notes": "Standalone profile: the H5 root is served from the application same-origin ingress."
+  "sdkBaseUrl": "/"
 }
