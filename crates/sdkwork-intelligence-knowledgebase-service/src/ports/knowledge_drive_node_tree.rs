@@ -3,6 +3,18 @@ use thiserror::Error;
 
 #[async_trait]
 pub trait KnowledgeDriveNodeTree: Send + Sync {
+    /// Canonical Drive-permission probe used by App API to verify reader/writer
+    /// parity without coupling to the Drive schema. Unimplemented transports
+    /// fail closed; an offline test double must explicitly supply its policy.
+    async fn checks_space_role(
+        &self,
+        _drive_space_id: &str,
+        _subject_id: &str,
+        _required_role: &str,
+    ) -> Result<bool, KnowledgeDriveNodeTreeError> {
+        Ok(false)
+    }
+
     async fn resolve_path(
         &self,
         request: ResolveKnowledgeDriveNodePathRequest,
@@ -23,12 +35,16 @@ pub trait KnowledgeDriveNodeTree: Send + Sync {
 pub struct ResolveKnowledgeDriveNodePathRequest {
     pub drive_space_id: String,
     pub logical_path: String,
+    pub required_subject_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GetKnowledgeDriveNodeRequest {
     pub drive_space_id: String,
     pub drive_node_id: String,
+    /// Authorized Knowledge app writer; used only by adapters that enforce the
+    /// Drive ACL. Trusted background lookups leave this unset.
+    pub required_subject_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +53,8 @@ pub struct ListKnowledgeDriveNodeChildrenRequest {
     pub parent_drive_node_id: Option<String>,
     pub cursor: Option<String>,
     pub page_size: u32,
+    /// Authorized Knowledge app reader, checked against the actual Drive grant.
+    pub required_subject_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

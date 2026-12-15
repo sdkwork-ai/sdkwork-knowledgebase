@@ -41,7 +41,37 @@ pub async fn connect_knowledgebase_drive_pool_with_max_connections(
     if should_seed_standalone_local_provider()? {
         seed_default_drive_storage_provider(&pool).await?;
     }
+    reconcile_knowledge_creator_grants(&pool).await?;
     Ok(pool)
+}
+
+/// Reconcile only provably missing creator projections on startup. A space
+/// whose creator already has a grant is untouched (including a deliberate
+/// downgrade), and no grant is issued to another user or a non-writing role.
+/// The existing creator is read from the authoritative kb_space row and the
+/// space must still belong to the knowledge application. The update is shared
+/// across replicas through row locking in Drive's permission store.
+async fn reconcile_knowledge_creator_grants(pool: &PgPool) -> Result<(), sqlx::Error> {
+    // The deployment profile may boot Drive before Knowledge's migration runner.
+    let exists: bool = sqlx::query_scalar(
+        "SELECT to_regclass('kb_space') IS NOT NULL",
+    ).fetch_one(pool).await?;
+    if !exists { return Ok(()); }
+    let rows = sqlx::query_as::<_, (String, String, String)>(
+        "SELECT s.tenant_id::text, s.drive_space_id, s.created_by::text
+         FROM kb_space s
+         INNER JOIN dr_drive_space d
+           ON d.tenant_id::text = s.tenant_id::text AND d.id = s.drive_space_id
+          AND d.space_type = 'knowledge_base' AND d.lifecycle_status = 'active'
+         WHERE s.status::text = 'active' AND s.created_by > 0
+           AND s.drive_space_id IS NOT NULL
+           AND d.owner_subject_type IN ('app', 'group')
+           AND d.owner_subject_id IN (
+             s.uuid, 'sdkwork-knowledgebase:' || s.uuid
+           )",
+    ).fetch_all(pool).await?;
+    crate::adapter::reconcile_missing_knowledge_creator_grants(pool, &rows).await;
+    Ok(())
 }
 
 pub async fn knowledgebase_drive_health_check(pool: &PgPool) -> Result<(), sqlx::Error> {

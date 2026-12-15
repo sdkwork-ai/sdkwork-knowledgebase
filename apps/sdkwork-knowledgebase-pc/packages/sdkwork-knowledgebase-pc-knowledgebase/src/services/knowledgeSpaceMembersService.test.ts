@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { configureKnowledgebaseAppSdk } from 'sdkwork-knowledgebase-pc-core';
 
-import { buildPartialMemberSyncPayload } from './knowledgeSpaceMembersService';
+import { buildPartialMemberSyncPayload, syncKnowledgeSpaceMembers } from './knowledgeSpaceMembersService';
 
 const member = (email: string, role: 'admin' | 'editor' | 'viewer' = 'viewer') => ({
   name: email.split('@')[0],
@@ -45,5 +46,33 @@ describe('buildPartialMemberSyncPayload', () => {
 
     expect(desired).toHaveLength(2);
     expect(desired.find((entry) => entry.email === 'new@company.com')?.role).toBe('admin');
+  });
+});
+
+describe('syncKnowledgeSpaceMembers', () => {
+  it('keeps each authorized role when adding or changing a member', async () => {
+    const create = vi.fn(async () => ({}));
+    const remove = vi.fn(async () => ({}));
+    configureKnowledgebaseAppSdk({
+      client: { knowledge: { spaces: { members: { create, delete: remove } } } } as never,
+      setTokenManager() {},
+    });
+
+    await syncKnowledgeSpaceMembers('385771306836033536', [
+      member('viewer@company.com', 'viewer'),
+      member('editor@company.com', 'editor'),
+      member('admin@company.com', 'admin'),
+    ], [
+      member('viewer@company.com', 'editor'),
+      member('removed@company.com', 'viewer'),
+    ]);
+
+    expect(create.mock.calls.map(call => call[1])).toEqual([
+      { subjectType: 'user', subjectId: 'viewer@company.com', role: 'reader' },
+      { subjectType: 'user', subjectId: 'editor@company.com', role: 'writer' },
+      { subjectType: 'user', subjectId: 'admin@company.com', role: 'owner' },
+    ]);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith('385771306836033536', { subjectType: 'user', subjectId: 'removed@company.com' });
   });
 });

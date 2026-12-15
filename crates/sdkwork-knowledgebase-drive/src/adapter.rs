@@ -7,6 +7,10 @@ use sdkwork_drive_storage_contract::{
 use sdkwork_drive_workspace_service::application::space_service::{
     CreateSpaceCommand, DeleteSpaceCommand, GetSpaceCommand, SqlDriveSpaceService,
 };
+use sdkwork_drive_workspace_service::application::permission_service::{
+    CheckDriveNodePermissionCommand, GrantDriveNodePermissionCommand, ListDriveNodePermissionsCommand,
+    SqlDrivePermissionService,
+};
 use sdkwork_drive_workspace_service::application::workspace_service::{
     DriveWorkspaceChildrenPage, DriveWorkspaceNode, DriveWorkspaceNodeKind,
     DriveWorkspaceObjectRef, EnsureDriveWorkspaceNode, EnsureDriveWorkspaceNodesCommand,
@@ -39,6 +43,28 @@ use sdkwork_utils_rust::{is_blank, sha256_hash};
 use sqlx::PgPool;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
+
+/// Migration-only authorization for a creator whose projection is absent.
+/// Callers pass rows derived from both persisted spaces, not request input.
+pub(super) async fn reconcile_missing_knowledge_creator_grants(
+    pool: &PgPool,
+    rows: &[(String, String, String)],
+) {
+    let service = SqlDrivePermissionService::new(pool.clone());
+    for (tenant_id, drive_space_id, creator_id) in rows {
+        let current = match service.resolve_effective_space_access(tenant_id, drive_space_id, "user", creator_id).await {
+            Ok(access) => access,
+            Err(_) => { tracing::warn!(%drive_space_id, "knowledge creator reconciliation requires an explicit retry"); continue; }
+        };
+        // A reader, commenter or explicit downgrade is not a missing projection.
+        if current.role != "none" { continue; }
+        match service.graft_space_creator_anchor(tenant_id, drive_space_id, "user", creator_id, creator_id).await {
+            Ok(true) => tracing::info!(%drive_space_id, "reconciled a missing knowledge creator writer grant"),
+            Ok(false) => tracing::warn!(%drive_space_id, "knowledge creator reconciliation needs a nontrivial active root"),
+            Err(_) => tracing::warn!(%drive_space_id, "knowledge creator reconciliation requires an explicit retry"),
+        }
+    }
+}
 
 pub struct KnowledgebaseDriveStorageAdapter {
     store: Arc<dyn DriveObjectStore>,
@@ -73,12 +99,41 @@ impl KnowledgebaseDriveWorkspaceAdapter {
             operator_id: operator_id.into(),
         }
     }
+
+    pub async fn ensure_creator_anchor(
+        &self,
+        drive_space_id: &str,
+        creator_id: u64,
+    ) -> Result<(), DriveServiceError> {
+        let Some(creator_id) = (creator_id != 0).then_some(creator_id) else {
+            return Err(DriveServiceError::PermissionDenied("authenticated creator is required".to_string()));
+        };
+        let creator_id = creator_id.to_string();
+        let members = SqlDrivePermissionService::new(self.pool.clone());
+        let current = members.resolve_effective_space_access(&self.tenant_id, drive_space_id, "user", &creator_id).await?;
+        if !current.allows_role("writer") {
+            return Err(DriveServiceError::PermissionDenied("creator needs an actual Drive writer grant".to_string()));
+        }
+        if members.resolve_effective_space_access(&self.tenant_id, drive_space_id, "user", &creator_id).await?.allows_role("reader")
+            && members.check_node_permission(CheckDriveNodePermissionCommand {
+                tenant_id: self.tenant_id.clone(),
+                node_id: members.resolve_space_permission_anchor_node(&self.tenant_id, drive_space_id).await?,
+                subject_type: "user".to_string(), subject_id: creator_id.clone(), required_role: "owner".to_string(),
+            }).await?.allowed {
+            return Ok(());
+        }
+        if members.graft_space_creator_anchor(&self.tenant_id, drive_space_id, "user", &creator_id, &self.operator_id).await? == false {
+            return Err(DriveServiceError::PermissionDenied("could not verify the space's creator anchor".to_string()));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct KnowledgebaseDriveNodeTreeAdapter {
     pool: PgPool,
     tenant_id: String,
+    scoped_drive_space_id: Option<String>,
 }
 
 impl KnowledgebaseDriveNodeTreeAdapter {
@@ -86,6 +141,15 @@ impl KnowledgebaseDriveNodeTreeAdapter {
         Self {
             pool,
             tenant_id: tenant_id.into(),
+            scoped_drive_space_id: None,
+        }
+    }
+
+    pub fn for_drive_space(pool: PgPool, tenant_id: impl Into<String>, drive_space_id: impl Into<String>) -> Self {
+        Self {
+            pool,
+            tenant_id: tenant_id.into(),
+            scoped_drive_space_id: Some(drive_space_id.into()),
         }
     }
 }
@@ -480,27 +544,56 @@ impl KnowledgeDriveStorage for KnowledgebaseDriveStorageAdapter {
 
 #[async_trait]
 impl KnowledgeDriveWorkspace for KnowledgebaseDriveWorkspaceAdapter {
+    async fn actor_for_nodes(
+        &self,
+        request: &EnsureKnowledgeDriveNodesRequest,
+    ) -> Result<Option<String>, KnowledgeDriveWorkspaceError> {
+        let drive_space_id = safe_drive_id(&request.drive_space_id, "drive_space_id")?;
+        self.effective_service_actor(&drive_space_id).await.map(|scope| Some(scope.1))
+            .map_err(|_| KnowledgeDriveWorkspaceError::Forbidden("knowledge material requires the persisted creator scope".to_string()))
+    }
+
     async fn ensure_nodes(
         &self,
         request: EnsureKnowledgeDriveNodesRequest,
     ) -> Result<(), KnowledgeDriveWorkspaceError> {
         let drive_space_id = safe_drive_id(&request.drive_space_id, "drive_space_id")?;
-        if request.nodes.is_empty() {
-            return Ok(());
+        let (resource_id, creator, root_node_id) = self.effective_service_actor(&drive_space_id).await.map_err(|error| {
+            KnowledgeDriveWorkspaceError::Forbidden(format!("knowledge material scope lookup failed: {error:?}"))
+        })?;
+        if request.nodes.is_empty() { return Ok(()); }
+        if self.operator_id == creator {
+            let is_owner = SqlDrivePermissionService::new(self.pool.clone())
+                .resolve_effective_space_access(&self.tenant_id, &drive_space_id, "user", &creator).await
+                .map_err(map_workspace_service_error)?.role == "owner";
+            if is_owner {
+                let creator_id = creator.parse::<u64>().map_err(|_| {
+                    KnowledgeDriveWorkspaceError::PermissionDenied("creator must be a numeric user id".to_string())
+                })?;
+                self.ensure_creator_anchor(&drive_space_id, creator_id).await
+                    .map_err(map_workspace_service_error)?;
+            }
         }
-
+        let check = SqlDrivePermissionService::new(self.pool.clone())
+            .resolve_effective_space_access(&self.tenant_id, &drive_space_id, "user", &creator).await
+            .map_err(map_workspace_service_error)?;
+        if !check.allows_role("writer") {
+            return Err(KnowledgeDriveWorkspaceError::PermissionDenied(
+                "knowledge subtree writer access is not granted to the material creator".to_string(),
+            ));
+        }
         let nodes = request
             .nodes
             .into_iter()
             .map(knowledge_node_to_drive_node)
             .collect::<Result<Vec<_>, _>>()?;
         self.workspace_service()
-            .ensure_nodes(EnsureDriveWorkspaceNodesCommand {
+            .ensure_nodes_for_scope_creator(EnsureDriveWorkspaceNodesCommand {
                 tenant_id: self.tenant_id.clone(),
-                space_id: drive_space_id,
+                space_id: drive_space_id.clone(),
                 operator_id: self.operator_id.clone(),
                 nodes,
-            })
+            }, &self.tenant_id, Some(&drive_space_id), "knowledgebase_raw", &resource_id, &root_node_id)
             .await
             .map_err(map_workspace_service_error)
     }
@@ -510,10 +603,28 @@ impl KnowledgebaseDriveWorkspaceAdapter {
     fn workspace_service(&self) -> SqlDriveWorkspaceService {
         SqlDriveWorkspaceService::new(self.pool.clone())
     }
+
+    async fn effective_service_actor(&self, drive_space_id: &str) -> Result<(String, String, String), DriveServiceError> {
+        use sdkwork_drive_workspace_service::application::root_scope_subscription_service::{
+            GetRootScopeForSpaceCommand, DriveKnowledgeScopeAuthorization,
+        };
+        let subscription = DriveKnowledgeScopeAuthorization::new(self.pool.clone())
+            .get_authorized_scope_for_space(GetRootScopeForSpaceCommand {
+                tenant_id: self.tenant_id.clone(), drive_space_id: drive_space_id.to_string(),
+            }).await?;
+        Ok((subscription.consumer_resource_id, subscription.created_by, subscription.root_node_id))
+    }
 }
 
 #[async_trait]
 impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
+    async fn checks_space_role(&self, drive_space_id: &str, subject_id: &str, required_role: &str) -> Result<bool, KnowledgeDriveNodeTreeError> {
+        if subject_id.parse::<u64>().ok().filter(|id| *id != 0).is_none() { return Ok(false); }
+        if !matches!(required_role, "reader" | "writer") { return Ok(false); }
+        SqlDrivePermissionService::new(self.pool.clone())
+            .resolve_effective_space_access(&self.tenant_id, drive_space_id, "user", subject_id)
+            .await.map(|access| access.allows_role(required_role)).map_err(map_tree_service_error)
+    }
     async fn resolve_path(
         &self,
         request: ResolveKnowledgeDriveNodePathRequest,
@@ -522,6 +633,7 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
         let logical_path = safe_logical_path(&request.logical_path)
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
+        let authorized = self.verify_request_subject(&request.required_subject_id, "reader").await?;
         let node = self
             .workspace_service()
             .resolve_path(ResolveDriveWorkspacePathCommand {
@@ -531,6 +643,11 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
             })
             .await
             .map_err(map_tree_service_error)?;
+        if !authorized {
+            return Err(KnowledgeDriveNodeTreeError::PermissionDenied(
+                "Drive reader grant is required".to_string(),
+            ));
+        }
         let Some(node) = node else {
             return Ok(None);
         };
@@ -549,6 +666,7 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
         let drive_node_id = safe_drive_id(&request.drive_node_id, "drive_node_id")
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
+        let authorized = self.verify_request_subject(&request.required_subject_id, "reader").await?;
         let node = self
             .workspace_service()
             .get_node(GetDriveWorkspaceNodeCommand {
@@ -558,6 +676,11 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
             })
             .await
             .map_err(map_tree_service_error)?;
+        if !authorized {
+            return Err(KnowledgeDriveNodeTreeError::PermissionDenied(
+                "Drive reader grant is required".to_string(),
+            ));
+        }
         let Some(node) = node else {
             return Ok(None);
         };
@@ -575,6 +698,12 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
         let drive_space_id = safe_drive_id(&request.drive_space_id, "drive_space_id")
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
         let page_size = request.page_size.clamp(1, 200);
+        let authorized = self.verify_request_subject(&request.required_subject_id, "reader").await?;
+        if !authorized {
+            return Err(KnowledgeDriveNodeTreeError::PermissionDenied(
+                "Drive reader grant is required".to_string(),
+            ));
+        }
         let offset = decode_cursor(request.cursor.as_deref())?;
 
         let page = self
@@ -603,6 +732,16 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
 }
 
 impl KnowledgebaseDriveNodeTreeAdapter {
+    async fn verify_request_subject(&self, subject_id: &Option<String>, role: &str) -> Result<bool, KnowledgeDriveNodeTreeError> {
+        let Some(subject_id) = subject_id else { return Ok(true); };
+        if subject_id.parse::<u64>().ok().filter(|id| *id != 0).is_none() {
+            return Ok(false);
+        }
+        let Some(space_id) = self.scoped_drive_space_id.as_deref() else { return Ok(false); };
+        SqlDrivePermissionService::new(self.pool.clone())
+            .resolve_effective_space_access(&self.tenant_id, space_id, "user", subject_id)
+            .await.map(|access| access.allows_role(role)).map_err(map_tree_service_error)
+    }
     fn workspace_service(&self) -> SqlDriveWorkspaceService {
         SqlDriveWorkspaceService::new(self.pool.clone())
     }

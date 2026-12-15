@@ -157,6 +157,7 @@ mod tests {
             root_node_id: "raw-folder-node".to_string(),
             scope_status: "ACTIVE".to_string(),
             version: 4,
+            created_by: "42".to_string(),
             created_at: "2026-11-11T00:00:00Z".to_string(),
             updated_at: "2026-11-11T00:00:00Z".to_string(),
         }

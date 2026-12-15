@@ -210,16 +210,47 @@ export async function resolveKnowledgeBrowserFilesRootDriveNodeId(
   const page = await listKnowledgeBrowserNodesPage(spaceId, null, {
     fresh: true,
     pageSize: 1,
+    view: 'files',
   });
   if (page.parentId) {
     return page.parentId;
   }
-
+  // Static resources belong to sources/raw, not the generated OKF view root.
+  const driveSpaceId = await resolveKnowledgeDriveSpaceId(kbId);
   const space = await requireSdkClient().knowledge.spaces.retrieve(spaceId);
   if (normalizeKnowledgeMode(space.knowledgeMode) === 'okf_bundle') {
     throwKnowledgebaseError(KnowledgebaseErrorCodes.PARENT_DRIVE_NODE_MISSING, {
       cause: 'knowledge browser files root',
     });
+  }
+  const drive = requireDriveApiClient();
+  const folders = new Map<string | null, Awaited<ReturnType<typeof drive.drive.nodes.list>>['items']>();
+  const foldersAt = async (parentId: string | undefined) => {
+    const key = parentId ?? null;
+    if (folders.has(key)) return folders.get(key)!;
+    const items = [];
+    let cursor: string | undefined;
+    do {
+      const page = normalizeDriveNodePage(await drive.drive.nodes.list(driveSpaceId, {
+        ...(parentId ? { parentNodeId: parentId } : {}),
+        pageSize: '100', ...(cursor ? { cursor } : {}),
+      }));
+      items.push(...page.items.filter(node => node.nodeType === 'folder'));
+      cursor = page.hasMore && page.nextCursor ? page.nextCursor : undefined;
+    } while (cursor);
+    folders.set(key, items);
+    return items;
+  };
+  const sources = (await foldersAt(undefined)).find(node => node.nodeName === 'sources');
+  if (!sources) return undefined;
+  const raw = (await foldersAt(sources.id)).find(node => node.nodeName === 'raw');
+  if (raw) return raw.id;
+  // A new non-OKF space may not have a sources/raw folder yet. The generic
+  // Drive folder action uses its server ACL to create it in this space.
+  try {
+    return (await createKnowledgeDriveFolder({ kbId, nodeName: 'raw', parentDriveNodeId: sources.id })).driveNodeId;
+  } catch {
+    // Do not substitute another space or expose a guessed folder ID.
   }
 
   return undefined;

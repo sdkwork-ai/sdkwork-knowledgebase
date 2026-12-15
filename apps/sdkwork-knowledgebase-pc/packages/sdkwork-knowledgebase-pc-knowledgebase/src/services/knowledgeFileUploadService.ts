@@ -12,8 +12,10 @@ import {
   KNOWLEDGEBASE_PC_TEXT_UPLOAD,
   KNOWLEDGEBASE_PC_VIDEO_UPLOAD,
   getKnowledgebaseAppSdkClient,
+  getKnowledgebaseDriveAppSdkClient,
   getKnowledgebaseTenantId,
   isKnowledgebaseDriveApiAvailable,
+  isKnowledgebaseApiAvailable,
   KnowledgebaseErrorCodes,
   parseKnowledgeSpaceId,
   readRegisteredSpaces,
@@ -150,6 +152,26 @@ const BINARY_DOCUMENT_EXTENSIONS = [
   '.ppt',
   '.xls',
 ] as const;
+
+let selectedUserSpaceId: string | undefined;
+const uploadClient = () => {
+  if (!isKnowledgebaseApiAvailable() || !isKnowledgebaseDriveApiAvailable()) return null;
+  const native = getKnowledgebaseDriveAppSdkClient().client;
+  if (KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.appResourceIdKind !== 'entity' || selectedUserSpaceId === undefined) return native;
+  return {
+    ...native,
+    uploader: {
+      ...native.uploader,
+      upload: (request: Parameters<typeof native.uploader.upload>[0]) => native.uploader.upload({ ...request, spaceId: selectedUserSpaceId }),
+      uploadImage: (request: Parameters<typeof native.uploader.uploadImage>[0]) => native.uploader.uploadImage({ ...request, spaceId: selectedUserSpaceId }),
+    },
+  };
+};
+
+export function bindKnowledgebaseUploadSpace(spaceId: string): void {
+  const normalized = parseKnowledgeSpaceId(spaceId);
+  selectedUserSpaceId = normalized;
+}
 
 function isBinaryDocument(file: File): boolean {
   if (file.type === 'application/pdf') {
@@ -325,7 +347,8 @@ async function uploadBinaryThroughDrive(
   }
 
   const knowledgeClient = getKnowledgebaseAppSdkClient();
-  const driveClient = requireDriveApiClient();
+  const driveClient = uploadClient();
+  if (!driveClient) throw new Error('Drive uploader client unavailable');
   const driveSpaceId = await resolveDriveSpaceId(spaceId);
   const title = resolveUploadTitle(file);
   const resolvedParentId = resolvedDriveParentId ?? await resolveUploadParentNodeId(
@@ -337,6 +360,18 @@ async function uploadBinaryThroughDrive(
   );
 
   const uploadProfile = inferUploaderProfile(file);
+  const request = {
+    file,
+    appResourceType: KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.appResourceType,
+    appResourceId: String(spaceId),
+    scene: KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.scene,
+    source: KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.source,
+    spaceId: driveSpaceId,
+    parentNodeId: resolvedParentId,
+    uploadProfileCode: uploadProfile,
+    originalFileName: title,
+    contentType: file.type || undefined,
+  };
   // The image profile rides the shared Drive image-upload service bound to the
   // declared image entry; every other profile keeps the generic composed
   // uploader path. Both branches return the uploaded Drive node id.
@@ -349,18 +384,7 @@ async function uploadBinaryThroughDrive(
         parentNodeId: resolvedParentId,
       })
     : (
-        await driveClient.uploader.upload({
-          file,
-          appResourceType: KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.appResourceType,
-          appResourceId: String(spaceId),
-          scene: KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.scene,
-          source: KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.source,
-          spaceId: driveSpaceId,
-          parentNodeId: resolvedParentId,
-          uploadProfileCode: uploadProfile,
-          originalFileName: title,
-          contentType: file.type || undefined,
-        })
+        await driveClient!.uploader.upload(request)
       ).uploadItem.nodeId;
 
   const importResult = await knowledgeClient.client.knowledge.driveImports.create({

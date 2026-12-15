@@ -26,6 +26,7 @@ const OUTPUTS_VIEW_ROOT_PATH: &str = "output";
 pub struct KnowledgeBrowserService<'a> {
     drive_tree: &'a dyn KnowledgeDriveNodeTree,
     projections: &'a dyn KnowledgeBrowserProjectionStore,
+    reader: Option<u64>,
 }
 
 impl<'a> KnowledgeBrowserService<'a> {
@@ -36,14 +37,17 @@ impl<'a> KnowledgeBrowserService<'a> {
         Self {
             drive_tree,
             projections,
+            reader: None,
         }
     }
 
-    /// Lists one bounded view of an already-authorized knowledge space.
-    ///
-    /// Authorization is the knowledge space access authority's job (creator or Drive
-    /// ACL), so browsing never re-derives a second, possibly divergent, permission
-    /// verdict of its own.
+    pub fn with_reader(mut self, reader: Option<u64>) -> Self {
+        self.reader = reader;
+        self
+    }
+
+    /// Lists one bounded view of an already-authorized knowledge space; the
+    /// optional reader is checked again by the Drive tree adapter.
     pub async fn list(
         &self,
         space: &KnowledgeSpace,
@@ -96,6 +100,7 @@ impl<'a> KnowledgeBrowserService<'a> {
                 parent_drive_node_id: parent_drive_node_id.clone(),
                 cursor: request.cursor,
                 page_size,
+                required_subject_id: self.reader.map(|id| id.to_string()),
             })
             .await?;
 
@@ -220,6 +225,7 @@ impl<'a> KnowledgeBrowserService<'a> {
             .resolve_path(ResolveKnowledgeDriveNodePathRequest {
                 drive_space_id: drive_space_id.to_string(),
                 logical_path: root_path.to_string(),
+                required_subject_id: self.reader.map(|id| id.to_string()),
             })
             .await?;
 
@@ -245,6 +251,7 @@ impl<'a> KnowledgeBrowserService<'a> {
             .get_node(GetKnowledgeDriveNodeRequest {
                 drive_space_id: drive_space_id.to_string(),
                 drive_node_id: parent_id.to_string(),
+                required_subject_id: self.reader.map(|id| id.to_string()),
             })
             .await?
             .ok_or_else(|| {

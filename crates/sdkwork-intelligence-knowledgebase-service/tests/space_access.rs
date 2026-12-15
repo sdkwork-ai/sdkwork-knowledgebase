@@ -35,7 +35,7 @@ const CREATOR: u64 = 4242;
 const OTHER_ACTOR: u64 = 5150;
 
 #[tokio::test]
-async fn creator_keeps_access_and_repairs_the_missing_drive_acl_projection() {
+async fn creator_read_does_not_implicitly_repair_a_missing_drive_grant() {
     let store = MemorySpaceStore::with_space(space(CREATOR, Some("drv-kb-001")));
     let access = RecordingAccessControl::denied();
     let drive = StubDrive;
@@ -45,20 +45,14 @@ async fn creator_keeps_access_and_repairs_the_missing_drive_acl_projection() {
     let space = service
         .get_space_with_access_check(space_id(), &TENANT.to_string(), &CREATOR.to_string())
         .await
-        .expect("the recorded creator must always reach its own space");
-
-    assert_eq!(space.id, space_id());
+        .expect_err("read access must agree with Drive's missing write grant");
+    assert!(matches!(space, KnowledgeSpaceServiceError::AccessDenied(_)));
     let repairs = access.granted_requests();
     assert_eq!(
         repairs.len(),
-        1,
-        "the missing Drive grant must be repaired on the creator's first authorized access"
+        0,
+        "authorization reads must not silently rewrite Drive's ACL",
     );
-    let repair = &repairs[0];
-    assert_eq!(repair.subject_type, KnowledgeSubjectType::User);
-    assert_eq!(repair.subject_id, CREATOR.to_string());
-    assert_eq!(repair.role, KnowledgeAccessRole::Owner);
-    assert_eq!(repair.drive_space_id, "drv-kb-001");
 }
 
 #[tokio::test]
@@ -150,18 +144,19 @@ async fn creator_keeps_access_even_when_the_space_has_no_drive_binding() {
 }
 
 #[tokio::test]
-async fn creator_access_survives_a_failed_acl_repair() {
+async fn creator_read_survives_a_failed_acl_check_without_writing_grants() {
     let store = MemorySpaceStore::with_space(space(CREATOR, Some("drv-kb-001")));
     let access = RecordingAccessControl::denied_repair_failing();
     let drive = StubDrive;
     let initializer = OkfBundleInitializerService::new(&drive);
     let service = KnowledgeSpaceService::new(&store, &initializer).with_access_control(&access);
 
-    service
+    let error = service
         .get_space_with_access_check(space_id(), &TENANT.to_string(), &CREATOR.to_string())
         .await
-        .expect("a failed projection repair must not lock the creator out of its own space");
-    assert_eq!(access.granted_requests().len(), 1);
+        .expect_err("a failed ACL check must not fall back to an unchecked creator bypass");
+    assert!(matches!(error, KnowledgeSpaceServiceError::AccessDenied(_)));
+    assert!(access.granted_requests().is_empty());
 }
 
 #[tokio::test]
@@ -172,7 +167,7 @@ async fn creator_can_manage_members_without_a_drive_grant() {
     let initializer = OkfBundleInitializerService::new(&drive);
     let service = KnowledgeSpaceService::new(&store, &initializer).with_access_control(&access);
 
-    service
+    let error = service
         .grant_space_member(
             space_id(),
             &TENANT.to_string(),
@@ -182,12 +177,9 @@ async fn creator_can_manage_members_without_a_drive_grant() {
             &CREATOR.to_string(),
         )
         .await
-        .expect("the creator must be able to share its own space");
-    assert_eq!(
-        access.granted_requests().len(),
-        2,
-        "one owner-grant repair plus the requested reader grant"
-    );
+        .expect_err("without effective owner access the creator must not share the Drive space");
+    assert!(matches!(error, KnowledgeSpaceServiceError::AccessDenied(_)));
+    assert!(access.granted_requests().is_empty());
 }
 
 #[tokio::test]
@@ -215,6 +207,8 @@ async fn creating_a_space_records_the_authenticated_creator() {
     let drive = StubDrive;
     let initializer = OkfBundleInitializerService::new(&drive);
     let service = KnowledgeSpaceService::new(&store, &initializer)
+        .with_drive_context("10001", "system")
+        .with_creator(CREATOR)
         .with_access_control(&access)
         .with_creator(CREATOR);
 
@@ -238,7 +232,7 @@ async fn creating_a_space_records_the_authenticated_creator() {
 #[tokio::test]
 async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() {
     let store = MemorySpaceStore::with_space(space(CREATOR, Some("drv-kb-001")));
-    let access = RecordingAccessControl::denied();
+    let access = RecordingAccessControl::allowed(KnowledgeAccessRole::Owner);
     let drive = StubDrive;
     let initializer = OkfBundleInitializerService::new(&drive);
     let service = KnowledgeSpaceService::new(&store, &initializer)
@@ -257,6 +251,8 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
         .await
         .expect("create a public knowledge space");
     assert_eq!(created.scope, KnowledgeSpaceScope::Public);
+
+    *store.space.lock().unwrap() = created;
 
     let updated = service
         .update_space(
@@ -456,9 +452,7 @@ impl KnowledgeAccessControl for RecordingAccessControl {
         request: KnowledgeAccessCheckRequest,
     ) -> Result<KnowledgeAccessGrant, KnowledgeAccessControlError> {
         Ok(KnowledgeAccessGrant {
-            allowed: self
-                .drive_role
-                .is_some_and(|role| role.satisfies(&request.required_role)),
+            allowed: self.drive_role.is_some_and(|role| role.satisfies(&request.required_role)),
             effective_role: self.drive_role,
         })
     }

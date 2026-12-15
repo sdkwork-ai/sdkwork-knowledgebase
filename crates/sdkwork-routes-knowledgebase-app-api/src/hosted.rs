@@ -258,7 +258,9 @@ impl KnowledgeDriveImportAppService for HostedDriveImportService {
                 "drive_space_id does not match the authorized knowledge space",
             ));
         }
-        let request = resolve_drive_import_request(self.runtime.drive_tree(), request).await?;
+        let request = resolve_drive_import_request(
+            self.runtime.drive_tree(), request, context.actor_id, &authorized_drive_space_id,
+        ).await?;
         let service = KnowledgeDriveImportService::new(
             self.runtime.drive_storage(),
             self.runtime.drive_import_metadata_store(),
@@ -682,7 +684,7 @@ impl KnowledgeBrowserApi for HostedBrowserService {
         let service = KnowledgeBrowserService::new(
             self.runtime.drive_tree(),
             self.runtime.browser_projection_store(),
-        );
+        ).with_reader(context.actor_id);
         let page = service
             .list(&space, request)
             .await
@@ -1279,6 +1281,8 @@ fn map_document_version_error(
 async fn resolve_drive_import_request(
     drive_tree: &dyn KnowledgeDriveNodeTree,
     request: KnowledgeDriveImportRequest,
+    authorized_actor: Option<u64>,
+    authorized_drive_space_id: &str,
 ) -> ApiResult<
     sdkwork_intelligence_knowledgebase_service::imports::ResolvedKnowledgeDriveImportRequest,
 > {
@@ -1301,6 +1305,7 @@ async fn resolve_drive_import_request(
         .get_node(GetKnowledgeDriveNodeRequest {
             drive_space_id,
             drive_node_id,
+            required_subject_id: authorized_actor.map(|id| id.to_string()),
         })
         .await
         .map_err(|error| ApiError::internal("knowledge_drive_node_tree_failed", error.to_string()))?
@@ -1310,6 +1315,17 @@ async fn resolve_drive_import_request(
                 "drive node was not found for import resolution".to_string(),
             )
         })?;
+    let check = drive_tree.get_node(GetKnowledgeDriveNodeRequest {
+        drive_space_id: authorized_drive_space_id.to_string(),
+        drive_node_id: node.drive_node_id.clone(),
+        required_subject_id: authorized_actor.map(|id| id.to_string()),
+    }).await.map_err(|error| match error {
+        sdkwork_intelligence_knowledgebase_service::ports::knowledge_drive_node_tree::KnowledgeDriveNodeTreeError::PermissionDenied(detail) => ApiError::new(StatusCode::FORBIDDEN, "knowledge_drive_writer_required", detail),
+        error => ApiError::internal("knowledge_drive_node_tree_failed", error.to_string()),
+    })?;
+    if check.is_none() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "knowledge_drive_node_outside_bound_space", "uploaded file is not in the bound knowledge Drive space"));
+    }
     let locator = node.object_locator.ok_or_else(|| {
         ApiError::invalid_request(
             "drive_object_locator_missing",

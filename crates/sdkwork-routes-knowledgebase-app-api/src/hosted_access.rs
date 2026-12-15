@@ -14,6 +14,7 @@ use sdkwork_intelligence_knowledgebase_service::{
     },
     space::KnowledgeSpaceService,
 };
+use sdkwork_intelligence_knowledgebase_service::ports::knowledge_drive_node_tree::KnowledgeDriveNodeTree as _;
 use sdkwork_knowledgebase_contract::rag::{
     KnowledgeAgentBinding, KnowledgeAgentProfile, KnowledgeRetrievalBinding,
 };
@@ -70,6 +71,33 @@ pub(crate) fn effective_organization_id(
         .organization_id
         .filter(|value| *value != 0)
         .unwrap_or_else(|| runtime.organization_id())
+}
+
+fn effective_organization_owner_id(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+) -> u64 {
+    context.organization_id.filter(|id| *id != 0).unwrap_or_else(|| runtime.organization_id())
+}
+
+pub(crate) async fn require_writer_drive_space(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    space: &KnowledgeSpace,
+) -> ApiResult<()> {
+    let drive_space_id = space.drive_space_id.as_deref().ok_or_else(|| {
+        ApiError::new(StatusCode::FORBIDDEN, "knowledge_space_drive_binding_missing", "knowledge space is not bound to a Drive space")
+    })?;
+    let actor = require_actor_id(context)?;
+    let allowed = runtime
+        .drive_tree()
+        .checks_space_role(drive_space_id, &actor, "writer").await
+        .map_err(|error| ApiError::internal("knowledge_drive_access_check_failed", error.to_string()))?;
+    if !allowed {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "knowledge_drive_writer_required",
+            "knowledge writer role requires an effective Drive writer grant"));
+    }
+    Ok(())
 }
 
 pub(crate) fn require_actor_id(context: &KnowledgeAppRequestContext) -> ApiResult<String> {
@@ -327,6 +355,7 @@ pub(crate) async fn create_space_with_context(
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())
         .with_drive_space_provisioner(runtime.drive_space_provisioner())
         .with_access_control(runtime.access_control())
+        .with_organization_owner(effective_organization_owner_id(runtime, context))
         // The authenticated actor owns the space it creates, so it keeps access even if the
         // Drive ACL projection for the new space is later missing or stale.
         .with_creator(actor_id)

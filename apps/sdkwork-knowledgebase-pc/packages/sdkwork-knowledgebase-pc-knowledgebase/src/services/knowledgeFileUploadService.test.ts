@@ -215,4 +215,86 @@ describe('uploadKnowledgebaseFiles', () => {
     }));
     expect(ingestCreate).not.toHaveBeenCalled();
   });
+
+  it('does not reuse the previous knowledge upload target after switching spaces', async () => {
+    const upload = vi.fn(async (input: { originalFileName: string }) => ({
+      uploadItem: { nodeId: `node-${input.originalFileName}` },
+    }));
+    const ingest = vi.fn(async () => ({ job: { id: 'ingest-next', state: 'queued' } }));
+    const driveImports = vi.fn(async (body: { driveSpaceId: string; title: string }) => ({
+      document: { id: `doc-${body.title}`, title: body.title },
+    }));
+    configureKnowledgebaseAppSdk({
+      client: {
+        knowledge: {
+          spaces: {
+            retrieve: async (spaceId: string) => ({
+              id: spaceId, uuid: `kb-${spaceId}`, name: `Space ${spaceId}`,
+              driveSpaceId: `drive-${spaceId}`, knowledgeMode: 'rag',
+            }),
+            browser: {
+              list: vi.fn(async (spaceId: string) => ({
+                spaceId, driveSpaceId: `drive-${spaceId}`, parentId: `raw-${spaceId}`,
+                items: [], pageInfo: { mode: 'cursor', hasMore: false, nextCursor: null },
+              })),
+            },
+          },
+          driveImports: { create: driveImports },
+          ingests: { create: ingest },
+        },
+      } as never,
+      setTokenManager() {},
+    });
+    configureKnowledgebaseDriveAppSdk({
+      client: { uploader: { upload } } as never,
+      setTokenManager() {},
+    });
+    setKnowledgebaseApiEnabled(true);
+    const files = ['one.md', 'two.md'].map(name => ({
+      name, type: 'text/markdown', size: 64, lastModified: 1,
+      text: async () => '# content',
+    }) as File);
+
+    await uploadKnowledgebaseFiles([files[0]!], '42');
+    await uploadKnowledgebaseFiles([files[1]!], '43');
+
+    expect(upload.mock.calls.map(([request]) => [request.spaceId, request.parentNodeId])).toEqual([
+      ['drive-42', 'raw-42'], ['drive-43', 'raw-43'],
+    ]);
+    expect(driveImports.mock.calls.map(([request]) => [request.driveSpaceId, request.title])).toEqual([
+      ['drive-42', 'one.md'], ['drive-43', 'two.md'],
+    ]);
+  });
+
+  it('rejects an upload when the server has no space write grant without attempting a retry', async () => {
+    const upload = vi.fn(async () => {
+      throw Object.assign(new Error('subject does not have required access to the drive node'), {
+        status: 403, code: 40301, traceId: 'upload-deny',
+      });
+    });
+    const driveImport = vi.fn();
+    configureKnowledgebaseAppSdk({
+      client: {
+        knowledge: {
+          spaces: {
+            retrieve: async () => ({ id: '42', uuid: 'kb-42', driveSpaceId: 'drive-private', knowledgeMode: 'rag' }),
+            browser: { list: async () => ({ spaceId: '42', driveSpaceId: 'drive-private', parentId: 'raw-42', items: [] }) },
+          },
+          driveImports: { create: driveImport },
+        },
+      } as never,
+      setTokenManager() {},
+    });
+    configureKnowledgebaseDriveAppSdk({
+      client: { uploader: { upload } } as never,
+      setTokenManager() {},
+    });
+    setKnowledgebaseApiEnabled(true);
+    const file = { name: 'guide.pdf', type: 'application/pdf', size: 2048 } as File;
+
+    await expect(uploadKnowledgebaseFiles([file], '42')).rejects.toBeDefined();
+
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(driveImport).not.toHaveBeenCalled();
+  });
 });

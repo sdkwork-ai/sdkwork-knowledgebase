@@ -63,6 +63,31 @@ impl<'a> OkfBundleInitializerService<'a> {
         Ok(())
     }
 
+    pub async fn ensure_drive_permission_anchor_for_creator(
+        &self,
+        drive_space_id: &str,
+        creator_id: u64,
+    ) -> Result<(), OkfBundleInitializerServiceError> {
+        let Some(workspace) = self.drive_workspace else { return Ok(()); };
+        let request = crate::ports::knowledge_drive_workspace::EnsureKnowledgeDriveNodesRequest {
+            drive_space_id: drive_space_id.to_string(),
+            nodes: vec![super::governance_drive::folder_drive_node(super::governance_drive::DRIVE_PERMISSION_ANCHOR_FOLDER)],
+        };
+        if let Some(actor) = workspace.actor_for_nodes(&request).await? {
+            if creator_id == 0 || actor != creator_id.to_string() {
+                return Err(KnowledgeDriveWorkspaceError::Forbidden(
+                    "material creator does not match the persisted Drive root scope".to_string(),
+                ).into());
+            }
+        } else if creator_id != 0 {
+            return Err(KnowledgeDriveWorkspaceError::Forbidden(
+                "material creator cannot be verified without a Drive root scope".to_string(),
+            ).into());
+        }
+        workspace.ensure_nodes(request).await?;
+        Ok(())
+    }
+
     pub async fn initialize_standard_files(
         &self,
         space_id: u64,

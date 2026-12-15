@@ -1,6 +1,7 @@
 import type { KnowledgeBrowserNode } from 'sdkwork-knowledgebase-pc-core';
 import { isBlank } from '@sdkwork/utils';
 import * as KnowledgeSpaceSettingsService from './knowledgeSpaceSettingsService';
+import { bindKnowledgebaseUploadSpace } from './knowledgeFileUploadService';
 import {
   applyDriveBrowserNodeUpdates,
   createKnowledgeDriveFolder,
@@ -480,7 +481,9 @@ export async function createKnowledgeBase(
   const created = await client.knowledge.spaces.create({
     name: kb.title?.trim() || 'Untitled',
     description: null,
+    ...(kb.type === 'team' ? { scope: 'team' as const } : {}),
   });
+  bindKnowledgebaseUploadSpace(created.id);
 
   const entry: RegisteredKnowledgebaseSpace = {
     spaceId: created.id,
@@ -515,6 +518,7 @@ export async function updateKnowledgeBase(
 
   const tenantId = requireTenantId();
   const spaceId = spaceIdFromKbId(id);
+  bindKnowledgebaseUploadSpace(spaceId);
   const client = requireSdkClient();
   const space = await client.knowledge.spaces.retrieve(spaceId);
 

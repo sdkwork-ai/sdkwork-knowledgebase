@@ -8,6 +8,14 @@ pub trait KnowledgeDriveWorkspace: Send + Sync {
         &self,
         request: EnsureKnowledgeDriveNodesRequest,
     ) -> Result<(), KnowledgeDriveWorkspaceError>;
+
+    /// Resolve the actor authorized for this persisted knowledge tree.
+    async fn actor_for_nodes(
+        &self,
+        _request: &EnsureKnowledgeDriveNodesRequest,
+    ) -> Result<Option<String>, KnowledgeDriveWorkspaceError> {
+        Ok(None)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,6 +47,8 @@ pub enum KnowledgeDriveWorkspaceError {
     Conflict(String),
     #[error("knowledge drive workspace permission denied: {0}")]
     PermissionDenied(String),
+    #[error("knowledge drive workspace forbidden: {0}")]
+    Forbidden(String),
     #[error("knowledge drive workspace upstream error: {0}")]
     Upstream(String),
     #[error("knowledge drive workspace internal error: {0}")]

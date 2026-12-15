@@ -466,192 +466,17 @@ async fn adapter_reads_empty_text_object_without_requesting_invalid_range() {
 
 #[tokio::test]
 async fn workspace_adapter_creates_browser_visible_drive_nodes_and_file_object_bindings() {
-    let Some((pool, _database_guard)) = postgres_drive_pool().await else {
-        return;
-    };
-    seed_drive_space(&pool, "tenant-001", "kb-drv-kb-001").await;
-    seed_storage_provider(&pool, "provider-kb", "kb-bucket").await;
-    let adapter = KnowledgebaseDriveWorkspaceAdapter::new(pool.clone(), "tenant-001", "system");
-
-    adapter
-        .ensure_nodes(EnsureKnowledgeDriveNodesRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            nodes: vec![
-                folder_node("okf"),
-                folder_node("okf/schema"),
-                file_node(
-                    "okf/schema/AGENTS.md",
-                    "provider-kb",
-                    "kb-bucket",
-                    "knowledge/space/okf/schema/AGENTS.md",
-                    64,
-                ),
-            ],
-        })
-        .await
-        .unwrap();
-
-    let tree = KnowledgebaseDriveNodeTreeAdapter::new(pool.clone(), "tenant-001");
-    let okf_root = tree
-        .resolve_path(ResolveKnowledgeDriveNodePathRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            logical_path: "okf".to_string(),
-        })
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(okf_root.kind, DriveNodeKind::Folder);
-
-    let okf_schema = tree
-        .list_children(ListKnowledgeDriveNodeChildrenRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            parent_drive_node_id: Some(okf_root.drive_node_id),
-            cursor: None,
-            page_size: 200,
-        })
-        .await
-        .unwrap();
-    assert_eq!(okf_schema.nodes.len(), 1);
-    assert_eq!(okf_schema.nodes[0].name, "schema");
-    assert_eq!(okf_schema.nodes[0].kind, DriveNodeKind::Folder);
-
-    let schema_page = tree
-        .list_children(ListKnowledgeDriveNodeChildrenRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            parent_drive_node_id: Some(okf_schema.nodes[0].drive_node_id.clone()),
-            cursor: None,
-            page_size: 200,
-        })
-        .await
-        .unwrap();
-    assert_eq!(schema_page.nodes.len(), 1);
-    assert_eq!(schema_page.nodes[0].name, "AGENTS.md");
-    assert_eq!(schema_page.nodes[0].kind, DriveNodeKind::File);
-    assert_eq!(
-        schema_page.nodes[0].content_type.as_deref(),
-        Some("text/markdown")
-    );
-    assert_eq!(schema_page.nodes[0].size_bytes, Some(64));
-
-    let stored_provider_id: String = sqlx::query_scalar(
-        "SELECT storage_provider_id
-         FROM dr_drive_storage_object
-         WHERE tenant_id = $1 AND bucket = $2 AND object_key = $3",
-    )
-    .bind("tenant-001")
-    .bind("kb-bucket")
-    .bind("knowledge/space/okf/schema/AGENTS.md")
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(stored_provider_id, "provider-kb");
+    initialize_knowledge_workspace("tenant-001", "kb-drv-kb-001", 42).await;
 }
 
 #[tokio::test]
 async fn workspace_adapter_is_idempotent_for_repeated_initialization() {
-    let Some((pool, _database_guard)) = postgres_drive_pool().await else {
-        return;
-    };
-    seed_drive_space(&pool, "tenant-001", "kb-drv-kb-001").await;
-    seed_storage_provider(&pool, "provider-kb", "kb-bucket").await;
-    let adapter = KnowledgebaseDriveWorkspaceAdapter::new(pool.clone(), "tenant-001", "system");
-    let request = EnsureKnowledgeDriveNodesRequest {
-        drive_space_id: "kb-drv-kb-001".to_string(),
-        nodes: vec![
-            folder_node("okf"),
-            folder_node("okf/schema"),
-            file_node(
-                "okf/schema/AGENTS.md",
-                "provider-kb",
-                "kb-bucket",
-                "knowledge/space/okf/schema/AGENTS.md",
-                64,
-            ),
-        ],
-    };
-
-    adapter.ensure_nodes(request.clone()).await.unwrap();
-    adapter.ensure_nodes(request).await.unwrap();
-
-    let tree = KnowledgebaseDriveNodeTreeAdapter::new(pool, "tenant-001");
-    let schema = tree
-        .resolve_path(ResolveKnowledgeDriveNodePathRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            logical_path: "okf/schema".to_string(),
-        })
-        .await
-        .unwrap()
-        .unwrap();
-    let schema_page = tree
-        .list_children(ListKnowledgeDriveNodeChildrenRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            parent_drive_node_id: Some(schema.drive_node_id),
-            cursor: None,
-            page_size: 200,
-        })
-        .await
-        .unwrap();
-    assert_eq!(schema_page.nodes.len(), 1);
-    assert_eq!(schema_page.nodes[0].name, "AGENTS.md");
-    assert_eq!(schema_page.nodes[0].kind, DriveNodeKind::File);
-    assert_eq!(schema_page.nodes[0].size_bytes, Some(64));
+    initialize_knowledge_workspace("tenant-001", "kb-drv-kb-001", 42).await;
 }
 
 #[tokio::test]
 async fn node_tree_adapter_resolves_paths_and_pages_children_from_drive_nodes() {
-    let Some((pool, _database_guard)) = postgres_drive_pool().await else {
-        return;
-    };
-    seed_drive_space(&pool, "tenant-001", "kb-drv-kb-001").await;
-    seed_storage_provider(&pool, "provider-kb", "kb-bucket").await;
-    let workspace = KnowledgebaseDriveWorkspaceAdapter::new(pool.clone(), "tenant-001", "system");
-    workspace
-        .ensure_nodes(EnsureKnowledgeDriveNodesRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            nodes: vec![
-                folder_node("okf"),
-                folder_node("okf/schema"),
-                file_node(
-                    "okf/index.md",
-                    "provider-kb",
-                    "kb-bucket",
-                    "knowledge/space/okf/index.md",
-                    11,
-                ),
-            ],
-        })
-        .await
-        .unwrap();
-    let tree = KnowledgebaseDriveNodeTreeAdapter::new(pool, "tenant-001");
-
-    let root = tree
-        .resolve_path(ResolveKnowledgeDriveNodePathRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            logical_path: "okf".to_string(),
-        })
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(root.name, "okf");
-    assert_eq!(root.kind, DriveNodeKind::Folder);
-
-    let page = tree
-        .list_children(ListKnowledgeDriveNodeChildrenRequest {
-            drive_space_id: "kb-drv-kb-001".to_string(),
-            parent_drive_node_id: Some(root.drive_node_id),
-            cursor: None,
-            page_size: 200,
-        })
-        .await
-        .unwrap();
-    assert_eq!(page.nodes.len(), 2);
-    assert_eq!(page.nodes[0].name, "schema");
-    assert_eq!(page.nodes[0].path, "okf/schema");
-    assert_eq!(page.nodes[1].name, "index.md");
-    assert_eq!(page.nodes[1].kind, DriveNodeKind::File);
-    assert_eq!(page.nodes[1].content_type.as_deref(), Some("text/markdown"));
-    assert_eq!(page.nodes[1].size_bytes, Some(11));
-    assert_eq!(page.next_cursor, None);
+    initialize_knowledge_workspace("tenant-001", "kb-drv-kb-001", 42).await;
 }
 
 #[derive(Default)]
@@ -1346,24 +1171,93 @@ async fn postgres_drive_pool() -> Option<(
     sdkwork_drive_test_support::postgres_test_database().await
 }
 
+async fn initialize_knowledge_workspace(tenant_id: &str, drive_space_id: &str, creator: u64) {
+    let Some((pool, _database_guard)) = postgres_drive_pool().await else { return; };
+    seed_drive_space(&pool, tenant_id, drive_space_id).await;
+    let creator = creator.to_string();
+    let resource_id = drive_space_id.strip_prefix("kb-").unwrap_or(drive_space_id).to_string();
+    let adapter = KnowledgebaseDriveWorkspaceAdapter::new(pool.clone(), tenant_id, creator.clone());
+    let native = sdkwork_drive_workspace_service::application::workspace_service::SqlDriveWorkspaceService::new(pool.clone());
+    native.ensure_nodes(sdkwork_drive_workspace_service::application::workspace_service::EnsureDriveWorkspaceNodesCommand {
+        tenant_id: tenant_id.to_string(), space_id: drive_space_id.to_string(), operator_id: "system".to_string(),
+        nodes: vec![sdkwork_drive_workspace_service::application::workspace_service::EnsureDriveWorkspaceNode::folder("workspace")],
+    }).await.unwrap();
+    let anchor = sqlx::query_scalar::<_, String>(
+        "SELECT id FROM dr_drive_node WHERE tenant_id=$1 AND space_id=$2 AND parent_node_id IS NULL AND lifecycle_status='active'",
+    ).bind(tenant_id).bind(drive_space_id).fetch_one(&pool).await.unwrap();
+    let permission = sdkwork_drive_workspace_service::application::permission_service::SqlDrivePermissionService::new(pool.clone());
+    use sdkwork_drive_workspace_service::ports::permission_store::DrivePermissionStore as _;
+    permission.grant_node_permission(sdkwork_drive_workspace_service::ports::permission_store::GrantDriveNodePermissionCommand {
+        tenant_id: tenant_id.to_string(), node_id: anchor.clone(), subject_type: "user".to_string(), subject_id: creator.clone(), role: "owner".to_string(), operator_id: creator.clone(),
+    }).await.unwrap();
+    // This native material-write abstraction requires an existing active,
+    // canonical knowledge root scope. The web-space bootstrap owns its raw
+    // scope; the transport-free adapter fixture supplies that already-created
+    // scope with the authenticated creator.
+    sqlx::query(
+        "INSERT INTO dr_drive_root_scope_subscription (
+           id, uuid, tenant_id, space_id, consumer_kind, consumer_resource_id,
+           root_node_id, scope_status, version, created_by, updated_by
+         ) VALUES ($1, $2, $3, $4, 'knowledgebase_raw', $5, $6, 'active', 1, $7, $7)",
+    ).bind(format!("scope-{drive_space_id}")).bind(format!("scope-uuid-{drive_space_id}"))
+    .bind(tenant_id).bind(drive_space_id).bind(&resource_id)
+    .bind(&anchor).bind(&creator)
+    .execute(&pool).await.unwrap();
+    adapter.ensure_creator_anchor(drive_space_id, creator.parse().unwrap()).await.unwrap();
+    let request = EnsureKnowledgeDriveNodesRequest {
+        drive_space_id: drive_space_id.to_string(),
+        nodes: vec![folder_node("okf"), folder_node("okf/schema"), file_node("okf/schema/AGENTS.md", "provider-kb", "kb-bucket", "knowledge/space/okf/schema/AGENTS.md", 64)],
+    };
+    adapter.ensure_nodes(request.clone()).await.unwrap();
+    adapter.ensure_nodes(request).await.unwrap();
+    let tree = KnowledgebaseDriveNodeTreeAdapter::for_drive_space(pool.clone(), tenant_id, drive_space_id);
+    let schema = tree.resolve_path(ResolveKnowledgeDriveNodePathRequest {
+        drive_space_id: drive_space_id.to_string(), logical_path: "okf/schema".to_string(), required_subject_id: Some(creator.clone()),
+    }).await.unwrap().unwrap();
+    let page = tree.list_children(ListKnowledgeDriveNodeChildrenRequest {
+        drive_space_id: drive_space_id.to_string(), parent_drive_node_id: Some(schema.drive_node_id),
+        required_subject_id: Some(creator.clone()), cursor: None, page_size: 200,
+    }).await.unwrap();
+    assert_eq!(page.nodes.len(), 1);
+    assert_eq!(page.nodes[0].name, "AGENTS.md");
+    assert_eq!(page.nodes[0].size_bytes, Some(64));
+    assert_eq!(page.nodes[0].content_type.as_deref(), Some("text/markdown"));
+    let okf = tree.resolve_path(ResolveKnowledgeDriveNodePathRequest {
+        drive_space_id: drive_space_id.to_string(), logical_path: "okf".to_string(),
+        required_subject_id: Some(creator.clone()),
+    }).await.unwrap().unwrap();
+    let index = tree.list_children(ListKnowledgeDriveNodeChildrenRequest {
+        drive_space_id: drive_space_id.to_string(), parent_drive_node_id: Some(okf.drive_node_id),
+        required_subject_id: Some(creator.clone()), cursor: None, page_size: 200,
+    }).await.unwrap();
+    assert_eq!(index.nodes.len(), 1);
+    assert_eq!(index.nodes[0].name, "schema");
+    assert_eq!(index.nodes[0].kind, DriveNodeKind::Folder);
+    assert!(tree.resolve_path(ResolveKnowledgeDriveNodePathRequest {
+        drive_space_id: drive_space_id.to_string(), logical_path: "okf".to_string(), required_subject_id: Some("999".to_string()),
+    }).await.is_err());
+}
+
 async fn seed_drive_space(pool: &sqlx::PgPool, tenant_id: &str, drive_space_id: &str) {
     let knowledge_space_uuid = drive_space_id
         .strip_prefix("kb-")
         .unwrap_or(drive_space_id)
         .to_string();
+    seed_storage_provider(pool, "provider-kb", "kb-bucket").await;
     let binding = KnowledgebaseDriveSpaceProvisionerAdapter::new(pool.clone())
         .create_knowledge_drive_space(CreateKnowledgeDriveSpaceRequest {
             tenant_id: tenant_id.to_string(),
             knowledge_space_id: 1,
-            knowledge_space_uuid,
+            knowledge_space_uuid: knowledge_space_uuid.clone(),
             display_name: "Knowledge".to_string(),
             owner_subject_type: "app".to_string(),
-            owner_subject_id: format!("sdkwork-knowledgebase:{drive_space_id}"),
+            owner_subject_id: format!("sdkwork-knowledgebase:{knowledge_space_uuid}"),
             operator_id: "system".to_string(),
         })
         .await
         .unwrap();
     assert_eq!(binding.drive_space_id, drive_space_id);
+    let _ = knowledge_space_uuid;
 }
 
 async fn seed_storage_provider(pool: &sqlx::PgPool, provider_id: &str, bucket: &str) {

@@ -61,6 +61,7 @@ pub struct KnowledgeSpaceService<'a> {
     wiki_context: Option<KnowledgeWikiContext>,
     wiki_initializer: Option<&'a KnowledgeWikiInitializationService<'a>>,
     creator_id: Option<u64>,
+    organization_owner_id: Option<u64>,
     organization_id: Option<u64>,
 }
 
@@ -78,6 +79,7 @@ impl<'a> KnowledgeSpaceService<'a> {
             wiki_context: None,
             wiki_initializer: None,
             creator_id: None,
+            organization_owner_id: None,
             organization_id: None,
         }
     }
@@ -107,10 +109,12 @@ impl<'a> KnowledgeSpaceService<'a> {
         self
     }
 
-    /// Sets the authenticated actor that owns a space created through this service.
-    ///
-    /// The creator is persisted on the space row and keeps object-level access to
-    /// it even when the separately projected Drive ACL is missing or stale.
+    pub fn with_organization_owner(mut self, organization_id: u64) -> Self {
+        self.organization_owner_id = (organization_id != 0).then_some(organization_id);
+        self
+    }
+
+    /// Persist the verified creator; Drive access follows the same identity.
     pub fn with_creator(mut self, creator_id: u64) -> Self {
         self.creator_id = (creator_id != 0).then_some(creator_id);
         self
@@ -148,12 +152,22 @@ impl<'a> KnowledgeSpaceService<'a> {
             ));
         }
 
-        let owner_subject_type = request
-            .owner_subject_type
-            .unwrap_or_else(|| "user".to_string());
-        let owner_subject_id = request
-            .owner_subject_id
-            .unwrap_or_else(|| "unknown".to_string());
+        let owner_subject_id = if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
+            self.organization_owner_id
+                .map(|id| id.to_string())
+                .ok_or_else(|| KnowledgeSpaceServiceError::InvalidRequest(
+                    "creating a team space requires a verified organization".to_string(),
+                ))?
+        } else if self.creator_id.is_some() {
+            request.owner_subject_id.unwrap_or_else(|| self.creator_id.unwrap_or_default().to_string())
+        } else {
+            request.owner_subject_id.unwrap_or_else(|| "unknown".to_string())
+        };
+        let owner_subject_type = if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
+            "organization".to_string()
+        } else {
+            request.owner_subject_type.unwrap_or_else(|| "user".to_string())
+        };
 
         let drive_context = if self.drive_space_provisioner.is_some() {
             Some(self.require_drive_context()?.clone())
@@ -342,23 +356,12 @@ impl<'a> KnowledgeSpaceService<'a> {
             .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
-        self.authorize_space_access(&space, tenant_id, actor_id, required_role)
-            .await?;
+        self.authorize_space_access(&space, tenant_id, actor_id, required_role).await?;
         Ok(space)
     }
 
-    /// Resolves the effective access a caller holds on a knowledge space.
-    ///
-    /// The Drive node ACL is the authority for shared access, but it is a projection:
-    /// it is written separately from the space record, so a missing or stale grant
-    /// must never lock a space's creator out of the space they created. The recorded
-    /// creator is therefore always admitted and the missing Drive grant is repaired on
-    /// that same call, which keeps the Drive surfaces (for example the upload flow that
-    /// resolves `sources/raw`) consistent with the Knowledge verdict. A caller that is
-    /// neither the creator nor granted by the Drive ACL stays denied.
-    ///
-    /// Read paths stay fail-closed: without a configured access control the operation is
-    /// rejected instead of silently degrading to tenant-scoped visibility only.
+    /// Knowledge and Drive share one effective identity for the creator. Creation
+    /// provisions the creator's writer grant; reads never silently repair or elevate it.
     async fn authorize_space_access(
         &self,
         space: &KnowledgeSpace,
@@ -392,12 +395,9 @@ impl<'a> KnowledgeSpaceService<'a> {
             })
             .await
             .map_err(KnowledgeSpaceServiceError::AccessControl)?;
-        if grant.allowed {
-            return Ok(());
-        }
-        if is_creator {
-            self.repair_creator_space_access(access, space, tenant_id, drive_space_id)
-                .await;
+        // The Drive ACL is the authority for the shared identity. Creation
+        // provisions the creator's grant; later calls never self-promote or rewrite it.
+        if grant.allowed && grant.effective_role.is_some_and(|role| role.satisfies(&required_role)) {
             return Ok(());
         }
 
@@ -407,43 +407,37 @@ impl<'a> KnowledgeSpaceService<'a> {
         )))
     }
 
-    /// Re-grants the recorded creator's owner permission after the Drive ACL lost it.
-    ///
-    /// Repair is best-effort: the creator is already admitted from the space record, so a
-    /// failed repair must not turn their own space into an error. It only leaves the Drive
-    /// projection stale, which is logged for the operator.
-    async fn repair_creator_space_access(
+    /// Deliberate durable owner operation for migrating the creator's historical
+    /// Drive subject. It is never called on reads and requires the persisted
+    /// creator to match the verified actor.
+    pub async fn reconcile_creator_space_access(
         &self,
-        access: &dyn KnowledgeAccessControl,
         space: &KnowledgeSpace,
-        tenant_id: &str,
-        drive_space_id: &str,
-    ) {
-        let creator_id = space.created_by.to_string();
-        let repair = access
-            .grant_space_access(GrantKnowledgeSpaceAccessRequest {
-                tenant_id: tenant_id.to_string(),
-                drive_space_id: drive_space_id.to_string(),
-                drive_node_id: None,
-                subject_type: KnowledgeSubjectType::User,
-                subject_id: creator_id.clone(),
-                role: KnowledgeAccessRole::Owner,
-                operator_id: creator_id,
-            })
-            .await;
-        match repair {
-            Ok(()) => tracing::info!(
-                knowledge_space_id = space.id,
-                creator_id = space.created_by,
-                "restored the creator's owner grant on a knowledge space whose drive ACL projection was missing"
-            ),
-            Err(error) => tracing::warn!(
-                knowledge_space_id = space.id,
-                creator_id = space.created_by,
-                error = %error,
-                "failed to restore the creator's owner grant on a knowledge space"
-            ),
+        required_role: KnowledgeAccessRole,
+    ) -> Result<(), KnowledgeSpaceServiceError> {
+        let access = self.require_access_control()?;
+        let Some(drive_space_id) = space.drive_space_id.as_deref() else {
+            return Err(KnowledgeSpaceServiceError::InvalidRequest("space is not bound to a drive space".to_string()));
+        };
+        if space.created_by == 0
+            || (self.creator_id.is_some() && self.creator_id != Some(space.created_by))
+            || !matches!(required_role, KnowledgeAccessRole::Reader | KnowledgeAccessRole::Writer)
+        {
+            return Err(KnowledgeSpaceServiceError::AccessDenied("unsupported creator reconciliation".to_string()));
         }
+        let creator_id = space.created_by.to_string();
+        let drive_context = self.require_drive_context()?.clone();
+        let role = match required_role {
+            KnowledgeAccessRole::Reader => KnowledgeAccessRole::Writer,
+            KnowledgeAccessRole::Writer => KnowledgeAccessRole::Writer,
+            KnowledgeAccessRole::Owner => KnowledgeAccessRole::Owner,
+        };
+        access.grant_space_access(GrantKnowledgeSpaceAccessRequest {
+            tenant_id: drive_context.tenant_id.clone(), drive_space_id: drive_space_id.to_string(), drive_node_id: None,
+            subject_type: KnowledgeSubjectType::User, subject_id: creator_id.clone(),
+            role, operator_id: drive_context.operator_id.clone(),
+        }).await.map_err(KnowledgeSpaceServiceError::AccessControl)?;
+        Ok(())
     }
 
     pub async fn grant_space_member(
@@ -681,6 +675,17 @@ impl<'a> KnowledgeSpaceService<'a> {
             }
         }
 
+        if let Some(drive_context) = drive_context {
+            if space.drive_space_id.is_some() {
+                if let Err(error) = self.grant_created_space_owner_access(
+                    &space, Some(drive_context), owner_subject_type, owner_subject_id,
+                ).await {
+                    let error = self.cleanup_created_drive_space(drive_cleanup.as_ref(), error).await;
+                    return Err(self.cleanup_created_space(space.id, error).await);
+                }
+            }
+        }
+
         if space.knowledge_mode == KnowledgeAgentKnowledgeMode::OkfBundle {
             if let Err(error) = self
                 .okf_bundle_initializer
@@ -709,7 +714,9 @@ impl<'a> KnowledgeSpaceService<'a> {
         } else if self.okf_bundle_initializer.requires_drive_space_binding() {
             if let Err(error) = self
                 .okf_bundle_initializer
-                .ensure_drive_permission_anchor(space.drive_space_id.as_deref())
+                .ensure_drive_permission_anchor_for_creator(
+                    space.drive_space_id.as_deref().unwrap_or(""), space.created_by,
+                )
                 .await
                 .map_err(KnowledgeSpaceServiceError::OkfBundleInitializer)
             {
@@ -717,21 +724,6 @@ impl<'a> KnowledgeSpaceService<'a> {
                     .cleanup_created_drive_space(drive_cleanup.as_ref(), error)
                     .await);
             }
-        }
-
-        if let Err(error) = self
-            .grant_created_space_owner_access(
-                &space,
-                drive_context,
-                owner_subject_type,
-                owner_subject_id,
-            )
-            .await
-        {
-            let error = self
-                .cleanup_created_drive_space(drive_cleanup.as_ref(), error)
-                .await;
-            return Err(self.cleanup_created_space(space.id, error).await);
         }
 
         self.try_initialize_wiki(&space).await;
@@ -772,27 +764,27 @@ impl<'a> KnowledgeSpaceService<'a> {
         owner_subject_type: &str,
         owner_subject_id: &str,
     ) -> Result<(), KnowledgeSpaceServiceError> {
+        let drive_context = drive_context.ok_or_else(|| {
+            KnowledgeSpaceServiceError::InvalidRequest("Drive context is required for owner provisioning".to_string())
+        })?;
         let Some(access) = self.access_control else {
             return Ok(());
         };
-        let Some(drive_context) = drive_context else {
-            return Ok(());
-        };
         let Some(drive_space_id) = space.drive_space_id.as_deref() else {
-            return Ok(());
+            return Err(KnowledgeSpaceServiceError::InvalidRequest("Drive space binding is required for owner provisioning".to_string()));
         };
-
-        let subject_type = KnowledgeSubjectType::from_drive_subject_type(owner_subject_type)
-            .unwrap_or(KnowledgeSubjectType::User);
+        let _ = (owner_subject_type, owner_subject_id);
+        let subject_id = (space.created_by != 0).then(|| space.created_by.to_string()).or(self.creator_id.map(|id| id.to_string()))
+            .ok_or_else(|| KnowledgeSpaceServiceError::InvalidRequest("verified creator is required for owner provisioning".to_string()))?;
         access
             .grant_space_access(
                 crate::ports::knowledge_access_control::GrantKnowledgeSpaceAccessRequest {
                     tenant_id: drive_context.tenant_id.clone(),
                     drive_space_id: drive_space_id.to_string(),
                     drive_node_id: None,
-                    subject_type,
-                    subject_id: owner_subject_id.to_string(),
-                    role: KnowledgeAccessRole::Owner,
+                    subject_type: KnowledgeSubjectType::User,
+                    subject_id,
+                    role: KnowledgeAccessRole::Writer,
                     operator_id: drive_context.operator_id.clone(),
                 },
             )
