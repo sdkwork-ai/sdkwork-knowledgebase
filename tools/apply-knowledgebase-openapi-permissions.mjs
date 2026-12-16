@@ -17,10 +17,13 @@ const targets = [
     // administrators hold the fine-grained `knowledge.spaces.read` permission
     // and the server scopes rows to the caller's organization lane, so these
     // two listings declare the read permission instead of the platform
-    // manage permission every mutation keeps.
+    // manage permission every mutation keeps. Space creation forms the
+    // matching write tier (`knowledge.spaces.write`): the server stamps the
+    // new space into the caller's organization lane.
     operationPermissions: {
       'spaces.list': 'knowledge.spaces.read',
       'spaces.members.list': 'knowledge.spaces.read',
+      'spaces.create': 'knowledge.spaces.write',
     },
     auditEvent: BACKEND_AUDIT_EVENT,
     tenantScope: 'tenant',

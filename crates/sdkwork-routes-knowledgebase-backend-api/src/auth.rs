@@ -5,7 +5,9 @@ use axum::{
 use std::ops::Deref;
 
 use crate::{
-    permission::{can_access_knowledge_admin, can_read_knowledge_spaces},
+    permission::{
+        can_access_knowledge_admin, can_read_knowledge_spaces, can_write_knowledge_spaces,
+    },
     routes::BackendState,
     BackendApiProblem, KnowledgeBackendRequestContext,
 };
@@ -86,6 +88,25 @@ pub fn require_backend_read_context(
     Ok(context)
 }
 
+/// Extracts and validates context for the organization-scoped space
+/// creation surface (`spaces.create`).
+///
+/// The tenant must still match the configured runtime tenant. As on the
+/// read surface, the organization is deliberately *not* matched against
+/// the deployment-owned runtime organization: the session organization
+/// resolved by the server from the verified credential defines the lane
+/// the new space is created in. The write tier accepts
+/// `knowledge.spaces.write` or `knowledge.platform.manage`.
+pub fn require_backend_space_write_context(
+    state: &BackendState,
+    context: RequiredBackendContext,
+) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
+    let context = context.0;
+    ensure_runtime_tenant(state, &context)?;
+    ensure_knowledge_write_permission(&context)?;
+    Ok(context)
+}
+
 pub fn ensure_runtime_tenant(
     state: &BackendState,
     context: &KnowledgeBackendRequestContext,
@@ -143,6 +164,19 @@ fn ensure_knowledge_read_permission(
         StatusCode::FORBIDDEN,
         "knowledge_admin_permission_required",
         "knowledge.spaces.read or knowledge.platform.manage permission is required for backend-api read operations",
+    ))
+}
+
+fn ensure_knowledge_write_permission(
+    context: &KnowledgeBackendRequestContext,
+) -> Result<(), BackendApiProblem> {
+    if can_write_knowledge_spaces(context) {
+        return Ok(());
+    }
+    Err(BackendApiProblem::new(
+        StatusCode::FORBIDDEN,
+        "knowledge_admin_permission_required",
+        "knowledge.spaces.write or knowledge.platform.manage permission is required for backend-api space creation",
     ))
 }
 

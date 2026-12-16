@@ -1,5 +1,16 @@
 # SDKWork Knowledgebase API Changelog
 
+## 2026-12-16 — Backend-api space creation
+
+- **Backend-api `spaces.create`** (`POST /backend/v3/api/knowledge/spaces`):
+  enterprise administrators can now create a knowledge space directly on
+  the backend-admin surface instead of only listing spaces. The write tier
+  accepts `knowledge.spaces.write` or `knowledge.platform.manage`; the
+  server stamps the new space into the caller's organization lane, records
+  the authenticated operator as creator/owner, and persists the declared
+  `scope` (personal/team/public/enterprise). The backend SDK family was
+  regenerated (`operationCount` 52 → 53); no existing operation changed.
+
 ## Pre-release contract alignment (2026-11)
 
 Corrections applied before first launch; no published SDK consumer migration is required.

@@ -134,6 +134,7 @@ fn backend_openapi_exposes_standard_rag_admin_operations() {
             "get",
             "/backend/v3/api/knowledge/provider_health",
         ),
+        ("spaces.create", "post", "/backend/v3/api/knowledge/spaces"),
         ("spaces.list", "get", "/backend/v3/api/knowledge/spaces"),
         (
             "spaces.members.list",
@@ -472,6 +473,7 @@ fn concrete_uri(template_path: &str) -> String {
 fn request_body(operation_id: &str) -> &'static str {
     match operation_id {
         "sources.create" => r#"{"spaceId":7,"sourceType":"api","provider":"app-api"}"#,
+        "spaces.create" => r#"{"name":"Knowledge Space","description":"Demo","scope":"team"}"#,
         "okf.compileJobs.create" => r#"{"spaceId":7,"sourceId":11}"#,
         "okf.candidates.approve" | "okf.candidates.reject" => {
             r#"{"reviewerId":1001,"note":"reviewed"}"#

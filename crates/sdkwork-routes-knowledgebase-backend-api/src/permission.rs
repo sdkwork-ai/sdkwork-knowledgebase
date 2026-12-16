@@ -2,6 +2,7 @@ use crate::ports::KnowledgeBackendRequestContext;
 
 pub const KNOWLEDGE_PLATFORM_MANAGE_PERMISSION: &str = "knowledge.platform.manage";
 pub const KNOWLEDGE_SPACES_READ_PERMISSION: &str = "knowledge.spaces.read";
+pub const KNOWLEDGE_SPACES_WRITE_PERMISSION: &str = "knowledge.spaces.write";
 
 pub fn can_access_knowledge_admin(context: &KnowledgeBackendRequestContext) -> bool {
     context
@@ -21,6 +22,19 @@ pub fn can_access_knowledge_admin(context: &KnowledgeBackendRequestContext) -> b
 pub fn can_read_knowledge_spaces(context: &KnowledgeBackendRequestContext) -> bool {
     context.permission_scope.iter().any(|scope| {
         scope == KNOWLEDGE_SPACES_READ_PERMISSION || is_knowledge_platform_manage_scope(scope)
+    })
+}
+
+/// Write tier for the organization-scoped space creation surface
+/// (`spaces.create`): either the fine-grained `knowledge.spaces.write`
+/// permission held by enterprise administrators, or the platform
+/// `knowledge.platform.manage` permission. The caller organization
+/// carried by the verified credential scopes the lane the new space is
+/// created in, so a fine-grained write grant never creates spaces
+/// outside the caller's own enterprise.
+pub fn can_write_knowledge_spaces(context: &KnowledgeBackendRequestContext) -> bool {
+    context.permission_scope.iter().any(|scope| {
+        scope == KNOWLEDGE_SPACES_WRITE_PERMISSION || is_knowledge_platform_manage_scope(scope)
     })
 }
 
@@ -87,6 +101,36 @@ mod tests {
     fn platform_manage_permission_also_grants_the_read_tier() {
         let context = context_with_scopes(&[KNOWLEDGE_PLATFORM_MANAGE_PERMISSION]);
         assert!(can_read_knowledge_spaces(&context));
+    }
+
+    #[test]
+    fn spaces_write_permission_grants_the_write_tier_only() {
+        let context = context_with_scopes(&[KNOWLEDGE_SPACES_WRITE_PERMISSION]);
+        assert!(can_write_knowledge_spaces(&context));
+        assert!(!can_read_knowledge_spaces(&context));
+        assert!(!can_access_knowledge_admin(&context));
+    }
+
+    #[test]
+    fn platform_manage_permission_also_grants_the_write_tier() {
+        let context = context_with_scopes(&[KNOWLEDGE_PLATFORM_MANAGE_PERMISSION]);
+        assert!(can_write_knowledge_spaces(&context));
+    }
+
+    #[test]
+    fn write_tier_rejects_read_only_and_wildcard_scopes() {
+        for scopes in [
+            vec![KNOWLEDGE_SPACES_READ_PERMISSION],
+            vec!["knowledge.*"],
+            vec!["knowledge.spaces.*"],
+            vec!["*.write"],
+            vec![],
+        ] {
+            assert!(
+                !can_write_knowledge_spaces(&context_with_scopes(&scopes)),
+                "write tier must reject {scopes:?}"
+            );
+        }
     }
 
     #[test]

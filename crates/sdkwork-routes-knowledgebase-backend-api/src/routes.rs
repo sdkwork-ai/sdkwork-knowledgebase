@@ -170,7 +170,10 @@ pub fn build_business_router_with_shared_backend_api(
             paths::TENANT_LANDING,
             get(handlers::retrieve_current_tenant),
         )
-        .route(paths::SPACES, get(handlers::list_spaces))
+        .route(
+            paths::SPACES,
+            get(handlers::list_spaces).post(handlers::create_space),
+        )
         .route(paths::SPACE_MEMBERS, get(handlers::list_space_members))
         .route(
             paths::COMPLIANCE_AUDIT_EVENTS_EXPORT,

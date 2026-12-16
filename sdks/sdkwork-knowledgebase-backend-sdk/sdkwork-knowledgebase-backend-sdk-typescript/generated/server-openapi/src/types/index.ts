@@ -154,6 +154,7 @@ export type { RetrievalTracesListResponse } from './retrieval-traces-list-respon
 export type { RetrievalTracesRetrieveResponse } from './retrieval-traces-retrieve-response';
 export type { SourcesListResponse } from './sources-list-response';
 export type { SourcesCreateResponse201 } from './sources-create-response201';
+export type { SpacesCreateResponse201 } from './spaces-create-response201';
 export type { SpacesListResponse } from './spaces-list-response';
 export type { SpacesMembersListResponse } from './spaces-members-list-response';
 export type { SpacesProviderBindingsListResponse } from './spaces-provider-bindings-list-response';

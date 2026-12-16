@@ -282,6 +282,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "tenants.current.list",
     ),
     HttpRoute::dual_token(
+        HttpMethod::Post,
+        "/backend/v3/api/knowledge/spaces",
+        "knowledge",
+        "spaces.create",
+    ),
+    HttpRoute::dual_token(
         HttpMethod::Get,
         "/backend/v3/api/knowledge/spaces",
         "knowledge",

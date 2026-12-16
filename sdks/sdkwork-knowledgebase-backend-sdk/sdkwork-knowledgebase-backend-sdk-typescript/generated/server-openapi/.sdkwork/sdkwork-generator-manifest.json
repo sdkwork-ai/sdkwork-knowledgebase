@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "e30741cd04af37a506f5708a1308d6cc42852ff383abe046af6666690ab83abd"
+      "sha256": "7825a3471b879c482ca53526dd3787ff9630f2f84282614a3e3fc755c6467e56"
     },
     {
       "path": "src/api/paths.ts",
@@ -168,7 +168,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "fed73e311cd8411c9b58e53eb8239acda69c6de3d1be95c43ca671bb4596e3b8"
+      "sha256": "3ed6bdbedc64fe866a9bf9cdaf303247ddd79ea4fa177500346d97d3d8859ba8"
     },
     {
       "path": "src/types/indexes-create-response201.ts",
@@ -721,6 +721,10 @@
     {
       "path": "src/types/sources-list-response.ts",
       "sha256": "991ffff66b31f1dcb57ec1bf03c33c0abca417374aeece3402a0100148da2e00"
+    },
+    {
+      "path": "src/types/spaces-create-response201.ts",
+      "sha256": "ab32e40dbcb1b13450f098e67837cd456a29a1d956d51d825e6d73ff8497f595"
     },
     {
       "path": "src/types/spaces-list-response.ts",

@@ -5,7 +5,9 @@ use axum::http::{Request as HttpRequest, StatusCode};
 use axum::middleware::{self, Next};
 use axum::Router;
 use sdkwork_iam_web_adapter::IamWebRequestContextResolver;
-use sdkwork_knowledgebase_contract::KnowledgeSource;
+use sdkwork_knowledgebase_contract::{
+    CreateKnowledgeSpaceRequest, KnowledgeSource,
+};
 use sdkwork_routes_knowledgebase_backend_api::{
     backend_route_manifest, build_router_with_backend_api, manifest,
     wrap_router_with_web_framework, BackendApiResult, KnowledgeBackendApi,
@@ -349,6 +351,92 @@ async fn spaces_read_permission_does_not_authorize_mutation_surfaces() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
 
+fn install_test_audit_persistence() {
+    // Mutation handlers audit successful operations; without an installed
+    // persistence handler the audit write fails closed after the mutation.
+    sdkwork_knowledgebase_observability::install_audit_persistence(|_event| async {
+        Ok::<(), sdkwork_knowledgebase_observability::AuditPersistenceError>(())
+    });
+}
+
+#[tokio::test]
+async fn spaces_write_permission_authorizes_space_creation() {
+    install_test_audit_persistence();
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        Some(7),
+        vec!["knowledge.spaces.write".to_string()],
+    );
+
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/backend/v3/api/knowledge/spaces")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"name":"Team KB","description":"Handbook","scope":"team"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body = String::from_utf8(bytes.to_vec()).unwrap();
+    assert!(body.contains("Team KB"), "unexpected response body: {body}");
+}
+
+#[tokio::test]
+async fn spaces_read_permission_does_not_authorize_space_creation() {
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        Some(7),
+        vec!["knowledge.spaces.read".to_string()],
+    );
+
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/backend/v3/api/knowledge/spaces")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"name":"Team KB","scope":"team"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn platform_manage_permission_authorizes_space_creation() {
+    install_test_audit_persistence();
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        Some(7),
+        vec!["knowledge.platform.manage".to_string()],
+    );
+
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/backend/v3/api/knowledge/spaces")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"name":"Enterprise KB","scope":"enterprise"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CREATED);
+}
+
 struct EmptyBackendApi;
 
 impl KnowledgeBackendApi for EmptyBackendApi {}
@@ -372,6 +460,25 @@ impl KnowledgeBackendApi for OkBackendApi {
                 20,
             ),
         )
+    }
+
+    async fn create_space(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        request: CreateKnowledgeSpaceRequest,
+    ) -> BackendApiResult<sdkwork_knowledgebase_contract::space::KnowledgeSpace> {
+        Ok(sdkwork_knowledgebase_contract::space::KnowledgeSpace {
+            id: 7,
+            uuid: "space-uuid-7".to_string(),
+            created_by: 0,
+            name: request.name,
+            description: request.description,
+            drive_space_id: None,
+            status: sdkwork_knowledgebase_contract::space::KnowledgeSpaceStatus::Active,
+            okf_bundle_initialized: false,
+            knowledge_mode: Default::default(),
+            scope: request.scope,
+        })
     }
 
     async fn list_spaces(

@@ -32,7 +32,8 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::OkfConceptPublishState;
 use sdkwork_knowledgebase_contract::{
-    CreateKnowledgeSourceRequest, GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeIndex,
+    CreateKnowledgeSpaceRequest, CreateKnowledgeSourceRequest,
+    GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeIndex,
     KnowledgeIndexList, KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList,
     KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile,
     KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList,
@@ -1584,6 +1585,30 @@ impl KnowledgeBackendApi for HostedBackendApi {
                 normalized_page_size,
             ),
         )
+    }
+
+    async fn create_space(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+        mut request: CreateKnowledgeSpaceRequest,
+    ) -> BackendApiResult<KnowledgeSpace> {
+        // The authenticated backend operator is the creator and owner of
+        // the new space; a body-supplied owner subject is never trusted
+        // on the administration surface.
+        request.owner_subject_type = Some("user".to_string());
+        request.owner_subject_id = context.operator_id.map(|operator_id| operator_id.to_string());
+        let app_context = crate::ports::KnowledgeAppRequestContext {
+            tenant_id: context.tenant_id,
+            actor_id: context.operator_id,
+            organization_id: context.organization_id,
+            session_id: None,
+            request_id: context.trace_id.clone(),
+            trace_id: Some(context.trace_id.clone()),
+            idempotency_key: None,
+        };
+        crate::hosted_access::create_space_with_context(&self.runtime, &app_context, request)
+            .await
+            .map_err(map_api_error)
     }
 
     async fn list_space_members(

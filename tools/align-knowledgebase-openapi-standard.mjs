@@ -373,6 +373,11 @@ const backendOperations = [
     status: '201',
     itemRef: '#/components/schemas/KnowledgeAuditLegalHoldItem',
   }),
+  resource('post', '/backend/v3/api/knowledge/spaces', {
+    operationId: 'spaces.create',
+    status: '201',
+    itemRef: '#/components/schemas/KnowledgeSpace',
+  }),
 ];
 
 function resource(method, routePath, options) {

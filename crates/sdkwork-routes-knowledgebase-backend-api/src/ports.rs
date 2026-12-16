@@ -11,7 +11,8 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 };
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, AnonymizeKnowledgeAuditSubjectResult,
-    CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeSourceRequest,
+    CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeSpaceRequest,
+    CreateKnowledgeSourceRequest,
     ExportKnowledgeAuditEventsRequest, GroupKnowledgebaseLaunchCapability, IngestionJob,
     KnowledgeAuditEventExport, KnowledgeAuditLegalHoldItem, KnowledgeIndex, KnowledgeIndexList,
     KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList,
@@ -530,6 +531,23 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
         _scope: Option<KnowledgeSpaceScope>,
     ) -> BackendApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(BackendApiError::unsupported_operation("spaces.list"))
+    }
+
+    /// Creates a knowledge space in the caller's organization lane.
+    ///
+    /// **Security**: `context` carries the server-resolved tenant and
+    /// organization from the verified credential; implementations MUST
+    /// stamp the new space into that organization lane, MUST record the
+    /// authenticated operator as the space creator/owner, and MUST fail
+    /// closed on tenant mismatch. The handler has already enforced the
+    /// write-tier permission (`knowledge.spaces.write` or
+    /// `knowledge.platform.manage`).
+    async fn create_space(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        _request: CreateKnowledgeSpaceRequest,
+    ) -> BackendApiResult<KnowledgeSpace> {
+        Err(BackendApiError::unsupported_operation("spaces.create"))
     }
 
     /// Lists members of a knowledge space in the caller's organization lane.

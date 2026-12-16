@@ -1006,6 +1006,28 @@
       "apiSurface": "backend-api"
     },
     {
+      "method": "POST",
+      "path": "/backend/v3/api/knowledge/spaces",
+      "operationId": "spaces.create",
+      "tags": [
+        "knowledge"
+      ],
+      "auth": {
+        "mode": "dual-token",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-knowledgebase",
+        "apiAuthority": "sdkwork-knowledgebase-backend-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "backend-api"
+    },
+    {
       "method": "GET",
       "path": "/backend/v3/api/knowledge/spaces",
       "operationId": "spaces.list",

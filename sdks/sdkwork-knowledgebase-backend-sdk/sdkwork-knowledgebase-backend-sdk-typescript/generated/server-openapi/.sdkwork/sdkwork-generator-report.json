@@ -12,13 +12,12 @@
   "mode": "apply",
   "hasChanges": true,
   "hasDestructiveChanges": false,
-  "changeFingerprint": "3c08c8fd6b79ae5f4cdf0456da3a15a07cdf9706d6d894ed8d7610010199df0d",
+  "changeFingerprint": "05e1525db7ae89d89c091832ad78352155d964aa8137c3c5757e35a5cbc15162",
   "changeImpact": {
     "schemaVersion": 1,
     "areas": [
       "api-surface",
-      "models",
-      "publish-workflow"
+      "models"
     ],
     "details": [
       {
@@ -30,21 +29,13 @@
       {
         "area": "models",
         "paths": [
-          "src/types/create-knowledge-space-request.ts",
           "src/types/index.ts",
-          "src/types/knowledge-space-scope.ts",
-          "src/types/knowledge-space.ts"
-        ]
-      },
-      {
-        "area": "publish-workflow",
-        "paths": [
-          "bin/publish-core.mjs"
+          "src/types/spaces-create-response201.ts"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required."
+    "summary": "Detected impact areas: api-surface, models. Verification is required."
   },
   "executionDecision": {
     "schemaVersion": 1,
@@ -65,7 +56,7 @@
         "id": "verify-check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -83,7 +74,7 @@
         "id": "verify-build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -102,13 +93,13 @@
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -126,7 +117,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -156,33 +147,31 @@
     "localVersions": []
   },
   "stats": {
-    "totalFiles": 196,
-    "models": 172,
+    "totalFiles": 197,
+    "models": 173,
     "apis": 1,
-    "types": 174
+    "types": 175
   },
   "warnings": [],
   "syncSummary": {
     "dryRun": false,
     "controlPlaneEnabled": true,
-    "writtenFiles": 6,
+    "writtenFiles": 3,
     "skippedScaffoldFiles": 2,
-    "skippedUnchangedGeneratedFiles": 188,
+    "skippedUnchangedGeneratedFiles": 192,
     "deletedGeneratedFiles": 0,
     "changeSummaryPath": ".sdkwork/sdkwork-generator-changes.json",
-    "changeFingerprint": "3c08c8fd6b79ae5f4cdf0456da3a15a07cdf9706d6d894ed8d7610010199df0d",
+    "changeFingerprint": "05e1525db7ae89d89c091832ad78352155d964aa8137c3c5757e35a5cbc15162",
     "changes": {
       "createdGeneratedFiles": [
-        "src/types/knowledge-space-scope.ts"
+        "src/types/spaces-create-response201.ts"
       ],
       "updatedGeneratedFiles": [
-        "bin/publish-core.mjs",
         "src/api/knowledge.ts",
-        "src/types/create-knowledge-space-request.ts",
-        "src/types/index.ts",
-        "src/types/knowledge-space.ts"
+        "src/types/index.ts"
       ],
       "unchangedGeneratedFiles": [
+        "bin/publish-core.mjs",
         "bin/publish.ps1",
         "bin/publish.sh",
         "bin/sdk-gen.bat",
@@ -215,6 +204,7 @@
         "src/types/create-knowledge-engine-provider-credential-reference-request.ts",
         "src/types/create-knowledge-engine-provider-migration-operation-request.ts",
         "src/types/create-knowledge-source-request.ts",
+        "src/types/create-knowledge-space-request.ts",
         "src/types/export-knowledge-audit-events-request.ts",
         "src/types/field-error.ts",
         "src/types/group-knowledgebase-launch-capability.ts",
@@ -286,7 +276,9 @@
         "src/types/knowledge-space-member-role.ts",
         "src/types/knowledge-space-member-subject-type.ts",
         "src/types/knowledge-space-member.ts",
+        "src/types/knowledge-space-scope.ts",
         "src/types/knowledge-space-status.ts",
+        "src/types/knowledge-space.ts",
         "src/types/knowledge-tenant-quota-status.ts",
         "src/types/knowledge-tenant-status-enum.ts",
         "src/types/knowledge-tenant-status.ts",
@@ -384,8 +376,7 @@
       "schemaVersion": 1,
       "areas": [
         "api-surface",
-        "models",
-        "publish-workflow"
+        "models"
       ],
       "details": [
         {
@@ -397,32 +388,24 @@
         {
           "area": "models",
           "paths": [
-            "src/types/create-knowledge-space-request.ts",
             "src/types/index.ts",
-            "src/types/knowledge-space-scope.ts",
-            "src/types/knowledge-space.ts"
-          ]
-        },
-        {
-          "area": "publish-workflow",
-          "paths": [
-            "bin/publish-core.mjs"
+            "src/types/spaces-create-response201.ts"
           ]
         }
       ],
       "requiresVerification": true,
-      "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required."
+      "summary": "Detected impact areas: api-surface, models. Verification is required."
     },
     "verificationPlan": {
       "shouldRun": true,
       "runPhase": "now",
-      "summary": "Detected impact areas: api-surface, models, publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
+      "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
       "steps": [
         {
           "id": "check",
           "title": "Unified package check",
           "required": true,
-          "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, publish-workflow.",
+          "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
           "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
           "command": "node",
           "args": [
@@ -440,7 +423,7 @@
           "id": "build",
           "title": "Unified package build",
           "required": true,
-          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, publish-workflow.",
+          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
           "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-typescript\\generated\\server-openapi",
           "command": "node",
           "args": [

@@ -270,6 +270,8 @@ pub mod sources_list_response;
 pub use sources_list_response::SourcesListResponse;
 pub mod sources_create_response201;
 pub use sources_create_response201::SourcesCreateResponse201;
+pub mod spaces_create_response201;
+pub use spaces_create_response201::SpacesCreateResponse201;
 pub mod spaces_list_response;
 pub use spaces_list_response::SpacesListResponse;
 pub mod spaces_members_list_response;

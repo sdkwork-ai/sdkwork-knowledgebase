@@ -241,6 +241,11 @@ pub const ROUTES: &[RouteManifestEntry] = &[
         operation_id: "tenants.current.list",
     },
     RouteManifestEntry {
+        method: "POST",
+        path: "/backend/v3/api/knowledge/spaces",
+        operation_id: "spaces.create",
+    },
+    RouteManifestEntry {
         method: "GET",
         path: "/backend/v3/api/knowledge/spaces",
         operation_id: "spaces.list",

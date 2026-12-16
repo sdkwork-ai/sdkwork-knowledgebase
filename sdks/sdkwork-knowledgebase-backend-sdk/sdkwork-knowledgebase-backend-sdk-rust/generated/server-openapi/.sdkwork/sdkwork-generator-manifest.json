@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "8a8ec360e8948babe2ade4ed8252bbaac6ed0efa999a6204825eb9077f234cdb"
+      "sha256": "69835f3df3b58e5bade014924de3dbf20490a4f9e5f7af4ce0037d0c461e8413"
     },
     {
       "path": "src/api/mod.rs",
@@ -380,7 +380,7 @@
     },
     {
       "path": "src/models/mod.rs",
-      "sha256": "2c952379fb3e0c30f7fd29f9b0f00c10e155988e68087d6d5dd2c8bc4d3d72b7"
+      "sha256": "a9e186291f995c361c9f120d24afe4af610e201db7571bce6719af4dcfdbbaa3"
     },
     {
       "path": "src/models/okf_bundle_export_create_response201.rs",
@@ -629,6 +629,10 @@
     {
       "path": "src/models/sources_list_response.rs",
       "sha256": "8bfc6cd82f5f0667914b96e9b48edec8b6873bbbed0234c5ddd1992484ebae62"
+    },
+    {
+      "path": "src/models/spaces_create_response201.rs",
+      "sha256": "417a8f152842c7c776ada7bf941fde9be746ee7fa229b201b1fba5bd64363076"
     },
     {
       "path": "src/models/spaces_list_response.rs",

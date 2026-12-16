@@ -9,7 +9,9 @@ use sdkwork_web_core::{
 };
 
 use crate::http_route_manifest::backend_route_manifest;
-use crate::permission::{can_access_knowledge_admin, can_read_knowledge_spaces};
+use crate::permission::{
+    can_access_knowledge_admin, can_read_knowledge_spaces, can_write_knowledge_spaces,
+};
 
 /// Operations served by the organization-scoped read tier: enterprise
 /// administrators holding `knowledge.spaces.read` may list their own
@@ -17,6 +19,12 @@ use crate::permission::{can_access_knowledge_admin, can_read_knowledge_spaces};
 /// organization lane. Every other backend operation keeps the platform
 /// `knowledge.platform.manage` requirement.
 const KNOWLEDGE_SPACE_READ_OPERATIONS: &[&str] = &["spaces.list", "spaces.members.list"];
+
+/// Operations served by the organization-scoped write tier: enterprise
+/// administrators holding `knowledge.spaces.write` may create spaces in
+/// their own enterprise lane. Every other backend operation keeps the
+/// platform `knowledge.platform.manage` requirement.
+const KNOWLEDGE_SPACE_WRITE_OPERATIONS: &[&str] = &["spaces.create"];
 use crate::web_framework_assembly::apply_knowledgebase_web_framework;
 use crate::KnowledgeBackendRequestContext;
 
@@ -40,6 +48,16 @@ impl AuthorizationPolicy for KnowledgeBackendAuthorizationPolicy {
             .ok_or_else(|| {
                 WebFrameworkError::forbidden("authenticated backend principal is required")
             })?;
+        let is_space_write_operation = operation_id
+            .is_some_and(|operation| KNOWLEDGE_SPACE_WRITE_OPERATIONS.contains(&operation));
+        if is_space_write_operation {
+            if can_write_knowledge_spaces(&backend_context) {
+                return Ok(());
+            }
+            return Err(WebFrameworkError::forbidden(
+                "knowledge.spaces.write or knowledge.platform.manage permission is required",
+            ));
+        }
         let is_space_read_operation = operation_id
             .is_some_and(|operation| KNOWLEDGE_SPACE_READ_OPERATIONS.contains(&operation));
         if is_space_read_operation {

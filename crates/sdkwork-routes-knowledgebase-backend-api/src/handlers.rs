@@ -15,7 +15,8 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 };
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, CreateKnowledgeAuditLegalHoldRequest,
-    CreateKnowledgeSourceRequest, ExportKnowledgeAuditEventsRequest, KnowledgeIndexRequest,
+    CreateKnowledgeSpaceRequest, CreateKnowledgeSourceRequest,
+    ExportKnowledgeAuditEventsRequest, KnowledgeIndexRequest,
     KnowledgeOkfProfileRequest, KnowledgeRetrievalProfileRequest, KnowledgeSpaceScope,
     OkfBundleExportRequest, OkfBundleImportRequest, OkfCandidateReviewRequest,
     OkfCompileJobRequest, OkfConceptPublishRequest, OkfIndexRebuildRequest, OkfLogEntry,
@@ -27,7 +28,7 @@ use serde::Deserialize;
 use crate::{
     auth::{
         require_backend_context, require_backend_mutation_context, require_backend_read_context,
-        RequiredBackendContext,
+        require_backend_space_write_context, RequiredBackendContext,
     },
     error::{BackendApiProblem, BackendApiResult},
     ports::KnowledgeBackendRequestContext,
@@ -1034,6 +1035,16 @@ pub(crate) async fn list_spaces(
             .list_spaces(&context, query.cursor, query.page_size, scope)
             .await,
     )
+}
+
+pub(crate) async fn create_space(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+    Json(request): Json<CreateKnowledgeSpaceRequest>,
+) -> Result<Response, BackendApiProblem> {
+    let context = require_backend_space_write_context(&state, context)?;
+    let result = state.api.create_space(&context, request).await;
+    created_json(audit_backend_mutation(&context, "spaces.create", result).await?)
 }
 
 pub(crate) async fn list_space_members(
