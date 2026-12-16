@@ -15,7 +15,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_spaces"
       },
       {
         "code": "knowledge.spaces.write",
@@ -24,7 +25,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_spaces"
       },
       {
         "code": "knowledge.documents.read",
@@ -33,7 +35,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_documents"
       },
       {
         "code": "knowledge.documents.write",
@@ -42,7 +45,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_documents"
       },
       {
         "code": "knowledge.ingests.read",
@@ -51,7 +55,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_ingests"
       },
       {
         "code": "knowledge.ingests.write",
@@ -60,7 +65,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_ingests"
       },
       {
         "code": "knowledge.imports.write",
@@ -69,7 +75,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_imports"
       },
       {
         "code": "knowledge.okf.read",
@@ -78,7 +85,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_okf"
       },
       {
         "code": "knowledge.okf.write",
@@ -87,7 +95,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_okf"
       },
       {
         "code": "knowledge.okf.write",
@@ -96,7 +105,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_okf"
       },
       {
         "code": "knowledge.wechat.manage",
@@ -105,7 +115,8 @@
         "action": "manage",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_wechat"
       },
       {
         "code": "knowledge.retrievals.read",
@@ -114,7 +125,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_retrievals"
       },
       {
         "code": "knowledge.retrievals.write",
@@ -123,7 +135,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_retrievals"
       },
       {
         "code": "knowledge.context_packs.write",
@@ -132,7 +145,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_context_packs"
       },
       {
         "code": "knowledge.agent_profiles.read",
@@ -141,7 +155,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_agent_profiles"
       },
       {
         "code": "knowledge.agent_profiles.write",
@@ -150,7 +165,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_agent_profiles"
       },
       {
         "code": "knowledge.context_bindings.read",
@@ -159,7 +175,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_context_bindings"
       },
       {
         "code": "knowledge.context_bindings.write",
@@ -168,7 +185,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_context_bindings"
       },
       {
         "code": "knowledge.uploads.write",
@@ -177,7 +195,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_uploads"
       },
       {
         "code": "knowledge.market.read",
@@ -186,7 +205,8 @@
         "action": "read",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_market"
       },
       {
         "code": "knowledge.market.write",
@@ -195,7 +215,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_market"
       },
       {
         "code": "knowledge.media.write",
@@ -204,7 +225,8 @@
         "action": "write",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_media"
       },
       {
         "code": "knowledge.platform.manage",
@@ -213,10 +235,139 @@
         "action": "manage",
         "status": "active",
         "since": "1.0.0",
-        "replacementCode": null
+        "replacementCode": null,
+        "group": "knowledge.knowledge_platform"
       }
     ],
-    "openapiAuthorities": []
+    "openapiAuthorities": [],
+    "groups": [
+      {
+        "code": "knowledge.knowledge_agent_profiles",
+        "name": "Agent Profiles",
+        "description": "Permission bundle owned by knowledge for agent_profiles",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_context_bindings",
+        "name": "Context Bindings",
+        "description": "Permission bundle owned by knowledge for context_bindings",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_context_packs",
+        "name": "Context Packs",
+        "description": "Permission bundle owned by knowledge for context_packs",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_documents",
+        "name": "Documents",
+        "description": "Permission bundle owned by knowledge for documents",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_imports",
+        "name": "Imports",
+        "description": "Permission bundle owned by knowledge for imports",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_ingests",
+        "name": "Ingests",
+        "description": "Permission bundle owned by knowledge for ingests",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_market",
+        "name": "Market",
+        "description": "Permission bundle owned by knowledge for market",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_media",
+        "name": "Media",
+        "description": "Permission bundle owned by knowledge for media",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_okf",
+        "name": "Okf",
+        "description": "Permission bundle owned by knowledge for okf",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_platform",
+        "name": "Platform",
+        "description": "Permission bundle owned by knowledge for platform",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_retrievals",
+        "name": "Retrievals",
+        "description": "Permission bundle owned by knowledge for retrievals",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_spaces",
+        "name": "Spaces",
+        "description": "Permission bundle owned by knowledge for spaces",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_uploads",
+        "name": "Uploads",
+        "description": "Permission bundle owned by knowledge for uploads",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_wechat",
+        "name": "Wechat",
+        "description": "Permission bundle owned by knowledge for wechat",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      }
+    ]
   },
   "roles": {
     "domainStandardRoles": [],
