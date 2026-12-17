@@ -21,13 +21,14 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     CreateKnowledgeEngineProviderMigrationOperationRequest, KnowledgeEngineDataScope,
     KnowledgeEngineExecutionContext, KnowledgeEngineProviderBinding,
     KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderMigrationOperation,
-    KnowledgeEngineProviderMigrationState, ListKnowledgeEngineProviderBindingsRequest,
+    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderDefault,
+    KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationState,
+    ListKnowledgeEngineProviderBindingsRequest,
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     ListKnowledgeEngineProviderMigrationOperationsRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::OkfConceptPublishState;
@@ -1142,6 +1143,31 @@ impl KnowledgeBackendApi for HostedBackendApi {
                 .format(&time::format_description::well_known::Rfc3339)
                 .ok(),
         })
+    }
+
+    async fn retrieve_provider_default(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<KnowledgeEngineProviderDefault> {
+        let execution_context = self.provider_execution_context(context, None)?;
+        self.runtime
+            .knowledge_engine_provider_binding_service()
+            .get_provider_default(&execution_context)
+            .await
+            .map_err(|error| map_api_error(error.into()))
+    }
+
+    async fn update_provider_default(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+        request: UpdateKnowledgeEngineProviderDefaultRequest,
+    ) -> BackendApiResult<KnowledgeEngineProviderDefault> {
+        let execution_context = self.provider_execution_context(context, None)?;
+        self.runtime
+            .knowledge_engine_provider_binding_service()
+            .update_provider_default(&execution_context, request)
+            .await
+            .map_err(|error| map_api_error(error.into()))
     }
 
     async fn create_provider_credential_reference(

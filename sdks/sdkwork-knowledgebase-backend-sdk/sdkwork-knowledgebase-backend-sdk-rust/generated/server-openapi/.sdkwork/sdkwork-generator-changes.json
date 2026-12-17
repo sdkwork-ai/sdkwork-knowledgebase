@@ -9,15 +9,10 @@
     "protocol": "http",
     "packageName": "sdkwork-knowledgebase-backend-sdk-generated-rust"
   },
-  "changeFingerprint": "243df14fed99789bb2be1425c54280500a546bf83753b8d036034deddfabe4d0",
+  "changeFingerprint": "c7c331a9878c3d001daf20ee5ab0485326408e14173468f5df8f61048d2776c2",
   "changes": {
-    "createdGeneratedFiles": [
-      "src/models/spaces_create_response201.rs"
-    ],
-    "updatedGeneratedFiles": [
-      "src/api/knowledge.rs",
-      "src/models/mod.rs"
-    ],
+    "createdGeneratedFiles": [],
+    "updatedGeneratedFiles": [],
     "unchangedGeneratedFiles": [
       "bin/publish-core.mjs",
       "bin/publish.ps1",
@@ -28,6 +23,7 @@
       "README.md",
       "sdkwork-sdk.json",
       "src/api/base.rs",
+      "src/api/knowledge.rs",
       "src/api/mod.rs",
       "src/api/paths.rs",
       "src/client.rs",
@@ -83,6 +79,7 @@
       "src/models/knowledge_engine_provider_binding.rs",
       "src/models/knowledge_engine_provider_credential_reference_page.rs",
       "src/models/knowledge_engine_provider_credential_reference.rs",
+      "src/models/knowledge_engine_provider_default.rs",
       "src/models/knowledge_engine_provider_migration_operation_page.rs",
       "src/models/knowledge_engine_provider_migration_operation.rs",
       "src/models/knowledge_filter.rs",
@@ -110,6 +107,7 @@
       "src/models/knowledge_space.rs",
       "src/models/knowledge_tenant_quota_status.rs",
       "src/models/knowledge_tenant_status.rs",
+      "src/models/mod.rs",
       "src/models/okf_bundle_export_create_response201.rs",
       "src/models/okf_bundle_export_request.rs",
       "src/models/okf_bundle_export_retrieve_response.rs",
@@ -154,6 +152,8 @@
       "src/models/provider_credential_references_retrieve_response.rs",
       "src/models/provider_credential_references_revoke_response.rs",
       "src/models/provider_credential_references_rotate_response.rs",
+      "src/models/provider_default_retrieve_response.rs",
+      "src/models/provider_default_update_response.rs",
       "src/models/provider_health_list_response.rs",
       "src/models/provider_migration_version_command_request.rs",
       "src/models/retrieval_profiles_create_response201.rs",
@@ -172,6 +172,7 @@
       "src/models/sdk_work_resource_response.rs",
       "src/models/sources_create_response201.rs",
       "src/models/sources_list_response.rs",
+      "src/models/spaces_create_response201.rs",
       "src/models/spaces_list_response.rs",
       "src/models/spaces_members_list_response.rs",
       "src/models/spaces_provider_bindings_activate_response.rs",
@@ -186,7 +187,8 @@
       "src/models/spaces_provider_migrations_retrieve_response.rs",
       "src/models/spaces_provider_migrations_rollback_response.rs",
       "src/models/tenants_current_list_response.rs",
-      "src/models/update_knowledge_engine_provider_binding_request.rs"
+      "src/models/update_knowledge_engine_provider_binding_request.rs",
+      "src/models/update_knowledge_engine_provider_default_request.rs"
     ],
     "deletedGeneratedFiles": [],
     "scaffoldedFiles": [],
@@ -197,80 +199,26 @@
   },
   "impact": {
     "schemaVersion": 1,
-    "areas": [
-      "api-surface",
-      "models"
-    ],
-    "details": [
-      {
-        "area": "api-surface",
-        "paths": [
-          "src/api/knowledge.rs"
-        ]
-      },
-      {
-        "area": "models",
-        "paths": [
-          "src/models/mod.rs",
-          "src/models/spaces_create_response201.rs"
-        ]
-      }
-    ],
-    "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models. Verification is required."
+    "areas": [],
+    "details": [],
+    "requiresVerification": false,
+    "summary": "No generated, scaffold, or backup changes detected. Verification can be skipped."
   },
   "verificationPlan": {
-    "shouldRun": true,
-    "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
-    "steps": [
-      {
-        "id": "check",
-        "title": "Unified package check",
-        "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
-        "command": "node",
-        "args": [
-          "./bin/publish-core.mjs",
-          "--language",
-          "rust",
-          "--project-dir",
-          ".",
-          "--action",
-          "check"
-        ],
-        "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action check"
-      },
-      {
-        "id": "build",
-        "title": "Unified package build",
-        "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
-        "command": "node",
-        "args": [
-          "./bin/publish-core.mjs",
-          "--language",
-          "rust",
-          "--project-dir",
-          ".",
-          "--action",
-          "build"
-        ],
-        "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action build"
-      }
-    ]
+    "shouldRun": false,
+    "runPhase": "skip",
+    "summary": "No generated, scaffold, or backup changes detected. Verification can be skipped.",
+    "steps": []
   },
   "executionDecision": {
     "schemaVersion": 1,
-    "riskLevel": "medium",
-    "nextAction": "verify",
+    "riskLevel": "low",
+    "nextAction": "skip",
     "requiresManualReview": false,
     "applyRequiresExpectedFingerprint": false,
-    "summary": "Changes have been applied. Run the required verification plan now.",
+    "summary": "No actionable changes were detected. No apply or verification step is required.",
     "reasons": [
-      "verification-required"
+      "no-actionable-changes"
     ]
   },
   "preservedLegacyFiles": false

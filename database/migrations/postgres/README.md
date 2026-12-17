@@ -63,3 +63,8 @@ Ordered corrections for already-initialized environments:
   organization-scoped rows with no recorded creator and leaves creator-owned rows
   at the `personal` default; `public`/`enterprise` are assigned only explicitly
   through the create/update contract.
+- `0010_provider_default.up.sql` — add the tenant/organization-scoped
+  `kb_provider_default` singleton that stores the configured default knowledge
+  Provider implementation and optional credential reference. The table is folded
+  into the baseline, so fresh installs receive it during baseline initialization
+  and the idempotent `CREATE` statements are no-ops there.

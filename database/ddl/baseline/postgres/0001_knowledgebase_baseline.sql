@@ -1642,6 +1642,33 @@ CREATE INDEX IF NOT EXISTS idx_kb_provider_binding_space_lifecycle
         tenant_id, organization_id, space_id, lifecycle_state, updated_at DESC, id DESC
     );
 
+CREATE TABLE IF NOT EXISTS kb_provider_default (
+    id BIGINT PRIMARY KEY,
+    uuid VARCHAR(64) NOT NULL,
+    tenant_id BIGINT NOT NULL,
+    organization_id BIGINT NOT NULL DEFAULT 0,
+    implementation_id VARCHAR(128) NOT NULL,
+    credential_reference_id BIGINT,
+    created_by VARCHAR(128) NOT NULL,
+    updated_by VARCHAR(128) NOT NULL,
+    status INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    version BIGINT NOT NULL DEFAULT 0,
+    CHECK (tenant_id > 0),
+    CHECK (organization_id >= 0),
+    CHECK (length(trim(implementation_id)) > 0),
+    CHECK (status IN (0, 1)),
+    FOREIGN KEY (tenant_id, organization_id, credential_reference_id)
+        REFERENCES kb_provider_credential_reference(tenant_id, organization_id, id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_kb_provider_default_uuid
+    ON kb_provider_default (tenant_id, organization_id, uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_kb_provider_default_scope
+    ON kb_provider_default (tenant_id, organization_id)
+    WHERE status = 1;
+
 CREATE TABLE IF NOT EXISTS kb_provider_migration_operation (
     id BIGINT PRIMARY KEY,
     uuid VARCHAR(64) NOT NULL,
@@ -1738,7 +1765,9 @@ BEGIN
             'kb_group_knowledge_space_membership_projection',
             'kb_provider_credential_reference',
             'kb_provider_binding',
+            'kb_provider_default',
             'kb_provider_migration_operation',
+            'kb_audit_legal_hold',
             'kb_site_publication',
             'kb_source_file_projection',
             'kb_source_file_rendition',

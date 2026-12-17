@@ -337,3 +337,37 @@ documentation claiming more than the evidence proves.
   visual acceptance run is blocked by existing IAM PostgreSQL drift: standalone bootstrap attempts
   to recreate `iam_session_service_account_credential_fk` and fails closed. No migration was changed
   or bypassed; release-environment operator/visual acceptance remains mandatory.
+
+## 2026-12-17 Provider Default And CloudRouter Storage Center Integration
+
+- Added the tenant/organization-scoped `kb_provider_default` singleton with a
+  built-in OKF fallback, optimistic versioning, implementation validation, and
+  same-implementation credential validation through
+  `GET/PUT /backend/v3/api/knowledge/provider_default`. The shared contract is
+  `providerDefault.retrieve` / `providerDefault.update`; the TypeScript and
+  Rust SDK inputs were regenerated from the SDK-family OpenAPI authority (55
+  backend operations).
+- Added `0010_provider_default.up.sql`, folded the table and RLS enrollment into
+  the baseline, registered the table in the database contract, and added the
+  missing legal-hold table to the baseline RLS list so
+  `node tools/check_organization_scope_sql.mjs` passes for all 42 organization
+  tables.
+- Extracted the Provider admin workspace and transport into the lightweight
+  `sdkwork-knowledgebase-pc-admin-provider-ui` package. Knowledgebase keeps its
+  `/admin/providers` page; CloudRouter mounts the same package through its own
+  generated Knowledgebase backend SDK client and session auth boundary. The
+  storage center sidebar now has a Knowledge Base group with
+  `knowledgeDefaultProvider` and `knowledgeProviders` entries.
+- Verification completed: provider admin Vitest `7/7`; CloudRouter storage
+  integration Vitest `3/3`; CloudRouter sidebar runtime `12/12`; backend and
+  app route `cargo check` exit 0; provider contract tests `5/5`; native/resolver
+  tests `18/18`; API operation, envelope, pagination, `api:materialize:check`,
+  SDK regeneration drift check, Knowledge Engine SPI, organization SQL, and
+  database framework checks passed. Generated SDK build completed; its build
+  artifacts were removed by the generator-owned regeneration pass.
+- Remaining failures are outside this change and were already present at HEAD:
+  all ten external-provider certification source fingerprints drift at HEAD,
+  the repository `etc/topology` profiles fail the architecture-alignment check,
+  and the PC typecheck has pre-existing diagnostics in the Knowledgebase
+  knowledge/upload packages and unrelated CloudRouter packages. CloudRouter
+  typecheck reports no source-linked Knowledgebase diagnostic after this work.

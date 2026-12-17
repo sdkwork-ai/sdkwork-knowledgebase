@@ -1,8 +1,10 @@
 use sdkwork_knowledgebase_contract::provider_binding::{
     KnowledgeEngineDataScope, KnowledgeEngineExecutionContext, KnowledgeEngineProviderBindingState,
     KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialRotationState,
-    KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationState,
+    KnowledgeEngineProviderDefault, KnowledgeEngineProviderMigrationOperation,
+    KnowledgeEngineProviderMigrationState, UpdateKnowledgeEngineProviderDefaultRequest,
 };
+use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 
 #[test]
 fn provider_lifecycle_states_use_stable_snake_case_wire_values() {
@@ -106,4 +108,36 @@ fn provider_migration_read_model_uses_string_int64_and_hides_worker_state() {
     for internal_field in ["checkpoint", "claimOwner", "claimToken", "leaseExpiresAt"] {
         assert!(value.get(internal_field).is_none());
     }
+}
+
+#[test]
+fn provider_default_uses_string_int64_and_round_trips_the_version_fence() {
+    let provider_default = KnowledgeEngineProviderDefault {
+        implementation_id: "engine.knowledge.external.ragflow".to_string(),
+        knowledge_mode: KnowledgeAgentKnowledgeMode::External,
+        credential_reference_id: Some(9),
+        configured: true,
+        updated_by: Some("tenant-admin".to_string()),
+        updated_at: Some("2026-12-17T00:00:00Z".to_string()),
+        version: 3,
+    };
+    let value = serde_json::to_value(&provider_default).expect("provider default JSON");
+    assert_eq!(value["implementationId"], "engine.knowledge.external.ragflow");
+    assert_eq!(value["knowledgeMode"], "external");
+    assert_eq!(value["credentialReferenceId"], "9");
+    assert_eq!(value["version"], "3");
+    assert_eq!(value["configured"], true);
+
+    let request: UpdateKnowledgeEngineProviderDefaultRequest = serde_json::from_value(
+        serde_json::json!({
+            "implementationId": "engine.knowledge.external.ragflow",
+            "credentialReferenceId": "9",
+            "clearCredentialReference": false,
+            "expectedVersion": "3"
+        }),
+    )
+    .expect("provider default update request");
+    assert_eq!(request.credential_reference_id, Some(9));
+    assert_eq!(request.expected_version, 3);
+    assert!(!request.clear_credential_reference);
 }

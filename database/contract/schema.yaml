@@ -126,6 +126,9 @@ tables:
   - name: kb_provider_binding
     lifecycle_status: active
     owner: knowledgebase-platform
+  - name: kb_provider_default
+    lifecycle_status: active
+    owner: knowledgebase-platform
   - name: kb_provider_migration_operation
     lifecycle_status: active
     owner: knowledgebase-platform

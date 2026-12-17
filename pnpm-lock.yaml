@@ -1366,6 +1366,9 @@ importers:
       sdkwork-knowledgebase-pc-admin-core:
         specifier: workspace:*
         version: link:../sdkwork-knowledgebase-pc-admin-core
+      sdkwork-knowledgebase-pc-admin-provider-ui:
+        specifier: workspace:*
+        version: link:../sdkwork-knowledgebase-pc-admin-provider-ui
       sdkwork-knowledgebase-pc-core:
         specifier: workspace:*
         version: link:../sdkwork-knowledgebase-pc-core
@@ -1385,6 +1388,27 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.12(@types/node@26.6.5)(jsdom@29.1.1)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-admin-provider-ui:
+    dependencies:
+      '@sdkwork/knowledgebase-backend-sdk':
+        specifier: workspace:*
+        version: link:../../../../sdks/sdkwork-knowledgebase-backend-sdk/sdkwork-knowledgebase-backend-sdk-typescript
+      '@sdkwork/utils':
+        specifier: workspace:*
+        version: link:../../../../../sdkwork-utils/packages/sdkwork-utils-typescript
+      i18next:
+        specifier: ^26.5.3
+        version: 26.5.3(typescript@6.0.3)
+      lucide-react:
+        specifier: ^0.546.0
+        version: 0.546.0(react@19.3.1)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-i18next:
+        specifier: ^17.1.0
+        version: 17.1.0(i18next@26.5.3(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
 
   apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-commons:
     dependencies:

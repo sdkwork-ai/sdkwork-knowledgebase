@@ -175,6 +175,18 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::dual_token(
         HttpMethod::Get,
+        "/backend/v3/api/knowledge/provider_default",
+        "knowledge",
+        "providerDefault.retrieve",
+    ),
+    abuse_sensitive_route(
+        HttpMethod::Put,
+        "/backend/v3/api/knowledge/provider_default",
+        "knowledge",
+        "providerDefault.update",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
         "/backend/v3/api/knowledge/provider_credential_references",
         "knowledge",
         "providerCredentialReferences.list",

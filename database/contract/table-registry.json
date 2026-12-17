@@ -237,6 +237,12 @@
       "lifecycle_status": "active"
     },
     {
+      "table_name": "kb_provider_default",
+      "owner": "knowledgebase-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active"
+    },
+    {
       "table_name": "kb_provider_migration_operation",
       "owner": "knowledgebase-platform",
       "compliance_level": "L2",

@@ -116,8 +116,34 @@
       "agent profile knowledge_mode",
       "space knowledge_mode",
       "active tenant/organization/space Provider binding when knowledge_mode is external",
+      "explicit tenant/organization Provider default for new spaces and bindings",
       "default okf_bundle for new OKF-initialized spaces"
     ]
+  },
+  "providerDefault": {
+    "scope": "tenant_and_organization",
+    "storage": "kb_provider_default (one active row per tenant/organization scope)",
+    "api": [
+      "GET /backend/v3/api/knowledge/provider_default (providerDefault.retrieve)",
+      "PUT /backend/v3/api/knowledge/provider_default (providerDefault.update)"
+    ],
+    "fallback": {
+      "implementationId": "engine.knowledge.okf.native",
+      "knowledgeMode": "okf_bundle",
+      "configured": false
+    },
+    "fields": [
+      "implementationId",
+      "knowledgeMode",
+      "credentialReferenceId (external Providers only)",
+      "configured",
+      "updatedBy",
+      "updatedAt",
+      "version"
+    ],
+    "validation": "The implementation must resolve in the registered engine registry. A default credential must belong to the same implementation and must not be revoked. Version is optimistic; version 0 represents the unconfigured fallback.",
+    "application": "The persisted preference for new knowledge spaces and Provider bindings; the Provider admin workspace preselects the configured implementation and credential when creating a binding. External implementations still require a space-scoped binding that passes health/search tests and is activated; the default never bypasses binding lifecycle or credential scope.",
+    "administrativeUi": "apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-admin-provider-ui (owned by sdkwork-knowledgebase, mounted by sdkwork-cloudrouter's storage center knowledge group)"
   },
   "spiSurface": {
     "trait": "KnowledgeEngine",

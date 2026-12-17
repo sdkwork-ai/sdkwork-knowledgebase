@@ -66,5 +66,16 @@
   "mutationComplete": "Provider 操作已完成。",
   "notAvailable": "暂无",
   "noCapabilities": "尚未测试",
-  "credentialOptional": "支持匿名访问的 Provider 可不填写"
+  "credentialOptional": "支持匿名访问的 Provider 可不填写",
+  "default": "默认 Provider",
+  "defaultProvider": "默认 Provider 实现",
+  "defaultCredential": "默认凭据引用",
+  "currentDefault": "当前默认",
+  "defaultSource": "来源",
+  "systemDefault": "内置 OKF 回退",
+  "configuredDefault": "当前范围已配置",
+  "knowledgeMode": "知识模式",
+  "defaultHint": "新建知识空间与 Provider 绑定时默认使用该实现。外部 Provider 仍需在空间内绑定并通过健康与检索测试后才能激活。",
+  "externalProviderHint": "凭据必须属于所选 Provider 实现。远端资源 ID 与空间相关，在创建绑定时填写。",
+  "saveDefault": "保存默认 Provider"
 }

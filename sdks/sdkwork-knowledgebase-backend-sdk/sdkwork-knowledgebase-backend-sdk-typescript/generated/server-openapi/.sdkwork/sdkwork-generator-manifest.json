@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "7825a3471b879c482ca53526dd3787ff9630f2f84282614a3e3fc755c6467e56"
+      "sha256": "ad547d7ab2d1ee3261df06911cc2dc43ce6a273d3875cc07f2cc8f8b1dbc689e"
     },
     {
       "path": "src/api/paths.ts",
@@ -168,7 +168,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "3ed6bdbedc64fe866a9bf9cdaf303247ddd79ea4fa177500346d97d3d8859ba8"
+      "sha256": "a0288dec8f2f8c4ee85f86f67b24232088b838d76e5c0e0caa8cceb4e0c03923"
     },
     {
       "path": "src/types/indexes-create-response201.ts",
@@ -205,6 +205,10 @@
     {
       "path": "src/types/knowledge-agent-binding.ts",
       "sha256": "75047202ae025fa8599e79f647d5e93d8f429203174de579b7c7b00b17b043fc"
+    },
+    {
+      "path": "src/types/knowledge-agent-knowledge-mode.ts",
+      "sha256": "e65026acfad866e5865c1d74690b9d00cb3cf4cdb72d40ee66199123a971399d"
     },
     {
       "path": "src/types/knowledge-agent-profile-request.ts",
@@ -317,6 +321,10 @@
     {
       "path": "src/types/knowledge-engine-provider-credential-rotation-state.ts",
       "sha256": "68370357e91a6780ceaf7673c8eaca2c9bda27789bafe4333fcbc3daeb2f41b7"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-default.ts",
+      "sha256": "a0660da2ea195bc12444acdc44675941569e0461e4dcd173ca0c738e38739ba9"
     },
     {
       "path": "src/types/knowledge-engine-provider-error-category.ts",
@@ -647,6 +655,14 @@
       "sha256": "98d65bbd90332be5c9c43bd516a400768ae43c91a753e470d21d5fd3c40b6258"
     },
     {
+      "path": "src/types/provider-default-retrieve-response.ts",
+      "sha256": "4b4aca1cdac91a76ae8bd1fb27355e050946dbb36c77d4b8ad3be10f7c391cd3"
+    },
+    {
+      "path": "src/types/provider-default-update-response.ts",
+      "sha256": "a1816c042af8f2822c728693c491c2fe9807b632ddc53f395acfd6adb4a90d9f"
+    },
+    {
       "path": "src/types/provider-health-list-response.ts",
       "sha256": "974511118f149779602506eda140615290fb1f7c87ba9443549f1475339fdf3b"
     },
@@ -785,6 +801,10 @@
     {
       "path": "src/types/update-knowledge-engine-provider-binding-request.ts",
       "sha256": "9e330391f67bc5aeb98e71ae2d57d2a20e862a3f9f4b9503bbc5cf4a79181536"
+    },
+    {
+      "path": "src/types/update-knowledge-engine-provider-default-request.ts",
+      "sha256": "dacb4c0dcc222f004c806246a534e72f545c05b27722d3a588711a162ad049c6"
     },
     {
       "path": "tsconfig.json",

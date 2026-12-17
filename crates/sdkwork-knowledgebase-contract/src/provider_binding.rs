@@ -3,6 +3,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 use crate::knowledge_engine::{KnowledgeEngineCapability, KnowledgeEngineProviderErrorCategory};
+use crate::rag::KnowledgeAgentKnowledgeMode;
 use crate::serde_int64::{
     deserialize_option_u64_from_string_or_number, deserialize_u64_from_string_or_number,
     serialize_option_u64_as_string, serialize_u64_as_string,
@@ -160,6 +161,54 @@ pub struct ListKnowledgeEngineProviderBindingsRequest {
 pub struct KnowledgeEngineProviderBindingList {
     pub items: Vec<KnowledgeEngineProviderBinding>,
     pub next_cursor: Option<String>,
+}
+
+/// Tenant/organization-scoped default Provider preference.
+///
+/// The default is the Provider implementation a newly created knowledge
+/// space or Provider binding should start with. It does not replace the
+/// per-space active binding proof: an external Provider still has to be bound,
+/// tested, and activated before it can serve retrieval.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeEngineProviderDefault {
+    pub implementation_id: String,
+    pub knowledge_mode: KnowledgeAgentKnowledgeMode,
+    #[serde(
+        default,
+        serialize_with = "serialize_option_u64_as_string",
+        deserialize_with = "deserialize_option_u64_from_string_or_number"
+    )]
+    pub credential_reference_id: Option<u64>,
+    /// `false` when the response is the built-in OKF fallback and no explicit
+    /// default has been persisted for this tenant/organization scope.
+    pub configured: bool,
+    pub updated_by: Option<String>,
+    pub updated_at: Option<String>,
+    #[serde(
+        serialize_with = "serialize_u64_as_string",
+        deserialize_with = "deserialize_u64_from_string_or_number"
+    )]
+    pub version: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateKnowledgeEngineProviderDefaultRequest {
+    pub implementation_id: String,
+    #[serde(
+        default,
+        serialize_with = "serialize_option_u64_as_string",
+        deserialize_with = "deserialize_option_u64_from_string_or_number"
+    )]
+    pub credential_reference_id: Option<u64>,
+    #[serde(default)]
+    pub clear_credential_reference: bool,
+    #[serde(
+        serialize_with = "serialize_u64_as_string",
+        deserialize_with = "deserialize_u64_from_string_or_number"
+    )]
+    pub expected_version: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

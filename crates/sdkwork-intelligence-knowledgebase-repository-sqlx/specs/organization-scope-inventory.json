@@ -43,6 +43,7 @@
     "kb_group_knowledge_space_membership_projection",
     "kb_provider_credential_reference",
     "kb_provider_binding",
+    "kb_provider_default",
     "kb_provider_migration_operation",
     "kb_site_publication",
     "kb_source_file_projection",

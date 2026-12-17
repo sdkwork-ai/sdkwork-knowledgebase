@@ -4,19 +4,20 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures::{stream, StreamExt};
 use sdkwork_knowledgebase_contract::knowledge_engine::{
-    KnowledgeEngineCapability, KnowledgeEngineError, KnowledgeEngineHealthStatus,
-    KnowledgeEngineProviderErrorCategory,
+    KnowledgeEngineCapability, KnowledgeEngineDescriptor, KnowledgeEngineError,
+    KnowledgeEngineHealthStatus, KnowledgeEngineId, KnowledgeEngineProviderErrorCategory,
 };
 use sdkwork_knowledgebase_contract::provider_binding::{
     CreateKnowledgeEngineProviderBindingRequest,
     CreateKnowledgeEngineProviderCredentialReferenceRequest, KnowledgeEngineExecutionContext,
     KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingList,
     KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialReferenceList, ListKnowledgeEngineProviderBindingsRequest,
+    KnowledgeEngineProviderCredentialReferenceList, KnowledgeEngineProviderCredentialRotationState,
+    KnowledgeEngineProviderDefault, ListKnowledgeEngineProviderBindingsRequest,
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use sdkwork_utils_rust::is_blank;
 use thiserror::Error;
@@ -25,6 +26,7 @@ use crate::ports::knowledge_engine::KnowledgeEngineRegistry;
 use crate::ports::knowledge_provider_binding_store::{
     KnowledgeEngineProviderBindingStore, KnowledgeEngineProviderBindingStoreError,
     KnowledgeEngineProviderScope, RecordKnowledgeEngineProviderTestResult,
+    StoredKnowledgeEngineProviderDefault,
 };
 use crate::ports::knowledge_provider_credential_resolver::{
     KnowledgeEngineProviderCredentialAccessContext, KnowledgeEngineProviderCredentialError,
@@ -78,6 +80,82 @@ where
             .create_credential_reference(provider_scope(context), &context.actor_id, request)
             .await
             .map_err(Into::into)
+    }
+
+    /// Returns the explicit tenant/organization Provider default, or the
+    /// built-in OKF fallback when no default has been configured yet.
+    pub async fn get_provider_default(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+    ) -> Result<KnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingServiceError> {
+        validate_management_context(context, None)?;
+        let stored = self
+            .store
+            .get_provider_default(provider_scope(context))
+            .await?;
+        match stored {
+            Some(stored) => {
+                let descriptor = self.default_descriptor(&stored.implementation_id)?;
+                Ok(authorized_provider_default(stored, descriptor))
+            }
+            None => Ok(fallback_provider_default()),
+        }
+    }
+
+    /// Sets the Provider a new knowledge space or binding should start from.
+    ///
+    /// This preference never bypasses the Provider binding lifecycle: an
+    /// external implementation still requires a tested and activated
+    /// space-scoped binding before retrieval can use it.
+    pub async fn update_provider_default(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        request: UpdateKnowledgeEngineProviderDefaultRequest,
+    ) -> Result<KnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingServiceError> {
+        validate_management_context(context, None)?;
+        let implementation_id = request.implementation_id.trim();
+        if implementation_id.is_empty() {
+            return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+                "implementationId is required".to_string(),
+            ));
+        }
+        let descriptor = self.default_descriptor(implementation_id)?;
+        if descriptor.knowledge_mode != sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External {
+            if request.credential_reference_id.is_some() {
+                return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+                    "native Provider defaults must not reference a credential".to_string(),
+                ));
+            }
+        } else if let Some(credential_reference_id) = request.credential_reference_id {
+            if request.clear_credential_reference {
+                return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+                    "credentialReferenceId and clearCredentialReference cannot be combined"
+                        .to_string(),
+                ));
+            }
+            let reference = self
+                .store
+                .get_credential_reference(provider_scope(context), credential_reference_id)
+                .await?;
+            if reference.implementation_id != implementation_id {
+                return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+                    "default credential must belong to the selected Provider implementation"
+                        .to_string(),
+                ));
+            }
+            if reference.rotation_state == KnowledgeEngineProviderCredentialRotationState::Revoked {
+                return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+                    "revoked credentials cannot be selected as a Provider default".to_string(),
+                ));
+            }
+        }
+
+        let stored = self
+            .store
+            .update_provider_default(provider_scope(context), &context.actor_id, request)
+            .await?;
+        let descriptor = self.default_descriptor(&stored.implementation_id)?;
+        Ok(authorized_provider_default(stored, descriptor))
     }
 
     pub async fn create_binding(
@@ -492,6 +570,44 @@ where
             ));
         }
         Ok(())
+    }
+
+    fn default_descriptor(
+        &self,
+        implementation_id: &str,
+    ) -> Result<KnowledgeEngineDescriptor, KnowledgeEngineProviderBindingServiceError> {
+        let engine = self
+            .registry
+            .resolve_by_id(implementation_id)
+            .map_err(KnowledgeEngineProviderBindingServiceError::Engine)?;
+        Ok(engine.descriptor())
+    }
+}
+
+fn authorized_provider_default(
+    stored: StoredKnowledgeEngineProviderDefault,
+    descriptor: KnowledgeEngineDescriptor,
+) -> KnowledgeEngineProviderDefault {
+    KnowledgeEngineProviderDefault {
+        implementation_id: stored.implementation_id,
+        knowledge_mode: descriptor.knowledge_mode,
+        credential_reference_id: stored.credential_reference_id,
+        configured: true,
+        updated_by: Some(stored.updated_by),
+        updated_at: Some(stored.updated_at),
+        version: stored.version,
+    }
+}
+
+fn fallback_provider_default() -> KnowledgeEngineProviderDefault {
+    KnowledgeEngineProviderDefault {
+        implementation_id: KnowledgeEngineId::OKF_NATIVE.to_string(),
+        knowledge_mode: sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::OkfBundle,
+        credential_reference_id: None,
+        configured: false,
+        updated_by: None,
+        updated_at: None,
+        version: 0,
     }
 }
 

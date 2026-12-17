@@ -11,7 +11,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     ProviderBindingVersionCommandRequest, ProviderMigrationVersionCommandRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, CreateKnowledgeAuditLegalHoldRequest,
@@ -549,6 +549,43 @@ pub(crate) async fn retrieve_provider_health(
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_context(&state, context)?;
     ok_json(state.api.retrieve_provider_health(&context).await)
+}
+
+pub(crate) async fn retrieve_provider_default(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+) -> Result<Response, BackendApiProblem> {
+    let context = require_backend_context(&state, context)?;
+    ok_json(state.api.retrieve_provider_default(&context).await)
+}
+
+pub(crate) async fn update_provider_default(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+    Json(request): Json<UpdateKnowledgeEngineProviderDefaultRequest>,
+) -> Result<Response, BackendApiProblem> {
+    let context =
+        require_backend_mutation_context(&state, context, "providerDefault.update")?;
+    let expected_version = request.expected_version;
+    let result = state.api.update_provider_default(&context, request).await;
+    ok_json(
+        audit_provider_mutation(
+            &context,
+            "providerDefault.update",
+            result,
+            |provider_default| {
+                provider_audit_metadata(
+                    "provider_default",
+                    0,
+                    None,
+                    Some(expected_version),
+                    Some(provider_default.version),
+                    Some(provider_default.implementation_id.clone()),
+                )
+            },
+        )
+        .await?,
+    )
 }
 
 #[derive(Debug, Deserialize)]

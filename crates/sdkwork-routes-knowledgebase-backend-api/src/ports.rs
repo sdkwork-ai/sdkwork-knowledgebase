@@ -4,10 +4,11 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     CreateKnowledgeEngineProviderCredentialReferenceRequest,
     CreateKnowledgeEngineProviderMigrationOperationRequest, KnowledgeEngineProviderBinding,
     KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderMigrationOperation,
-    KnowledgeEngineProviderMigrationState, RevokeKnowledgeEngineProviderCredentialReferenceRequest,
+    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderDefault,
+    KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationState,
+    RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, AnonymizeKnowledgeAuditSubjectResult,
@@ -315,6 +316,25 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
     ) -> BackendApiResult<KnowledgeProviderHealth> {
         Err(BackendApiError::unsupported_operation(
             "providerHealth.list",
+        ))
+    }
+
+    async fn retrieve_provider_default(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<KnowledgeEngineProviderDefault> {
+        Err(BackendApiError::unsupported_operation(
+            "providerDefault.retrieve",
+        ))
+    }
+
+    async fn update_provider_default(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        _request: UpdateKnowledgeEngineProviderDefaultRequest,
+    ) -> BackendApiResult<KnowledgeEngineProviderDefault> {
+        Err(BackendApiError::unsupported_operation(
+            "providerDefault.update",
         ))
     }
 

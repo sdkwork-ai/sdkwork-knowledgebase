@@ -10,7 +10,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use thiserror::Error;
 
@@ -48,8 +48,36 @@ pub struct RecordKnowledgeEngineProviderTestResult {
     pub updated_by: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredKnowledgeEngineProviderDefault {
+    pub implementation_id: String,
+    pub credential_reference_id: Option<u64>,
+    pub updated_by: String,
+    pub updated_at: String,
+    pub version: u64,
+}
+
 #[async_trait]
 pub trait KnowledgeEngineProviderBindingStore: Send + Sync {
+    async fn get_provider_default(
+        &self,
+        _scope: KnowledgeEngineProviderScope,
+    ) -> Result<Option<StoredKnowledgeEngineProviderDefault>, KnowledgeEngineProviderBindingStoreError>
+    {
+        Ok(None)
+    }
+
+    async fn update_provider_default(
+        &self,
+        _scope: KnowledgeEngineProviderScope,
+        _actor_id: &str,
+        _request: UpdateKnowledgeEngineProviderDefaultRequest,
+    ) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError> {
+        Err(KnowledgeEngineProviderBindingStoreError::Internal(
+            "provider default persistence is not implemented by this store".to_string(),
+        ))
+    }
+
     async fn create_credential_reference(
         &self,
         scope: KnowledgeEngineProviderScope,

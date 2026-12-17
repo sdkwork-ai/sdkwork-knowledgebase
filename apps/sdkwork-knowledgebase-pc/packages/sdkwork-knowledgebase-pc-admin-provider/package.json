@@ -23,6 +23,7 @@
     "react-i18next": "^17.1.0",
     "react-router-dom": "^7.18.4",
     "sdkwork-knowledgebase-pc-admin-core": "workspace:*",
+    "sdkwork-knowledgebase-pc-admin-provider-ui": "workspace:*",
     "sdkwork-knowledgebase-pc-core": "workspace:*"
   },
   "devDependencies": {

@@ -152,6 +152,16 @@ pub const ROUTES: &[RouteManifestEntry] = &[
     },
     RouteManifestEntry {
         method: "GET",
+        path: "/backend/v3/api/knowledge/provider_default",
+        operation_id: "providerDefault.retrieve",
+    },
+    RouteManifestEntry {
+        method: "PUT",
+        path: "/backend/v3/api/knowledge/provider_default",
+        operation_id: "providerDefault.update",
+    },
+    RouteManifestEntry {
+        method: "GET",
         path: "/backend/v3/api/knowledge/provider_credential_references",
         operation_id: "providerCredentialReferences.list",
     },

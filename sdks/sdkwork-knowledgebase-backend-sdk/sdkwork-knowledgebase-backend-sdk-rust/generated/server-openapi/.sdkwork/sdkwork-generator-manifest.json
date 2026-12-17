@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "69835f3df3b58e5bade014924de3dbf20490a4f9e5f7af4ce0037d0c461e8413"
+      "sha256": "6b4e8c8f0cd6e6ff10864887d8ba48f8286943c0c3e8b6c27ced7e52eab84a2f"
     },
     {
       "path": "src/api/mod.rs",
@@ -271,6 +271,10 @@
       "sha256": "9ddd30d90475b304edb9b6b84b6a732412a11bd5f450d5c03f485dcb6a7cbda5"
     },
     {
+      "path": "src/models/knowledge_engine_provider_default.rs",
+      "sha256": "f718d713e528f850af998251b72c7960ad4d07d4c8db78a803f4a0b62186e83d"
+    },
+    {
       "path": "src/models/knowledge_engine_provider_migration_operation_page.rs",
       "sha256": "2c73f2e5f883139c1cc209dc480f9884d4577d88148acc723f5c7f60dfdbe3a9"
     },
@@ -380,7 +384,7 @@
     },
     {
       "path": "src/models/mod.rs",
-      "sha256": "a9e186291f995c361c9f120d24afe4af610e201db7571bce6719af4dcfdbbaa3"
+      "sha256": "6d24decf4e4368db105d8bbb64424bf641cb7c4eeab9f5b533ee74ad6a3fd03b"
     },
     {
       "path": "src/models/okf_bundle_export_create_response201.rs",
@@ -559,6 +563,14 @@
       "sha256": "18a106adcea79090edcc01f40b88a9d756fd27e64d3cf9b04ab9acbcc03cb9ab"
     },
     {
+      "path": "src/models/provider_default_retrieve_response.rs",
+      "sha256": "71ecf1e20cb2ccec41add119be4515bba0a46eb86752049707dc425163685e28"
+    },
+    {
+      "path": "src/models/provider_default_update_response.rs",
+      "sha256": "65b7304f41c630d3dc9e18968ced5cfc635b36b2218bf3988610f0aa4a9f9098"
+    },
+    {
       "path": "src/models/provider_health_list_response.rs",
       "sha256": "561b67b26e66fe6e627d9c0f312af28057001f3408e696a09b2d36c2f4f9b083"
     },
@@ -693,6 +705,10 @@
     {
       "path": "src/models/update_knowledge_engine_provider_binding_request.rs",
       "sha256": "fdde2547c26f1093daa949af2dd4176db34c2a524018a07805a25a6ef3482b25"
+    },
+    {
+      "path": "src/models/update_knowledge_engine_provider_default_request.rs",
+      "sha256": "24e3475721ec9a7ec2e0808fafc07eddae549c4736a0940ee55cae3139a619bb"
     }
   ],
   "scaffoldFiles": [

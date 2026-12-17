@@ -6,7 +6,7 @@ use sdkwork_database_config::DatabaseEngine;
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_provider_binding_store::{
     KnowledgeEngineProviderBindingStore, KnowledgeEngineProviderBindingStoreError,
     KnowledgeEngineProviderScope, RecordKnowledgeEngineProviderTestResult,
-    ResolvedKnowledgeEngineProviderCredential,
+    ResolvedKnowledgeEngineProviderCredential, StoredKnowledgeEngineProviderDefault,
 };
 use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineCapability, KnowledgeEngineProviderErrorCategory,
@@ -20,7 +20,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use sdkwork_utils_rust::{sha256_hash, uuid, DEFAULT_LIST_PAGE_SIZE, MAX_LIST_PAGE_SIZE};
 use sqlx::{AnyPool, Row};
@@ -45,6 +45,11 @@ const CREDENTIAL_COLUMNS: &str = r#"
     TO_CHAR(last_rotated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS last_rotated_at,
     created_by, updated_by,
     TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
+    TO_CHAR(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
+    version
+"#;
+const PROVIDER_DEFAULT_COLUMNS: &str = r#"
+    implementation_id, credential_reference_id, updated_by,
     TO_CHAR(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
     version
 "#;
@@ -113,6 +118,136 @@ impl SqlxKnowledgeEngineProviderBindingStore {
 
 #[async_trait]
 impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingStore {
+    async fn get_provider_default(
+        &self,
+        scope: KnowledgeEngineProviderScope,
+    ) -> Result<Option<StoredKnowledgeEngineProviderDefault>, KnowledgeEngineProviderBindingStoreError>
+    {
+        validate_scope(scope)?;
+        let query = format!(
+            "SELECT {PROVIDER_DEFAULT_COLUMNS} FROM kb_provider_default WHERE tenant_id = $1 AND organization_id = $2 AND status = 1",
+        );
+        let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+            .bind(to_i64("tenant_id", scope.tenant_id)?)
+            .bind(to_i64("organization_id", scope.organization_id)?)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(sql_error)?;
+        row.as_ref().map(stored_provider_default_from_row).transpose()
+    }
+
+    async fn update_provider_default(
+        &self,
+        scope: KnowledgeEngineProviderScope,
+        actor_id: &str,
+        request: UpdateKnowledgeEngineProviderDefaultRequest,
+    ) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError> {
+        validate_scope(scope)?;
+        require_text("actor_id", actor_id, 128)?;
+        require_text("implementation_id", &request.implementation_id, 128)?;
+        let existing = self.get_provider_default(scope).await?;
+        let existing_version = existing.as_ref().map(|value| value.version).unwrap_or(0);
+        if existing_version != request.expected_version {
+            return Err(KnowledgeEngineProviderBindingStoreError::Conflict(
+                "Provider default version is stale".to_string(),
+            ));
+        }
+
+        let unexpected_clear = request.clear_credential_reference
+            && request.credential_reference_id.is_some();
+        if unexpected_clear {
+            return Err(KnowledgeEngineProviderBindingStoreError::InvalidRequest(
+                "credentialReferenceId and clearCredentialReference cannot be combined".to_string(),
+            ));
+        }
+
+        let implementation_id = request.implementation_id.trim();
+        let credential_reference_id = if request.clear_credential_reference {
+            None
+        } else if let Some(credential_reference_id) = request.credential_reference_id {
+            Some(credential_reference_id)
+        } else {
+            existing.as_ref().and_then(|value| {
+                (value.implementation_id == implementation_id)
+                    .then_some(value.credential_reference_id)
+                    .flatten()
+            })
+        };
+        if let Some(credential_reference_id) = credential_reference_id {
+            self.resolve_credential_reference(scope, credential_reference_id, implementation_id)
+                .await?;
+        }
+
+        let now = now()?;
+        let row = if existing.is_some() {
+            let updated_at = self.dialect.sql_timestamp_expr("$6");
+            let query = format!(
+                r#"
+                UPDATE kb_provider_default
+                SET implementation_id = $3, credential_reference_id = $4, updated_by = $5,
+                    updated_at = {updated_at}, version = version + 1
+                WHERE tenant_id = $1 AND organization_id = $2 AND version = $7 AND status = 1
+                RETURNING {PROVIDER_DEFAULT_COLUMNS}
+                "#,
+            );
+            sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+                .bind(to_i64("tenant_id", scope.tenant_id)?)
+                .bind(to_i64("organization_id", scope.organization_id)?)
+                .bind(implementation_id)
+                .bind(
+                    credential_reference_id
+                        .map(|value| to_i64("credential_reference_id", value))
+                        .transpose()?,
+                )
+                .bind(actor_id.trim())
+                .bind(&now)
+                .bind(to_i64("expected_version", request.expected_version)?)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(binding_sql_error)?
+                .ok_or_else(|| {
+                    KnowledgeEngineProviderBindingStoreError::Conflict(
+                        "Provider default version is stale".to_string(),
+                    )
+                })?
+        } else {
+            let id = next_i64_id(&self.id_generator).map_err(id_error)?;
+            let uuid = uuid();
+            let created_at = self.dialect.sql_timestamp_expr("$8");
+            let updated_at = self.dialect.sql_timestamp_expr("$9");
+            let query = format!(
+                r#"
+                INSERT INTO kb_provider_default (
+                    id, uuid, tenant_id, organization_id, implementation_id,
+                    credential_reference_id, created_by, updated_by, created_at,
+                    updated_at, status, version
+                ) VALUES (
+                    $1, $2, $3, $4, $5, $6, $7, $7, {created_at}, {updated_at}, 1, 0
+                )
+                RETURNING {PROVIDER_DEFAULT_COLUMNS}
+                "#,
+            );
+            sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
+                .bind(id)
+                .bind(uuid)
+                .bind(to_i64("tenant_id", scope.tenant_id)?)
+                .bind(to_i64("organization_id", scope.organization_id)?)
+                .bind(implementation_id)
+                .bind(
+                    credential_reference_id
+                        .map(|value| to_i64("credential_reference_id", value))
+                        .transpose()?,
+                )
+                .bind(actor_id.trim())
+                .bind(&now)
+                .bind(&now)
+                .fetch_one(&self.pool)
+                .await
+                .map_err(binding_sql_error)?
+        };
+        stored_provider_default_from_row(&row)
+    }
+
     async fn create_credential_reference(
         &self,
         scope: KnowledgeEngineProviderScope,
@@ -773,6 +908,28 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
         )
         .await
     }
+}
+
+fn stored_provider_default_from_row(
+    row: &sqlx::any::AnyRow,
+) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError> {
+    let credential_reference_id = row
+        .try_get::<Option<i64>, _>("credential_reference_id")
+        .map_err(sqlx_row_error)?
+        .map(|value| from_i64("credential_reference_id", value))
+        .transpose()?;
+    Ok(StoredKnowledgeEngineProviderDefault {
+        implementation_id: row
+            .try_get("implementation_id")
+            .map_err(sqlx_row_error)?,
+        credential_reference_id,
+        updated_by: row.try_get("updated_by").map_err(sqlx_row_error)?,
+        updated_at: row.try_get("updated_at").map_err(sqlx_row_error)?,
+        version: from_i64(
+            "version",
+            row.try_get("version").map_err(sqlx_row_error)?,
+        )?,
+    })
 }
 
 async fn transition_binding(

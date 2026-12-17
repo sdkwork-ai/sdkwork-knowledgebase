@@ -66,5 +66,16 @@
   "mutationComplete": "Provider operation completed.",
   "notAvailable": "Not available",
   "noCapabilities": "Not tested",
-  "credentialOptional": "Optional for Providers that support anonymous access"
+  "credentialOptional": "Optional for Providers that support anonymous access",
+  "default": "Default Provider",
+  "defaultProvider": "Default Provider implementation",
+  "defaultCredential": "Default credential reference",
+  "currentDefault": "Current default",
+  "defaultSource": "Source",
+  "systemDefault": "Built-in OKF fallback",
+  "configuredDefault": "Configured for this scope",
+  "knowledgeMode": "Knowledge mode",
+  "defaultHint": "New knowledge spaces and Provider bindings start from this implementation. An external Provider still needs a space-scoped binding that passes health and search testing before activation.",
+  "externalProviderHint": "The credential must belong to the selected Provider implementation. Remote resource IDs remain space-specific and are set when the binding is created.",
+  "saveDefault": "Save default Provider"
 }

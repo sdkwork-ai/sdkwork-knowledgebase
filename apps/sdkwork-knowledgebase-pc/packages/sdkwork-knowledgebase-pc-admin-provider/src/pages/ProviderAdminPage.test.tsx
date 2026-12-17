@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const testState = vi.hoisted(() => ({
@@ -46,6 +46,15 @@ describe('ProviderAdminPage', () => {
     vi.spyOn(providerAdminService, 'listBindings').mockResolvedValue({ items: [], hasMore: false });
     vi.spyOn(providerAdminService, 'listCredentials').mockResolvedValue({ items: [], hasMore: false });
     vi.spyOn(providerAdminService, 'listMigrations').mockResolvedValue({ items: [], hasMore: false });
+    vi.spyOn(providerAdminService, 'getProviderDefault').mockResolvedValue({
+      implementationId: 'engine.knowledge.okf.native',
+      knowledgeMode: 'okf_bundle',
+      credentialReferenceId: null,
+      configured: false,
+      updatedBy: null,
+      updatedAt: null,
+      version: '0',
+    });
   });
 
   afterEach(() => {
@@ -95,5 +104,41 @@ describe('ProviderAdminPage', () => {
     expect(await screen.findByText('engine.knowledge.external.dify')).toBeTruthy();
     const activate = screen.getByRole('button', { name: 'activate' });
     expect(activate.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('saves the default Provider with the selected external credential and version fence', async () => {
+    vi.spyOn(providerAdminService, 'listCredentials').mockResolvedValue({
+      hasMore: false,
+      items: [{
+        id: 'cred-1', uuid: 'cred-uuid', tenantId: '1', organizationId: '1',
+        implementationId: 'engine.knowledge.external.dify', displayName: 'Dify production',
+        rotationState: 'current', lastRotatedAt: null, createdBy: 'operator', updatedBy: 'operator',
+        createdAt: '2026-12-17T00:00:00Z', updatedAt: '2026-12-17T00:00:00Z', version: '2',
+      }],
+    });
+    const update = vi.spyOn(providerAdminService, 'updateProviderDefault').mockResolvedValue({
+      implementationId: 'engine.knowledge.external.dify',
+      knowledgeMode: 'external',
+      credentialReferenceId: 'cred-1',
+      configured: true,
+      updatedBy: 'operator',
+      updatedAt: '2026-12-17T00:00:00Z',
+      version: '1',
+    });
+    render(<ProviderAdminPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'default' }));
+    fireEvent.change(await screen.findByLabelText('defaultProvider'), {
+      target: { value: 'engine.knowledge.external.dify' },
+    });
+    fireEvent.change(screen.getByLabelText('defaultCredential'), {
+      target: { value: 'cred-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'saveDefault' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({
+      implementationId: 'engine.knowledge.external.dify',
+      credentialReferenceId: 'cred-1',
+      clearCredentialReference: false,
+      expectedVersion: '0',
+    }));
   });
 });
