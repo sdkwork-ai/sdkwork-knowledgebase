@@ -366,8 +366,39 @@ documentation claiming more than the evidence proves.
   database framework checks passed. Generated SDK build completed; its build
   artifacts were removed by the generator-owned regeneration pass.
 - Remaining failures are outside this change and were already present at HEAD:
-  all ten external-provider certification source fingerprints drift at HEAD,
   the repository `etc/topology` profiles fail the architecture-alignment check,
   and the PC typecheck has pre-existing diagnostics in the Knowledgebase
   knowledge/upload packages and unrelated CloudRouter packages. CloudRouter
   typecheck reports no source-linked Knowledgebase diagnostic after this work.
+
+## 2026-12-17 Alibaba, Volcengine, Tencent Cloud, And Huawei Cloud Providers
+
+- Added four independent Rust adapter crates, each owning its vendor API,
+  authentication, response mapping, configuration, and contract tests:
+  `sdkwork-knowledgebase-engine-aliyun`, `-volcengine`, `-tencentcloud`, and
+  `-huaweicloud`. None depends on another vendor crate; all publish the shared
+  `KnowledgeEngine` search/read/health SPI through `ProviderRuntime` and active
+  Provider bindings.
+- Alibaba Cloud Model Studio Knowledge (Bailian): DashScope RAG index
+  retrieval/search plus `index/chunklist` chunk read. Volcengine VikingDB
+  Knowledge Engine: `search_knowledge` plus `point/info` point read. Tencent
+  Cloud LLM Knowledge Engine (LKEAP): `RetrieveKnowledge` with TC3-HMAC-SHA256
+  request signing and `secretId:secretKey` / JSON pair credential parsing.
+  Huawei Cloud AppStage Knowledge Center: `embed-datas` retrieval plus chunk
+  read by id. Each adapter keeps `list`, `ingest`, and `syncSources` explicitly
+  unsupported at adapter tier.
+- Wired all four into `knowledge_engine_adapters.rs`, added directory manifests,
+  contract certification entries, all six required evidence dimensions, and
+  refreshed the ten pre-existing drifted fingerprints after running all 14
+  external adapter test suites. `check_external_knowledge_engine_catalog.mjs`
+  now passes all 16 vendors and `check_knowledge_engine_spi_standard.mjs`
+  passes.
+- Extended the Knowledgebase/CloudRouter default Provider selector with the
+  four new implementation ids. The app-api/open-api contracts remain
+  vendor-neutral: clients continue to use the existing retrieval, ingest,
+  document, and provider-binding operations while backend bindings select the
+  concrete cloud adapter.
+- Verification completed: all 14 external adapter crates passed contract tests,
+  four new crates passed `cargo check`, `cargo fmt --check` passed for the new
+  crates, the external catalog and Knowledge Engine SPI checks passed, and
+  provider fingerprints were recomputed from the passing evidence.

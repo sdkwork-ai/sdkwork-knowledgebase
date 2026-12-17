@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "sdkwork.external-knowledge-engine-catalog",
-  "catalogVersion": "2026-06-19",
+  "catalogVersion": "2026-12-17",
   "owner": "sdkwork-knowledgebase",
   "normativeSpec": "specs/external-knowledge-engine-catalog.spec.json",
   "spiSpec": "specs/knowledge-engine-spi.spec.json",
@@ -90,6 +90,34 @@
       "implementationId": "engine.knowledge.external.chroma",
       "integrationTier": "adapter",
       "category": "vector_store"
+    },
+    {
+      "vendorId": "aliyun",
+      "manifestPath": "external/knowledge-engines/vendors/aliyun/engine.manifest.json",
+      "implementationId": "engine.knowledge.external.aliyun",
+      "integrationTier": "adapter",
+      "category": "knowledge_platform"
+    },
+    {
+      "vendorId": "volcengine",
+      "manifestPath": "external/knowledge-engines/vendors/volcengine/engine.manifest.json",
+      "implementationId": "engine.knowledge.external.volcengine",
+      "integrationTier": "adapter",
+      "category": "knowledge_platform"
+    },
+    {
+      "vendorId": "tencentcloud",
+      "manifestPath": "external/knowledge-engines/vendors/tencentcloud/engine.manifest.json",
+      "implementationId": "engine.knowledge.external.tencentcloud",
+      "integrationTier": "adapter",
+      "category": "knowledge_platform"
+    },
+    {
+      "vendorId": "huaweicloud",
+      "manifestPath": "external/knowledge-engines/vendors/huaweicloud/engine.manifest.json",
+      "implementationId": "engine.knowledge.external.huaweicloud",
+      "integrationTier": "adapter",
+      "category": "knowledge_platform"
     }
   ]
 }

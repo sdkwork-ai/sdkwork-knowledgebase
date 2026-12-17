@@ -61,7 +61,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "042311512e15c466ae909bbf247f36a327596b8dab0635bb5ba3d928a1681bf3",
+        "sourceFingerprint": "96e8d5accb30189a81dd84f8c3c7b7214c67e9dbd20d57a8090a18626c41d690",
         "command": {
           "program": "cargo",
           "args": [
@@ -105,7 +105,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "7270031619e6f5d3b844ae7e1d1f02f4a0df3d487ce273c4fcf1ff536af23a09",
+        "sourceFingerprint": "1df105bb6dad838a859f643e274caede2d1ae668d81bea4da76bb054c4ca9b9b",
         "command": {
           "program": "cargo",
           "args": [
@@ -149,7 +149,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "eff90abbfa4822a85b67cd258f5ccf59972e2975da59c7da40c9d5f9ff64cb30",
+        "sourceFingerprint": "d89a45e37a25950b7e14a6cb51d1a901d1845434a57d3df6cb52cb2e95f8e05d",
         "command": {
           "program": "cargo",
           "args": [
@@ -191,7 +191,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "c13da8c0931413c6a7ac62fded85d815efff0eb5d85b28ec187004551fb0bd31",
+        "sourceFingerprint": "f816d8a9f399a3eab03afb0d5cabad10b9973aef6a7127d04c8b2ebf0c7457de",
         "command": {
           "program": "cargo",
           "args": [
@@ -233,7 +233,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "cdb2a48fb3504b07b06128197ef841cebff3b8d0ed63e87cfe6797a02003c295",
+        "sourceFingerprint": "ce7de5daec21cc45da71b168e771bed32530a3d89f642e992cdc5121381e7d25",
         "command": {
           "program": "cargo",
           "args": [
@@ -275,7 +275,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "d35840a3af8665b65a2913c80bfd057e1fc039978912f93648435b1ac9b3150f",
+        "sourceFingerprint": "668f8dd2aec7d4b544af3d669cbddc6ac0e36e4c0fb4dd3368d783fc3e793a16",
         "command": {
           "program": "cargo",
           "args": [
@@ -317,7 +317,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "ed5ee485399c0a460be3e7f285cb328548ae3010fefcb813919a5981ce70b821",
+        "sourceFingerprint": "ab10d70aa253f5ef5ade7acb385091801102319c5957376bbcb25a9988f75ab5",
         "command": {
           "program": "cargo",
           "args": [
@@ -359,7 +359,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "0d34ee63074daa071030d57372d68b20b6d71d9c5ad98b72dca9a0a5b6542307",
+        "sourceFingerprint": "bf9316e385c435d8ebb14e478e0e6080cd32ce2dc32820ee449b677a634143cd",
         "command": {
           "program": "cargo",
           "args": [
@@ -401,7 +401,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "aca6793a0bd3b8ec735fcbb3c54a82fb6899e7b26e2c195da2878e0dcf9a9da0",
+        "sourceFingerprint": "a361f86788d9b0b1f2fb6897c6e35fc9123d0fb8e9afdd90c3450dc9f936ab8e",
         "command": {
           "program": "cargo",
           "args": [
@@ -443,7 +443,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "4717b699f8e7bf0bdea8aad3e68cb36021638a6e415b19d45386f8d32ef445e3",
+        "sourceFingerprint": "fe2b04430d35a72c86333126dfcfea4a68f25c9a1e15ade01b8475aeaff46bd7",
         "command": {
           "program": "cargo",
           "args": [
@@ -496,6 +496,174 @@
       },
       "liveCertification": {
         "status": "not-applicable"
+      }
+    },
+    {
+      "vendorId": "aliyun",
+      "contractGate": "required",
+      "contractCertification": {
+        "status": "passed",
+        "suiteVersion": "1.0.0",
+        "verifiedAt": "2026-12-17",
+        "sourceFingerprint": "c191b9a3af8592d97366d1b46b4179096970b60d39f0bfbdbb518b0ccfa77efd",
+        "command": {
+          "program": "cargo",
+          "args": [
+            "test",
+            "-p",
+            "sdkwork-knowledgebase-engine-aliyun",
+            "--all-targets"
+          ]
+        },
+        "evidence": {
+          "capability": [
+            "crates/sdkwork-knowledgebase-engine-aliyun/tests/aliyun_adapter_http.rs"
+          ],
+          "authentication": [
+            "crates/sdkwork-knowledgebase-engine-aliyun/tests/aliyun_adapter_http.rs"
+          ],
+          "error_mapping": [
+            "crates/sdkwork-knowledgebase-engine-aliyun/tests/aliyun_adapter_http.rs"
+          ],
+          "resilience": [
+            "crates/sdkwork-knowledgebase-provider-runtime/tests/runtime.rs"
+          ],
+          "isolation": [
+            "crates/sdkwork-intelligence-knowledgebase-service/tests/knowledge_engine_space_resolver.rs"
+          ],
+          "health": [
+            "crates/sdkwork-knowledgebase-engine-aliyun/tests/aliyun_adapter_http.rs"
+          ]
+        }
+      },
+      "liveCertification": {
+        "status": "pending"
+      }
+    },
+    {
+      "vendorId": "volcengine",
+      "contractGate": "required",
+      "contractCertification": {
+        "status": "passed",
+        "suiteVersion": "1.0.0",
+        "verifiedAt": "2026-12-17",
+        "sourceFingerprint": "17c1195cc570f990936f86a9ad5a73ae36fef050656db1c06b438813b3623416",
+        "command": {
+          "program": "cargo",
+          "args": [
+            "test",
+            "-p",
+            "sdkwork-knowledgebase-engine-volcengine",
+            "--all-targets"
+          ]
+        },
+        "evidence": {
+          "capability": [
+            "crates/sdkwork-knowledgebase-engine-volcengine/tests/volcengine_adapter_http.rs"
+          ],
+          "authentication": [
+            "crates/sdkwork-knowledgebase-engine-volcengine/tests/volcengine_adapter_http.rs"
+          ],
+          "error_mapping": [
+            "crates/sdkwork-knowledgebase-engine-volcengine/tests/volcengine_adapter_http.rs"
+          ],
+          "resilience": [
+            "crates/sdkwork-knowledgebase-provider-runtime/tests/runtime.rs"
+          ],
+          "isolation": [
+            "crates/sdkwork-intelligence-knowledgebase-service/tests/knowledge_engine_space_resolver.rs"
+          ],
+          "health": [
+            "crates/sdkwork-knowledgebase-engine-volcengine/tests/volcengine_adapter_http.rs"
+          ]
+        }
+      },
+      "liveCertification": {
+        "status": "pending"
+      }
+    },
+    {
+      "vendorId": "tencentcloud",
+      "contractGate": "required",
+      "contractCertification": {
+        "status": "passed",
+        "suiteVersion": "1.0.0",
+        "verifiedAt": "2026-12-17",
+        "sourceFingerprint": "dc280cccd390ce9f222a304722584fa2ca16b61c03706df36245c7d03afcc134",
+        "command": {
+          "program": "cargo",
+          "args": [
+            "test",
+            "-p",
+            "sdkwork-knowledgebase-engine-tencentcloud",
+            "--all-targets"
+          ]
+        },
+        "evidence": {
+          "capability": [
+            "crates/sdkwork-knowledgebase-engine-tencentcloud/tests/tencentcloud_adapter_http.rs"
+          ],
+          "authentication": [
+            "crates/sdkwork-knowledgebase-engine-tencentcloud/tests/tencentcloud_adapter_http.rs"
+          ],
+          "error_mapping": [
+            "crates/sdkwork-knowledgebase-engine-tencentcloud/tests/tencentcloud_adapter_http.rs"
+          ],
+          "resilience": [
+            "crates/sdkwork-knowledgebase-provider-runtime/tests/runtime.rs"
+          ],
+          "isolation": [
+            "crates/sdkwork-intelligence-knowledgebase-service/tests/knowledge_engine_space_resolver.rs"
+          ],
+          "health": [
+            "crates/sdkwork-knowledgebase-engine-tencentcloud/tests/tencentcloud_adapter_http.rs"
+          ]
+        }
+      },
+      "liveCertification": {
+        "status": "pending"
+      }
+    },
+    {
+      "vendorId": "huaweicloud",
+      "contractGate": "required",
+      "contractCertification": {
+        "status": "passed",
+        "suiteVersion": "1.0.0",
+        "verifiedAt": "2026-12-17",
+        "sourceFingerprint": "ec3d25a5fac663a26b5ce2af2965b0328e8d9cf49c6de27172c6ba99070c0e1f",
+        "command": {
+          "program": "cargo",
+          "args": [
+            "test",
+            "-p",
+            "sdkwork-knowledgebase-engine-huaweicloud",
+            "--all-targets"
+          ]
+        },
+        "evidence": {
+          "capability": [
+            "crates/sdkwork-knowledgebase-engine-huaweicloud/tests/huaweicloud_adapter_http.rs"
+          ],
+          "authentication": [
+            "crates/sdkwork-knowledgebase-engine-huaweicloud/tests/huaweicloud_adapter_http.rs"
+          ],
+          "error_mapping": [
+            "crates/sdkwork-knowledgebase-engine-huaweicloud/tests/huaweicloud_adapter_http.rs"
+          ],
+          "resilience": [
+            "crates/sdkwork-knowledgebase-provider-runtime/tests/runtime.rs"
+          ],
+          "isolation": [
+            "crates/sdkwork-intelligence-knowledgebase-service/tests/knowledge_engine_space_resolver.rs"
+          ],
+          "health": [
+            "crates/sdkwork-knowledgebase-engine-huaweicloud/tests/huaweicloud_adapter_http.rs"
+          ]
+        }
+      },
+      "liveCertification": {
+        "status": "pending"
       }
     }
   ]

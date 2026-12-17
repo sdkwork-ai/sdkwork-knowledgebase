@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.external-knowledge-engine.vendor",
+  "vendorId": "aliyun",
+  "displayName": "Alibaba Cloud Model Studio Knowledge (Bailian)",
+  "category": "knowledge_platform",
+  "implementationId": "engine.knowledge.external.aliyun",
+  "agentProviderId": "provider.knowledge.external.aliyun",
+  "integrationTier": "adapter",
+  "upstream": {
+    "repositoryUrl": "https://help.aliyun.com/zh/model-studio/rag/channels",
+    "defaultBranch": "main",
+    "submodulePath": "external/knowledge-engines/upstream/aliyun",
+    "license": "Proprietary",
+    "homepage": "https://www.aliyun.com/product/bailian"
+  },
+  "spiMapping": {
+    "search": true,
+    "read": true,
+    "list": false,
+    "health": true,
+    "ingest": false,
+    "syncSources": false
+  },
+  "authModels": ["api_key", "bearer_token"],
+  "adapterCrate": "crates/sdkwork-knowledgebase-engine-aliyun",
+  "notes": "DashScope RAG index retrieval/search and chunk-list read; API key bearer auth; index id is the binding remote resource."
+}

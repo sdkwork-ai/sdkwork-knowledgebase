@@ -3,6 +3,7 @@ use sdkwork_intelligence_knowledgebase_service::ports::knowledge_access_control:
     KnowledgeAccessControl, KnowledgeAccessControlError, KnowledgeAccessRole,
     KnowledgeSpaceMember as ServiceSpaceMember, KnowledgeSubjectType,
 };
+use sdkwork_intelligence_knowledgebase_service::ports::knowledge_drive_node_tree::KnowledgeDriveNodeTree as _;
 use sdkwork_intelligence_knowledgebase_service::{
     group_space_access::GroupKnowledgeSpaceAccessAuthorizer,
     okf::{OkfBundleFileRegistryService, OkfBundleInitializerService},
@@ -14,7 +15,6 @@ use sdkwork_intelligence_knowledgebase_service::{
     },
     space::KnowledgeSpaceService,
 };
-use sdkwork_intelligence_knowledgebase_service::ports::knowledge_drive_node_tree::KnowledgeDriveNodeTree as _;
 use sdkwork_knowledgebase_contract::rag::{
     KnowledgeAgentBinding, KnowledgeAgentProfile, KnowledgeRetrievalBinding,
 };
@@ -77,7 +77,10 @@ fn effective_organization_owner_id(
     runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
 ) -> u64 {
-    context.organization_id.filter(|id| *id != 0).unwrap_or_else(|| runtime.organization_id())
+    context
+        .organization_id
+        .filter(|id| *id != 0)
+        .unwrap_or_else(|| runtime.organization_id())
 }
 
 pub(crate) async fn require_writer_drive_space(
@@ -86,16 +89,26 @@ pub(crate) async fn require_writer_drive_space(
     space: &KnowledgeSpace,
 ) -> ApiResult<()> {
     let drive_space_id = space.drive_space_id.as_deref().ok_or_else(|| {
-        ApiError::new(StatusCode::FORBIDDEN, "knowledge_space_drive_binding_missing", "knowledge space is not bound to a Drive space")
+        ApiError::new(
+            StatusCode::FORBIDDEN,
+            "knowledge_space_drive_binding_missing",
+            "knowledge space is not bound to a Drive space",
+        )
     })?;
     let actor = require_actor_id(context)?;
     let allowed = runtime
         .drive_tree()
-        .checks_space_role(drive_space_id, &actor, "writer").await
-        .map_err(|error| ApiError::internal("knowledge_drive_access_check_failed", error.to_string()))?;
+        .checks_space_role(drive_space_id, &actor, "writer")
+        .await
+        .map_err(|error| {
+            ApiError::internal("knowledge_drive_access_check_failed", error.to_string())
+        })?;
     if !allowed {
-        return Err(ApiError::new(StatusCode::FORBIDDEN, "knowledge_drive_writer_required",
-            "knowledge writer role requires an effective Drive writer grant"));
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "knowledge_drive_writer_required",
+            "knowledge writer role requires an effective Drive writer grant",
+        ));
     }
     Ok(())
 }

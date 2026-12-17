@@ -29,6 +29,10 @@ const providerAdapterCrates = [
   "qdrant",
   "weaviate",
   "haystack",
+  "aliyun",
+  "volcengine",
+  "tencentcloud",
+  "huaweicloud",
 ];
 const credentialAccessContextFields = [
   "tenant_id",
@@ -90,6 +94,14 @@ const requiredPaths = [
   "crates/sdkwork-knowledgebase-engine-weaviate/tests/weaviate_adapter_http.rs",
   "crates/sdkwork-knowledgebase-engine-haystack/src/lib.rs",
   "crates/sdkwork-knowledgebase-engine-haystack/tests/haystack_adapter_http.rs",
+  "crates/sdkwork-knowledgebase-engine-aliyun/src/lib.rs",
+  "crates/sdkwork-knowledgebase-engine-aliyun/tests/aliyun_adapter_http.rs",
+  "crates/sdkwork-knowledgebase-engine-volcengine/src/lib.rs",
+  "crates/sdkwork-knowledgebase-engine-volcengine/tests/volcengine_adapter_http.rs",
+  "crates/sdkwork-knowledgebase-engine-tencentcloud/src/lib.rs",
+  "crates/sdkwork-knowledgebase-engine-tencentcloud/tests/tencentcloud_adapter_http.rs",
+  "crates/sdkwork-knowledgebase-engine-huaweicloud/src/lib.rs",
+  "crates/sdkwork-knowledgebase-engine-huaweicloud/tests/huaweicloud_adapter_http.rs",
   "crates/sdkwork-intelligence-knowledgebase-service/tests/knowledge_engine_native.rs",
   "crates/sdkwork-intelligence-knowledgebase-service/src/knowledge_engine/space_resolver.rs",
   "crates/sdkwork-intelligence-knowledgebase-service/tests/knowledge_engine_space_resolver.rs",
@@ -218,6 +230,34 @@ assert(
     "utf8",
   )).includes("HaystackKnowledgeEngine"),
   "runtime must wire Haystack adapter crate alongside other external adapters",
+);
+assert(
+  (await readFile(
+    path.join(root, "crates/sdkwork-routes-knowledgebase-app-api/src/knowledge_engine_adapters.rs"),
+    "utf8",
+  )).includes("AliyunKnowledgeEngine"),
+  "runtime must wire Aliyun Model Studio adapter crate",
+);
+assert(
+  (await readFile(
+    path.join(root, "crates/sdkwork-routes-knowledgebase-app-api/src/knowledge_engine_adapters.rs"),
+    "utf8",
+  )).includes("VolcengineKnowledgeEngine"),
+  "runtime must wire Volcengine VikingDB adapter crate",
+);
+assert(
+  (await readFile(
+    path.join(root, "crates/sdkwork-routes-knowledgebase-app-api/src/knowledge_engine_adapters.rs"),
+    "utf8",
+  )).includes("TencentcloudKnowledgeEngine"),
+  "runtime must wire Tencent Cloud LKEAP adapter crate",
+);
+assert(
+  (await readFile(
+    path.join(root, "crates/sdkwork-routes-knowledgebase-app-api/src/knowledge_engine_adapters.rs"),
+    "utf8",
+  )).includes("HuaweicloudKnowledgeEngine"),
+  "runtime must wire Huawei Cloud AppStage adapter crate",
 );
 
 const hostedBackendSource = await readFile(

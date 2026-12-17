@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.external-knowledge-engine.vendor",
+  "vendorId": "huaweicloud",
+  "displayName": "Huawei Cloud AppStage Knowledge Center",
+  "category": "knowledge_platform",
+  "implementationId": "engine.knowledge.external.huaweicloud",
+  "agentProviderId": "provider.knowledge.external.huaweicloud",
+  "integrationTier": "adapter",
+  "upstream": {
+    "repositoryUrl": "https://support.huaweicloud.com/api-appstage/SearchEmbedData.html",
+    "defaultBranch": "main",
+    "submodulePath": "external/knowledge-engines/upstream/huaweicloud",
+    "license": "Proprietary",
+    "homepage": "https://www.huaweicloud.com/product/appstage.html"
+  },
+  "spiMapping": {
+    "search": true,
+    "read": true,
+    "list": false,
+    "health": true,
+    "ingest": false,
+    "syncSources": false
+  },
+  "authModels": ["api_key", "bearer_token"],
+  "adapterCrate": "crates/sdkwork-knowledgebase-engine-huaweicloud",
+  "notes": "AppStage Knowledge Center embed-datas retrieval and chunk read by id; platform API key bearer auth; knowledge base id is the binding remote resource."
+}

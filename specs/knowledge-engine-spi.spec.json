@@ -297,7 +297,11 @@
       "onyx",
       "anythingllm",
       "open-webui",
-      "flowise"
+      "flowise",
+      "aliyun",
+      "volcengine",
+      "tencentcloud",
+      "huaweicloud"
     ],
     "optionalCredentialProviders": [
       "chroma",

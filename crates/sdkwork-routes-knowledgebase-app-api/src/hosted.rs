@@ -259,8 +259,12 @@ impl KnowledgeDriveImportAppService for HostedDriveImportService {
             ));
         }
         let request = resolve_drive_import_request(
-            self.runtime.drive_tree(), request, context.actor_id, &authorized_drive_space_id,
-        ).await?;
+            self.runtime.drive_tree(),
+            request,
+            context.actor_id,
+            &authorized_drive_space_id,
+        )
+        .await?;
         let service = KnowledgeDriveImportService::new(
             self.runtime.drive_storage(),
             self.runtime.drive_import_metadata_store(),
@@ -684,7 +688,8 @@ impl KnowledgeBrowserApi for HostedBrowserService {
         let service = KnowledgeBrowserService::new(
             self.runtime.drive_tree(),
             self.runtime.browser_projection_store(),
-        ).with_reader(context.actor_id);
+        )
+        .with_reader(context.actor_id);
         let page = service
             .list(&space, request)
             .await
@@ -1324,7 +1329,11 @@ async fn resolve_drive_import_request(
         error => ApiError::internal("knowledge_drive_node_tree_failed", error.to_string()),
     })?;
     if check.is_none() {
-        return Err(ApiError::new(StatusCode::FORBIDDEN, "knowledge_drive_node_outside_bound_space", "uploaded file is not in the bound knowledge Drive space"));
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "knowledge_drive_node_outside_bound_space",
+            "uploaded file is not in the bound knowledge Drive space",
+        ));
     }
     let locator = node.object_locator.ok_or_else(|| {
         ApiError::invalid_request(

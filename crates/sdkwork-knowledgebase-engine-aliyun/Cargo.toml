@@ -1,0 +1,29 @@
+[package]
+rust-version.workspace = true
+name = "sdkwork-knowledgebase-engine-aliyun"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Alibaba Cloud Model Studio Knowledge (Bailian) external knowledge engine adapter for SDKWork Knowledgebase SPI"
+
+[lib]
+name = "sdkwork_knowledgebase_engine_aliyun"
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sdkwork-intelligence-knowledgebase-service.workspace = true
+sdkwork-knowledgebase-contract.workspace = true
+sdkwork-knowledgebase-provider-runtime.workspace = true
+tracing = "0.1"
+zeroize.workspace = true
+
+[dev-dependencies]
+sdkwork-knowledgebase-test-support.workspace = true
+tokio.workspace = true
+wiremock.workspace = true

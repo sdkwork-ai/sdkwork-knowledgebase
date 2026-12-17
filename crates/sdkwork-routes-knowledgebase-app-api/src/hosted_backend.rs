@@ -33,16 +33,15 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::OkfConceptPublishState;
 use sdkwork_knowledgebase_contract::{
-    CreateKnowledgeSpaceRequest, CreateKnowledgeSourceRequest,
-    GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeIndex,
-    KnowledgeIndexList, KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList,
-    KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile,
-    KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList,
-    KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeTenantStatus,
-    KnowledgeTenantStatusEnum, OkfBundleExportRequest, OkfBundleImportRequest,
-    OkfBundleImportResult, OkfCandidateResult, OkfCandidateResultList, OkfCandidateReviewRequest,
-    OkfCompileJobRequest, OkfConceptPublishRequest, OkfConceptSummary, OkfIndexDocument,
-    OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
+    CreateKnowledgeSourceRequest, CreateKnowledgeSpaceRequest, GroupKnowledgebaseLaunchCapability,
+    IngestionJob, KnowledgeIndex, KnowledgeIndexList, KnowledgeIndexRequest,
+    KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList, KnowledgeOkfProfileRequest,
+    KnowledgeProviderHealth, KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest,
+    KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList, KnowledgeSource, KnowledgeSpace,
+    KnowledgeSpaceMember, KnowledgeTenantStatus, KnowledgeTenantStatusEnum, OkfBundleExportRequest,
+    OkfBundleImportRequest, OkfBundleImportResult, OkfCandidateResult, OkfCandidateResultList,
+    OkfCandidateReviewRequest, OkfCompileJobRequest, OkfConceptPublishRequest, OkfConceptSummary,
+    OkfIndexDocument, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
 };
 use sdkwork_routes_knowledgebase_backend_api::{
     BackendApiError, BackendApiResult, KnowledgeBackendApi, KnowledgeBackendRequestContext,
@@ -1622,7 +1621,9 @@ impl KnowledgeBackendApi for HostedBackendApi {
         // the new space; a body-supplied owner subject is never trusted
         // on the administration surface.
         request.owner_subject_type = Some("user".to_string());
-        request.owner_subject_id = context.operator_id.map(|operator_id| operator_id.to_string());
+        request.owner_subject_id = context
+            .operator_id
+            .map(|operator_id| operator_id.to_string());
         let app_context = crate::ports::KnowledgeAppRequestContext {
             tenant_id: context.tenant_id,
             actor_id: context.operator_id,

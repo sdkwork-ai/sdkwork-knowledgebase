@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.external-knowledge-engine.vendor",
+  "vendorId": "tencentcloud",
+  "displayName": "Tencent Cloud LLM Knowledge Engine (LKEAP)",
+  "category": "knowledge_platform",
+  "implementationId": "engine.knowledge.external.tencentcloud",
+  "agentProviderId": "provider.knowledge.external.tencentcloud",
+  "integrationTier": "adapter",
+  "upstream": {
+    "repositoryUrl": "https://github.com/TencentCloud/tencentcloud-sdk-go",
+    "defaultBranch": "master",
+    "submodulePath": "external/knowledge-engines/upstream/tencentcloud",
+    "license": "Apache-2.0",
+    "homepage": "https://cloud.tencent.com/product/lke"
+  },
+  "spiMapping": {
+    "search": true,
+    "read": true,
+    "list": false,
+    "health": true,
+    "ingest": false,
+    "syncSources": false
+  },
+  "authModels": ["tc3_hmac_sha256", "secret_id_secret_key"],
+  "adapterCrate": "crates/sdkwork-knowledgebase-engine-tencentcloud",
+  "notes": "LKEAP RetrieveKnowledge with TC3-HMAC-SHA256 signing; credential locator resolves to secretId:secretKey or JSON secretId/secretKey; knowledge base id is the binding remote resource."
+}

@@ -34,6 +34,10 @@ members = [
     "crates/sdkwork-knowledgebase-engine-qdrant",
     "crates/sdkwork-knowledgebase-engine-weaviate",
     "crates/sdkwork-knowledgebase-engine-haystack",
+    "crates/sdkwork-knowledgebase-engine-aliyun",
+    "crates/sdkwork-knowledgebase-engine-volcengine",
+    "crates/sdkwork-knowledgebase-engine-tencentcloud",
+    "crates/sdkwork-knowledgebase-engine-huaweicloud",
 ]
 exclude = [
     "sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-rust",
@@ -147,6 +151,10 @@ sdkwork-knowledgebase-engine-chroma = { path = "crates/sdkwork-knowledgebase-eng
 sdkwork-knowledgebase-engine-qdrant = { path = "crates/sdkwork-knowledgebase-engine-qdrant" }
 sdkwork-knowledgebase-engine-weaviate = { path = "crates/sdkwork-knowledgebase-engine-weaviate" }
 sdkwork-knowledgebase-engine-haystack = { path = "crates/sdkwork-knowledgebase-engine-haystack" }
+sdkwork-knowledgebase-engine-aliyun = { path = "crates/sdkwork-knowledgebase-engine-aliyun" }
+sdkwork-knowledgebase-engine-volcengine = { path = "crates/sdkwork-knowledgebase-engine-volcengine" }
+sdkwork-knowledgebase-engine-tencentcloud = { path = "crates/sdkwork-knowledgebase-engine-tencentcloud" }
+sdkwork-knowledgebase-engine-huaweicloud = { path = "crates/sdkwork-knowledgebase-engine-huaweicloud" }
 sdkwork-drive-workspace-service = { path = "../sdkwork-drive/crates/sdkwork-drive-workspace-service" }
 sdkwork-drive-uploader-service = { path = "../sdkwork-drive/crates/sdkwork-drive-uploader-service" }
 sdkwork-drive-config = { path = "../sdkwork-drive/crates/sdkwork-drive-config" }

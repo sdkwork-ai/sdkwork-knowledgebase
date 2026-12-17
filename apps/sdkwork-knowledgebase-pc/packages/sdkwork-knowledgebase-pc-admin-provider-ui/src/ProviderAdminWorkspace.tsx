@@ -54,6 +54,10 @@ const PROVIDER_IMPLEMENTATIONS = [
   { id: 'engine.knowledge.external.qdrant', label: 'Qdrant' },
   { id: 'engine.knowledge.external.weaviate', label: 'Weaviate' },
   { id: 'engine.knowledge.external.haystack', label: 'Haystack' },
+  { id: 'engine.knowledge.external.aliyun', label: 'Alibaba Cloud Bailian Knowledge' },
+  { id: 'engine.knowledge.external.volcengine', label: 'Volcengine VikingDB Knowledge' },
+  { id: 'engine.knowledge.external.tencentcloud', label: 'Tencent Cloud LKEAP' },
+  { id: 'engine.knowledge.external.huaweicloud', label: 'Huawei Cloud AppStage Knowledge' },
 ] as const;
 
 function displayDate(value: string | null | undefined, fallback: string): string {

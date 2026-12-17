@@ -427,7 +427,9 @@ impl KnowledgeAppApi for FullAppApi {
         page_size: Option<u32>,
         scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
     ) -> ApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>> {
-        self.space.list_spaces(context, cursor, page_size, scope).await
+        self.space
+            .list_spaces(context, cursor, page_size, scope)
+            .await
     }
 
     async fn create_space(

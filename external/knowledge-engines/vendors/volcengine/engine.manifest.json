@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.external-knowledge-engine.vendor",
+  "vendorId": "volcengine",
+  "displayName": "Volcengine VikingDB Knowledge Engine",
+  "category": "knowledge_platform",
+  "implementationId": "engine.knowledge.external.volcengine",
+  "agentProviderId": "provider.knowledge.external.volcengine",
+  "integrationTier": "adapter",
+  "upstream": {
+    "repositoryUrl": "https://github.com/volcengine/vikingdb-python-sdk",
+    "defaultBranch": "main",
+    "submodulePath": "external/knowledge-engines/upstream/volcengine",
+    "license": "Apache-2.0",
+    "homepage": "https://www.volcengine.com/product/vikingdb"
+  },
+  "spiMapping": {
+    "search": true,
+    "read": true,
+    "list": false,
+    "health": true,
+    "ingest": false,
+    "syncSources": false
+  },
+  "authModels": ["api_key", "bearer_token"],
+  "adapterCrate": "crates/sdkwork-knowledgebase-engine-volcengine",
+  "notes": "VikingDB knowledge search_knowledge and point/info read; API key bearer auth; knowledge base resource id is the binding remote resource."
+}

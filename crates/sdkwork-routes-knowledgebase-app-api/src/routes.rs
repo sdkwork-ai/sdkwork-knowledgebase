@@ -357,7 +357,12 @@ async fn list_spaces(
 ) -> Result<Response, ApiProblem> {
     let context = require_app_context(context)?;
     reject_forbidden_pagination_aliases(uri.query())?;
-    ok_list_json(state.api.list_spaces(context, query.cursor, query.page_size, query.scope).await)
+    ok_list_json(
+        state
+            .api
+            .list_spaces(context, query.cursor, query.page_size, query.scope)
+            .await,
+    )
 }
 
 async fn create_space(
@@ -1350,7 +1355,8 @@ async fn create_agent_profile_retrieval_preview(
                 request.with_tenant_id(tenant_id),
             )
             .await,
-    )}
+    )
+}
 
 async fn create_agent_profile_chat(
     State(state): State<AppState>,

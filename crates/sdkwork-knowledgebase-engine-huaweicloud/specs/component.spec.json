@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-knowledgebase-engine-huaweicloud",
+    "displayName": "SDKWork Knowledgebase Huawei Cloud AppStage Knowledge Adapter",
+    "version": "0.1.0",
+    "type": "rust-crate",
+    "root": "sdkwork-knowledgebase/crates/sdkwork-knowledgebase-engine-huaweicloud",
+    "domain": "intelligence",
+    "capability": "knowledgebase",
+    "surface": "engine-adapter",
+    "languages": [
+      "rust"
+    ],
+    "generated": false,
+    "private": false,
+    "manifests": [
+      "Cargo.toml"
+    ]
+  },
+  "canonicalSpecs": [
+    {
+      "file": "COMPONENT_SPEC.md",
+      "path": "../../../sdkwork-specs/COMPONENT_SPEC.md",
+      "purpose": "Component-local contract and discovery rules."
+    },
+    {
+      "file": "CODE_STYLE_SPEC.md",
+      "path": "../../../sdkwork-specs/CODE_STYLE_SPEC.md",
+      "purpose": "Authored source organization and generated code boundaries."
+    },
+    {
+      "file": "NAMING_SPEC.md",
+      "path": "../../../sdkwork-specs/NAMING_SPEC.md",
+      "purpose": "Canonical package and component naming rules."
+    },
+    {
+      "file": "RUST_CODE_SPEC.md",
+      "path": "../../../sdkwork-specs/RUST_CODE_SPEC.md",
+      "purpose": "Rust crate boundary rules."
+    },
+    {
+      "file": "MODULE_SPEC.md",
+      "path": "../../../sdkwork-specs/MODULE_SPEC.md",
+      "purpose": "Reusable adapter module boundary rules."
+    },
+    {
+      "file": "SECURITY_SPEC.md",
+      "path": "../../../sdkwork-specs/SECURITY_SPEC.md",
+      "purpose": "Secret handling and provider boundary rules."
+    },
+    {
+      "file": "TEST_SPEC.md",
+      "path": "../../../sdkwork-specs/TEST_SPEC.md",
+      "purpose": "Verification requirements."
+    }
+  ],
+  "contracts": {
+    "layerRole": "backend-provider",
+    "publicExports": [
+      "."
+    ],
+    "runtimeEntrypoints": [
+      "HuaweicloudKnowledgeEngine",
+      "HuaweicloudConnectorConfig",
+      "HUAWEICLOUD_IMPLEMENTATION_ID",
+      "HUAWEICLOUD_AGENT_PROVIDER_ID"
+    ],
+    "providedPorts": [
+      {
+        "name": "huaweicloudKnowledgeEngine",
+        "export": "."
+      }
+    ],
+    "requiredPorts": [
+      {
+        "name": "knowledgeEngineSpi",
+        "export": ".",
+        "target": "sdkwork_intelligence_knowledgebase_service::knowledge_engine::KnowledgeEngine"
+      }
+    ],
+    "routeManifest": null,
+    "sdkClients": [],
+    "sdkDependencies": [],
+    "dependencyApiExports": [],
+    "dependencyApiSurfaces": [],
+    "events": [],
+    "configKeys": [
+      "SDKWORK_KNOWLEDGEBASE_HUAWEICLOUD_BASE_URL",
+      "SDKWORK_KNOWLEDGEBASE_HUAWEICLOUD_KNOWLEDGE_BASE_ID",
+      "SDKWORK_KNOWLEDGEBASE_HUAWEICLOUD_ALLOW_PRIVATE_NETWORK"
+    ]
+  },
+  "verification": {
+    "commands": [
+      "cargo test -p sdkwork-knowledgebase-engine-huaweicloud"
+    ]
+  }
+}
