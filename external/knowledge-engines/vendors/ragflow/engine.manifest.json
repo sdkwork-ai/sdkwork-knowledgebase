@@ -19,7 +19,7 @@
     "read": true,
     "list": false,
     "health": true,
-    "ingest": false,
+    "ingest": true,
     "syncSources": false
   },
   "authModels": ["api_key", "bearer_token"],

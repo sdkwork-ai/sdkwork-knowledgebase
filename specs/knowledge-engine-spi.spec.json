@@ -155,7 +155,7 @@
     ],
     "syncMethod": "KnowledgeEngine::sync_document",
     "syncCapability": "ingest",
-    "supportedProviders": ["dify"],
+    "supportedProviders": ["dify", "ragflow"],
     "unsupportedBehavior": "Adapters without a Provider-side document creation API keep Ingest disabled, expose only health/search/read, and uploads remain safe in Drive plus the local provider-neutral index.",
     "databaseCompatibility": "Knowledge spaces, sources, documents, versions, chunks, and bindings stay provider-neutral. The source record stores the synchronized Provider implementation and remote document linkage in metadata only after a successful sync."
   },

@@ -105,7 +105,7 @@
         "status": "passed",
         "suiteVersion": "1.0.0",
         "verifiedAt": "2026-08-08",
-        "sourceFingerprint": "1df105bb6dad838a859f643e274caede2d1ae668d81bea4da76bb054c4ca9b9b",
+        "sourceFingerprint": "af536d1ff35efc7436a28dfe790f4e9ebd557062662ae3cdc1158677b6da84e6",
         "command": {
           "program": "cargo",
           "args": [

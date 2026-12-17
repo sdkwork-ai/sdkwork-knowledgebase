@@ -419,7 +419,8 @@ documentation claiming more than the evidence proves.
   upload/sync path: uploaded files are stored in SDKWork Drive, imported into
   provider-neutral source/document/version/chunks, then synchronized to the
   active external binding when the binding advertises `Ingest`. Dify implements
-  `POST /datasets/{dataset_id}/document/create-by-text` and advertises `Ingest`;
+  `POST /datasets/{dataset_id}/document/create-by-text` and RAGFlow implements
+  empty-document creation plus manual chunk addition; both advertise `Ingest`;
   other adapters keep `Ingest` disabled and stay explicitly `Unsupported` rather
   than reporting a fake sync. Successful syncs persist the Provider
   implementation and remote document linkage in the source metadata; the

@@ -65,8 +65,11 @@ and remote document id in the source metadata; the Drive-backed original
 remains authoritative.
 
 At adapter tier, Dify declares `Ingest` through
-`POST /v1/datasets/{dataset_id}/document/create-by-text`. Adapters that do not
-have a safe Provider-side text-ingestion API (or require native embeddings /
+`POST /v1/datasets/{dataset_id}/document/create-by-text`. RAGFlow declares
+`Ingest` through the two-step JSON API: create an empty document with
+`POST /api/v1/datasets/{dataset_id}/documents?type=empty`, then add the extracted
+text with `POST /api/v1/datasets/{dataset_id}/documents/{document_id}/chunks`.
+Adapters that do not have a safe Provider-side text-ingestion API (or require native embeddings /
 multipart uploads such as Chroma, Qdrant, or Weaviate) keep `Ingest` disabled
 and return `Unsupported`; their uploads still persist safely in Drive and the
 provider-neutral local index. This is capability-gated behavior, not a silent

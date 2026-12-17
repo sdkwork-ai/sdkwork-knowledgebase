@@ -2,8 +2,9 @@
 
 use reqwest::Method;
 use sdkwork_knowledgebase_contract::knowledge_engine::{
-    KnowledgeEngineDocument, KnowledgeEngineDocumentRef, KnowledgeEngineError,
-    KnowledgeEngineSearchHit, KnowledgeEngineSearchResult,
+    KnowledgeEngineDocument, KnowledgeEngineDocumentRef, KnowledgeEngineDocumentSyncRequest,
+    KnowledgeEngineDocumentSyncResult, KnowledgeEngineError, KnowledgeEngineSearchHit,
+    KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
     encoded_path_segment, engine_provider_error, is_path_segment_id, optional_bearer_token,
@@ -196,6 +197,97 @@ impl RagflowApiClient {
             source_uri: Some(format!(
                 "ragflow://document/{document_id}/chunks/{chunk_id}"
             )),
+        })
+    }
+
+    /// Creates an empty RAGFlow document and adds the Drive-extracted text as
+    /// a manual chunk, avoiding multipart upload at adapter tier.
+    pub async fn sync_document(
+        &self,
+        context: &ProviderExecutionContext,
+        dataset_id: &str,
+        request: &KnowledgeEngineDocumentSyncRequest,
+    ) -> Result<KnowledgeEngineDocumentSyncResult, KnowledgeEngineError> {
+        let dataset_id = Self::validated_id("dataset id", dataset_id)?;
+        let base = self.config.base_url.trim_end_matches('/');
+        let create_url = format!(
+            "{}/api/v1/datasets/{}/documents?type=empty",
+            base,
+            encoded_path_segment(dataset_id),
+        );
+        let create_request =
+            ProviderHttpRequest::new(ProviderOperation::Ingest, Method::POST, create_url)
+                .map_err(KnowledgeEngineError::from)?
+                .optional_bearer_auth(self.bearer_token())
+                .map_err(KnowledgeEngineError::from)?
+                .json(&serde_json::json!({ "name": request.title }))
+                .map_err(KnowledgeEngineError::from)?
+                .idempotent(false);
+        let create_response = self
+            .http
+            .execute(context, create_request)
+            .await
+            .map_err(KnowledgeEngineError::from)?;
+        let created: RagflowApiResponse<serde_json::Value> =
+            create_response.json().map_err(KnowledgeEngineError::from)?;
+        if created.code != 0 {
+            return Err(engine_provider_error(
+                ProviderOperation::Ingest,
+                RAGFLOW_IMPLEMENTATION_ID,
+                ProviderErrorCategory::InvalidResponse,
+                "ragflow rejected document creation",
+            ));
+        }
+        let remote_document_id = created
+            .data
+            .as_ref()
+            .and_then(|data| {
+                data.as_array()
+                    .and_then(|items| items.first())
+                    .or(Some(data))
+                    .and_then(|document| document.get("id"))
+            })
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| {
+                KnowledgeEngineError::Validation(
+                    "ragflow document creation did not return a document id".to_string(),
+                )
+            })?;
+        let document_id = Self::validated_id("document id", &remote_document_id)?;
+        let chunk_url = format!(
+            "{}/api/v1/datasets/{}/documents/{}/chunks",
+            base,
+            encoded_path_segment(dataset_id),
+            encoded_path_segment(document_id),
+        );
+        let chunk_request =
+            ProviderHttpRequest::new(ProviderOperation::Ingest, Method::POST, chunk_url)
+                .map_err(KnowledgeEngineError::from)?
+                .optional_bearer_auth(self.bearer_token())
+                .map_err(KnowledgeEngineError::from)?
+                .json(&serde_json::json!({ "content": request.content }))
+                .map_err(KnowledgeEngineError::from)?
+                .idempotent(false);
+        let chunk_response = self
+            .http
+            .execute(context, chunk_request)
+            .await
+            .map_err(KnowledgeEngineError::from)?;
+        let chunk_result: RagflowApiResponse<serde_json::Value> =
+            chunk_response.json().map_err(KnowledgeEngineError::from)?;
+        if chunk_result.code != 0 {
+            return Err(engine_provider_error(
+                ProviderOperation::Ingest,
+                RAGFLOW_IMPLEMENTATION_ID,
+                ProviderErrorCategory::InvalidResponse,
+                "ragflow rejected chunk creation",
+            ));
+        }
+        Ok(KnowledgeEngineDocumentSyncResult {
+            implementation_id: RAGFLOW_IMPLEMENTATION_ID.to_string(),
+            remote_document_id: Some(remote_document_id),
+            deduplicated: false,
         })
     }
 }

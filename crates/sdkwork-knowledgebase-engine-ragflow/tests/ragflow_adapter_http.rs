@@ -1,6 +1,6 @@
 use sdkwork_intelligence_knowledgebase_service::knowledge_engine::KnowledgeEngine;
 use sdkwork_knowledgebase_contract::knowledge_engine::{
-    KnowledgeEngineHealthStatus, KnowledgeEngineSearchRequest,
+    KnowledgeEngineDocumentSyncRequest, KnowledgeEngineHealthStatus, KnowledgeEngineSearchRequest,
 };
 use sdkwork_knowledgebase_engine_ragflow::{
     RagflowConnectorConfig, RagflowKnowledgeEngine, RAGFLOW_IMPLEMENTATION_ID,
@@ -81,4 +81,55 @@ async fn ragflow_search_uses_configured_remote_resource_id() {
     assert_eq!(result.hits.len(), 1);
     assert_eq!(result.hits[0].document.document_id, "42/doc-42#chunk-9");
     assert_eq!(result.hits[0].snippet, "space scoped ragflow answer");
+}
+
+#[tokio::test]
+async fn ragflow_sync_document_creates_empty_document_then_adds_chunk() {
+    let mock_server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/v1/datasets/binding-dataset/documents"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "code": 0,
+            "data": [{ "id": "doc-provider-7", "name": "Drive-backed policy" }]
+        })))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(
+            "/api/v1/datasets/binding-dataset/documents/doc-provider-7/chunks",
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "code": 0,
+            "data": { "chunk": { "id": "chunk-1" } }
+        })))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+    let engine = RagflowKnowledgeEngine::with_config(RagflowConnectorConfig {
+        base_url: mock_server.uri(),
+        api_key: zeroize::Zeroizing::new("test-api-key".to_string()),
+        allow_private_network: true,
+        default_dataset_id: Some("binding-dataset".to_string()),
+    });
+
+    let result = engine
+        .sync_document(
+            &provider_execution_context(1, 2, 42, 7, "trace-ragflow-sync"),
+            KnowledgeEngineDocumentSyncRequest {
+                tenant_id: 1,
+                space_id: 42,
+                document_id: "42".to_string(),
+                title: "Drive-backed policy".to_string(),
+                content: "Policy content extracted from SDKWork Drive".to_string(),
+                mime_type: Some("text/markdown".to_string()),
+                checksum_sha256_hex: Some("a".repeat(64)),
+                source_uri: Some("drive://nodes/node-7".to_string()),
+            },
+        )
+        .await
+        .expect("provider sync");
+
+    assert_eq!(result.implementation_id, RAGFLOW_IMPLEMENTATION_ID);
+    assert_eq!(result.remote_document_id.as_deref(), Some("doc-provider-7"));
 }
