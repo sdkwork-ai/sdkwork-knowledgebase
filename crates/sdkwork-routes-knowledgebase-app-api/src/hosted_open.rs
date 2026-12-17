@@ -1,20 +1,24 @@
 use async_trait::async_trait;
 use sdkwork_knowledgebase_contract::{
     IngestionJob, KnowledgeBrowserListData, KnowledgeContextPack, KnowledgeContextPackRequest,
-    KnowledgeDocument, KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult,
-    ListKnowledgeBrowserRequest,
+    KnowledgeDocument, KnowledgeDocumentContent, KnowledgeIngestRequest, KnowledgeRetrievalRequest,
+    KnowledgeRetrievalResult, KnowledgeSpace, ListKnowledgeBrowserRequest,
 };
+use sdkwork_knowledgebase_mcp_service::KnowledgeMcpBackend;
 use sdkwork_routes_knowledgebase_open_api::{
     ApiError as OpenApiError, ApiResult as OpenApiResult, KnowledgeOpenApi,
     KnowledgeOpenApiRequestContext,
 };
 
 use crate::{
-    hosted::{HostedBrowserService, HostedDocumentService, HostedIngestService},
+    hosted::{
+        HostedBrowserService, HostedDocumentService, HostedIngestService, HostedSpaceService,
+    },
     runtime::{HostedRetrievalService, KnowledgebaseRuntime},
     ApiError, KnowledgeAppRequestContext, KnowledgeBrowserApi, KnowledgeDocumentAppService,
-    KnowledgeIngestAppService, KnowledgeRetrievalAppService,
+    KnowledgeIngestAppService, KnowledgeRetrievalAppService, KnowledgeSpaceAppService,
 };
+use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) struct HostedOpenApi {
@@ -23,6 +27,7 @@ pub(crate) struct HostedOpenApi {
     ingest: HostedIngestService,
     document: HostedDocumentService,
     browser: HostedBrowserService,
+    space: HostedSpaceService,
 }
 
 impl HostedOpenApi {
@@ -32,6 +37,7 @@ impl HostedOpenApi {
             ingest: HostedIngestService::new(runtime.clone()),
             document: HostedDocumentService::new(runtime.clone()),
             browser: HostedBrowserService::new(runtime.clone()),
+            space: HostedSpaceService::new(runtime.clone()),
             runtime,
         }
     }
@@ -66,6 +72,39 @@ impl HostedOpenApi {
 
 #[async_trait]
 impl KnowledgeOpenApi for HostedOpenApi {
+    fn knowledge_mcp_backend(&self) -> Option<Arc<dyn KnowledgeMcpBackend>> {
+        Some(Arc::new(crate::hosted_mcp::HostedKnowledgeMcpBackend::new(
+            self.clone(),
+        )))
+    }
+
+    async fn list_spaces(
+        &self,
+        context: KnowledgeOpenApiRequestContext,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> OpenApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>> {
+        self.ensure_tenant(&context)?;
+        Self::map_error(
+            self.space
+                .list_spaces(Self::app_context(&context), cursor, page_size, None)
+                .await,
+        )
+    }
+
+    async fn retrieve_document_content(
+        &self,
+        context: KnowledgeOpenApiRequestContext,
+        document_id: u64,
+    ) -> OpenApiResult<KnowledgeDocumentContent> {
+        self.ensure_tenant(&context)?;
+        Self::map_error(
+            self.document
+                .retrieve_document_content(Self::app_context(&context), document_id)
+                .await,
+        )
+    }
+
     async fn create_retrieval(
         &self,
         context: KnowledgeOpenApiRequestContext,

@@ -54,6 +54,7 @@ fn knowledge_open_api_context_from_web_request(
         .map(str::to_owned)
         .or_else(|| principal.session_id().map(str::to_owned))
         .unwrap_or_else(|| principal.user_id().to_owned());
+    let permission_scope = principal.scopes.permission_scope.clone();
     Some(KnowledgeOpenApiRequestContext {
         api_key_id: credential_id,
         tenant_id,
@@ -62,6 +63,7 @@ fn knowledge_open_api_context_from_web_request(
         request_id: context.request_id.0.clone(),
         trace_id: context.trace_id.clone(),
         idempotency_key: context.idempotency_key().map(str::to_owned),
+        permission_scope,
     })
 }
 

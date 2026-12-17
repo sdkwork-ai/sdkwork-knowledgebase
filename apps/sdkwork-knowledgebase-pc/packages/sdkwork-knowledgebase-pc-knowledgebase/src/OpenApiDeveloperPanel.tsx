@@ -12,7 +12,11 @@ import {
 import { useKnowledgebaseRuntimeConfig } from 'sdkwork-knowledgebase-pc-core';
 
 import {
+  buildKnowledgeMcpConfigExample,
+  buildKnowledgeMcpCurlExample,
+  buildKnowledgeMcpEndpoint,
   buildOpenApiCurlExample,
+  KNOWLEDGE_MCP_TOOL_SCOPES,
   OPEN_API_ENDPOINTS,
   OPEN_API_PREFIX,
   type OpenApiEndpointDoc,
@@ -27,19 +31,21 @@ export function OpenApiDeveloperPanel() {
   const { t } = useTranslation(['kb', 'common']);
   const runtimeConfig = useKnowledgebaseRuntimeConfig();
   const openApiBaseUrl = `${runtimeConfig.openApiBaseUrl.replace(/\/+$/, '')}${OPEN_API_PREFIX}`;
-  const [copiedBaseUrl, setCopiedBaseUrl] = useState(false);
-  const [copiedCurl, setCopiedCurl] = useState(false);
+  const mcpEndpoint = buildKnowledgeMcpEndpoint(openApiBaseUrl);
+  const mcpConfigExample = buildKnowledgeMcpConfigExample(openApiBaseUrl);
+  const mcpCurlExample = buildKnowledgeMcpCurlExample(openApiBaseUrl);
+  const [copiedMark, setCopiedMark] = useState<string | null>(null);
 
-  const copyToClipboard = async (value: string, mark: 'base' | 'curl') => {
+  const copyToClipboard = async (
+    value: string,
+    mark: 'base' | 'curl' | 'mcpEndpoint' | 'mcpConfig' | 'mcpCurl',
+  ) => {
     try {
       await navigator.clipboard.writeText(value);
-      if (mark === 'base') {
-        setCopiedBaseUrl(true);
-        window.setTimeout(() => setCopiedBaseUrl(false), 1500);
-      } else {
-        setCopiedCurl(true);
-        window.setTimeout(() => setCopiedCurl(false), 1500);
-      }
+      setCopiedMark(mark);
+      window.setTimeout(() => {
+        setCopiedMark((current) => (current === mark ? null : current));
+      }, 1500);
     } catch {
       // Clipboard unavailable (permissions/insecure context); surface nothing.
     }
@@ -74,7 +80,7 @@ export function OpenApiDeveloperPanel() {
             onClick={() => copyToClipboard(openApiBaseUrl, 'base')}
             className="w-7 h-7 flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-[var(--color-kb-text)] hover:bg-zinc-100 dark:hover:bg-[var(--color-kb-panel-hover)] transition-all"
           >
-            {copiedBaseUrl ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+            {copiedMark === 'base' ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
           </button>
         </div>
       </div>
@@ -110,6 +116,103 @@ export function OpenApiDeveloperPanel() {
           <Building2 size={13} />
           {t('openApiAuthConsole', { defaultValue: '申请入口：平台控制台 → 组织设置 → Open API Keys' })}
           <ExternalLink size={12} className="opacity-70" />
+        </div>
+      </div>
+
+      {/* MCP server */}
+      <div className="p-5 rounded-2xl border-2 border-emerald-100 dark:border-emerald-900/40 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <Terminal size={16} strokeWidth={2.5} />
+          </div>
+          <div>
+            <div className="text-[13.5px] font-extrabold text-emerald-900 dark:text-emerald-200 tracking-tight">
+              {t('knowledgeMcpTitle', { defaultValue: '知识库 MCP 服务' })}
+            </div>
+            <p className="text-[11.5px] text-emerald-800/70 dark:text-emerald-200/70 font-medium">
+              {t('knowledgeMcpDesc', {
+                defaultValue: '外部 AI 客户端通过 MCP Streamable HTTP 调用知识检索、上下文包与文档工具。',
+              })}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 bg-white/80 dark:bg-[var(--color-kb-input-bg)] border border-emerald-100 dark:border-emerald-900/40 rounded-xl px-4 py-2.5">
+          <code className="flex-1 text-[12px] font-mono text-emerald-900 dark:text-emerald-200 truncate">
+            {mcpEndpoint}
+          </code>
+          <button
+            type="button"
+            title={t('knowledgeMcpCopyEndpoint', { defaultValue: '复制 MCP Endpoint' })}
+            onClick={() => copyToClipboard(mcpEndpoint, 'mcpEndpoint')}
+            className="w-7 h-7 flex items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-all"
+          >
+            {copiedMark === 'mcpEndpoint' ? <Check size={14} /> : <Copy size={14} />}
+          </button>
+        </div>
+        <div className="text-[11.5px] text-emerald-900/80 dark:text-emerald-200/80 leading-relaxed">
+          {t('knowledgeMcpAuthHint', {
+            defaultValue:
+              '认证：使用 SDKWork OAuth 访问令牌（Authorization: Bearer）或 IAM Open API Key（X-API-Key）。凭据必须具有 knowledge.mcp.use；每个工具再校验对应的知识库权限、租户/组织范围与空间 ACL。',
+          })}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {KNOWLEDGE_MCP_TOOL_SCOPES.map(({ permission, purpose }) => (
+            <span
+              key={permission}
+              title={purpose}
+              className="inline-flex items-center rounded-md bg-white/80 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-900/40 px-2 py-1 text-[10.5px] font-mono font-semibold text-emerald-800 dark:text-emerald-200"
+            >
+              {permission}
+            </span>
+          ))}
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-bold text-emerald-900 dark:text-emerald-200">
+                {t('knowledgeMcpConfigTitle', { defaultValue: 'MCP 客户端配置' })}
+              </span>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(mcpConfigExample, 'mcpConfig')}
+                className="px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-900/40 text-[11px] font-bold text-emerald-700 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors flex items-center gap-1.5"
+              >
+                {copiedMark === 'mcpConfig' ? <Check size={12} /> : <Copy size={12} />}
+                {copiedMark === 'mcpConfig'
+                  ? t('openApiCopied', { defaultValue: '已复制' })
+                  : t('openApiCopy', { defaultValue: '复制' })}
+              </button>
+            </div>
+            <pre className="bg-zinc-950 text-zinc-100 rounded-xl p-3 text-[11px] font-mono leading-relaxed overflow-x-auto">
+              {mcpConfigExample}
+            </pre>
+            <p className="text-[10.5px] text-emerald-900/70 dark:text-emerald-200/70">
+              {t('knowledgeMcpBearerHint', {
+                defaultValue:
+                  '若使用 OAuth 访问令牌，请将 headers 中的 X-API-Key 替换为 Authorization: Bearer <access token>；不要把 IAM Open API Key 放入 Bearer。',
+              })}
+            </p>
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-bold text-emerald-900 dark:text-emerald-200">
+                {t('knowledgeMcpCurlTitle', { defaultValue: 'MCP 调用示例（JSON-RPC）' })}
+              </span>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(mcpCurlExample, 'mcpCurl')}
+                className="px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-900/40 text-[11px] font-bold text-emerald-700 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors flex items-center gap-1.5"
+              >
+                {copiedMark === 'mcpCurl' ? <Check size={12} /> : <Copy size={12} />}
+                {copiedMark === 'mcpCurl'
+                  ? t('openApiCopied', { defaultValue: '已复制' })
+                  : t('openApiCopy', { defaultValue: '复制' })}
+              </button>
+            </div>
+            <pre className="bg-zinc-950 text-zinc-100 rounded-xl p-3 text-[11px] font-mono leading-relaxed overflow-x-auto">
+              {mcpCurlExample}
+            </pre>
+          </div>
         </div>
       </div>
 
@@ -186,8 +289,8 @@ export function OpenApiDeveloperPanel() {
             onClick={() => copyToClipboard(curlExample, 'curl')}
             className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-[var(--color-kb-panel-border)] text-[11.5px] font-bold text-zinc-600 dark:text-[var(--color-kb-text)] hover:bg-zinc-50 dark:hover:bg-[var(--color-kb-panel-hover)] transition-colors flex items-center gap-1.5"
           >
-            {copiedCurl ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
-            {copiedCurl
+            {copiedMark === 'curl' ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+            {copiedMark === 'curl'
               ? t('openApiCopied', { defaultValue: '已复制' })
               : t('openApiCopyCurl', { defaultValue: '复制示例' })}
           </button>

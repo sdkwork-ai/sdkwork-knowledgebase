@@ -190,6 +190,28 @@
       },
       "requestContext": "WebRequestContext",
       "apiSurface": "open-api"
+    },
+    {
+      "method": "POST",
+      "path": "/knowledge/v3/api/mcp",
+      "operationId": "mcp.invoke",
+      "tags": [
+        "knowledge"
+      ],
+      "auth": {
+        "mode": "open-api-flexible",
+        "required": true
+      },
+      "handler": {
+        "module": "crate::routes",
+        "name": null
+      },
+      "ownership": {
+        "owner": "sdkwork-knowledgebase",
+        "apiAuthority": "sdkwork-knowledgebase-open-api"
+      },
+      "requestContext": "WebRequestContext",
+      "apiSurface": "open-api"
     }
   ]
 }

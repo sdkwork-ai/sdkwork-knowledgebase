@@ -14,6 +14,7 @@ members = [
     "crates/sdkwork-routes-knowledgebase-internal-api",
     "crates/sdkwork-api-knowledgebase-standalone-gateway",
     "crates/sdkwork-knowledgebase-contract-tests",
+    "crates/sdkwork-knowledgebase-mcp-service",
     "crates/sdkwork-knowledgebase-observability",
     "crates/sdkwork-knowledgebase-provider-secret-adapter",
     "crates/sdkwork-knowledgebase-provider-runtime",
@@ -90,6 +91,7 @@ thiserror = "2"
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
 tower = { version = "0.5", features = ["util"] }
+rmcp = { version = "2.2.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
@@ -98,6 +100,7 @@ wiremock = "0.6"
 zeroize = "1"
 
 sdkwork-knowledgebase-contract = { path = "crates/sdkwork-knowledgebase-contract" }
+sdkwork-knowledgebase-mcp-service = { path = "crates/sdkwork-knowledgebase-mcp-service" }
 sdkwork-knowledgebase-agent-provider = { path = "crates/sdkwork-knowledgebase-agent-provider" }
 cloudrouter-open-sdk = { path = "../sdkwork-cloudrouter/sdks/cloudrouter-open-sdk/cloudrouter-open-sdk-rust/generated/server-openapi", package = "cloudrouter-open-sdk" }
 sdkwork-agent-kernel = { path = "../sdkwork-kernel/sdkwork-agent-kernel" }

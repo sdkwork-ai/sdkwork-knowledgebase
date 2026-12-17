@@ -18,6 +18,10 @@ use sdkwork_knowledgebase_contract::rag::{
     KnowledgeRetrievalMethod, KnowledgeRetrievalRequest, KnowledgeRetrievalResult,
     KnowledgeRetrievalTrace,
 };
+use sdkwork_knowledgebase_contract::KnowledgeSpace;
+use sdkwork_knowledgebase_mcp_service::{
+    KnowledgeMcpBackend, KnowledgeMcpBackendError, KnowledgeMcpRequestContext,
+};
 use sdkwork_routes_knowledgebase_open_api::{
     build_router_with_open_api, manifest, open_route_manifest, wrap_router_with_web_framework,
     wrap_router_with_web_framework_from_env, ApiResult, KnowledgeOpenApi,
@@ -25,6 +29,7 @@ use sdkwork_routes_knowledgebase_open_api::{
 };
 use sdkwork_web_core::RouteAuth;
 use serde_json::Value;
+use std::sync::Arc;
 use std::sync::Mutex;
 use tower::util::ServiceExt;
 
@@ -43,8 +48,21 @@ fn open_api_manifest_uses_public_knowledge_prefix_and_api_key_auth() {
     assert_eq!(manifest::PREFIX, "/knowledge/v3/api");
 
     let routes = manifest::ROUTES;
-    assert_eq!(routes.len(), 8);
-    assert!(routes.iter().all(|route| route.auth_mode == "api-key"));
+    assert_eq!(routes.len(), 9);
+    assert_eq!(
+        routes
+            .iter()
+            .filter(|route| route.auth_mode == "api-key")
+            .count(),
+        8
+    );
+    assert_eq!(
+        routes
+            .iter()
+            .find(|route| route.operation_id == "mcp.invoke")
+            .map(|route| route.auth_mode),
+        Some("open-api-flexible")
+    );
     assert!(routes
         .iter()
         .all(|route| route.path.starts_with("/knowledge/v3/api")));
@@ -332,9 +350,9 @@ async fn open_router_exposes_document_and_ingest_read_routes() {
 }
 
 #[test]
-fn open_route_manifest_declares_api_key_auth_for_all_operations() {
+fn open_route_manifest_declares_expected_auth_modes_for_all_operations() {
     let manifest = open_route_manifest();
-    assert_eq!(manifest::ROUTES.len(), 8);
+    assert_eq!(manifest::ROUTES.len(), 9);
     for entry in manifest::ROUTES {
         let matched = manifest
             .match_route(entry.method, entry.path)
@@ -344,7 +362,12 @@ fn open_route_manifest_declares_api_key_auth_for_all_operations() {
                     entry.method, entry.path
                 )
             });
-        assert_eq!(matched.auth, RouteAuth::ApiKey);
+        let expected_auth = if entry.operation_id == "mcp.invoke" {
+            RouteAuth::OpenApiFlexible
+        } else {
+            RouteAuth::ApiKey
+        };
+        assert_eq!(matched.auth, expected_auth);
         assert_eq!(matched.operation_id, entry.operation_id);
     }
 }
@@ -454,6 +477,186 @@ async fn open_router_web_framework_rejects_api_key_without_declared_scope() {
     );
 }
 
+struct McpTestBackend;
+
+fn mcp_unused() -> KnowledgeMcpBackendError {
+    KnowledgeMcpBackendError::new("not_used", "not used by this test")
+}
+
+#[async_trait]
+impl KnowledgeMcpBackend for McpTestBackend {
+    async fn list_spaces(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> Result<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>, KnowledgeMcpBackendError> {
+        Err(mcp_unused())
+    }
+
+    async fn list_documents(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _space_id: u64,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> Result<sdkwork_utils_rust::SdkWorkPageData<KnowledgeDocument>, KnowledgeMcpBackendError>
+    {
+        Err(mcp_unused())
+    }
+
+    async fn retrieve_document(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _document_id: u64,
+    ) -> Result<KnowledgeDocument, KnowledgeMcpBackendError> {
+        Err(mcp_unused())
+    }
+
+    async fn retrieve_document_content(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _document_id: u64,
+    ) -> Result<
+        sdkwork_knowledgebase_contract::document::KnowledgeDocumentContent,
+        KnowledgeMcpBackendError,
+    > {
+        Err(mcp_unused())
+    }
+
+    async fn create_retrieval(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _request: KnowledgeRetrievalRequest,
+    ) -> Result<KnowledgeRetrievalResult, KnowledgeMcpBackendError> {
+        Err(mcp_unused())
+    }
+
+    async fn create_context_pack(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _request: KnowledgeContextPackRequest,
+    ) -> Result<KnowledgeContextPack, KnowledgeMcpBackendError> {
+        Err(mcp_unused())
+    }
+
+    async fn create_ingest(
+        &self,
+        _context: KnowledgeMcpRequestContext,
+        _request: KnowledgeIngestRequest,
+    ) -> Result<IngestionJob, KnowledgeMcpBackendError> {
+        Err(mcp_unused())
+    }
+}
+
+struct McpOpenApi;
+
+#[async_trait]
+impl KnowledgeOpenApi for McpOpenApi {
+    fn knowledge_mcp_backend(&self) -> Option<Arc<dyn KnowledgeMcpBackend>> {
+        Some(Arc::new(McpTestBackend))
+    }
+}
+
+fn mcp_initialize_body() -> &'static str {
+    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"open-api-auth-test","version":"1.0.0"}}}"#
+}
+
+async fn mcp_initialize_request(
+    api: McpOpenApi,
+    headers: Vec<(&'static str, &'static str)>,
+) -> axum::response::Response {
+    let app = wrap_router_with_web_framework(
+        IamWebRequestContextResolver::new(None),
+        build_router_with_open_api(api),
+    );
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri("/knowledge/v3/api/mcp")
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream");
+    for (name, value) in headers {
+        builder = builder.header(name, value);
+    }
+    app.oneshot(builder.body(Body::from(mcp_initialize_body())).unwrap())
+        .await
+        .unwrap()
+}
+
+#[test]
+fn mcp_route_is_flexible_auth_with_dedicated_permission() {
+    let manifest = open_route_manifest();
+    let matched = manifest
+        .match_route("POST", "/knowledge/v3/api/mcp")
+        .expect("MCP route manifest entry");
+    assert_eq!(matched.operation_id, "mcp.invoke");
+    assert_eq!(matched.auth, RouteAuth::OpenApiFlexible);
+    assert_eq!(matched.required_permission, Some("knowledge.mcp.use"));
+}
+
+#[tokio::test]
+async fn mcp_route_rejects_unauthenticated_initialize() {
+    std::env::set_var("SDKWORK_ENV", "dev");
+    let response = mcp_initialize_request(McpOpenApi, Vec::new()).await;
+    assert_ne!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn mcp_route_rejects_api_key_without_mcp_permission() {
+    std::env::set_var("SDKWORK_ENV", "dev");
+    let response = mcp_initialize_request(
+        McpOpenApi,
+        vec![(
+            "x-api-key",
+            "api_key_id=api-key-001;tenant_id=100001;user_id=30001;app_id=knowledgebase;permission_scope=knowledge.retrievals.write",
+        )],
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn mcp_route_accepts_api_key_with_mcp_permission() {
+    std::env::set_var("SDKWORK_ENV", "dev");
+    let response = mcp_initialize_request(
+        McpOpenApi,
+        vec![(
+            "x-api-key",
+            "api_key_id=api-key-001;tenant_id=100001;user_id=30001;app_id=knowledgebase;permission_scope=knowledge.mcp.use",
+        )],
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response
+        .headers()
+        .get("content-type")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with("application/json")));
+    let bytes = to_bytes(response.into_body(), 2 * 1024 * 1024)
+        .await
+        .expect("MCP response body");
+    let body: Value = serde_json::from_slice(&bytes).expect("MCP JSON response");
+    assert_eq!(
+        body["result"]["serverInfo"]["name"],
+        "sdkwork-knowledgebase-mcp-service"
+    );
+}
+
+#[tokio::test]
+async fn mcp_route_accepts_oauth_bearer_with_mcp_permission() {
+    std::env::set_var("SDKWORK_ENV", "dev");
+    let response = mcp_initialize_request(
+        McpOpenApi,
+        vec![(
+            "authorization",
+            "Bearer token_id=tok-1;tenant_id=100001;organization_id=100;user_id=user-oauth;app_id=knowledgebase;permission_scope=knowledge.mcp.use",
+        )],
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
 fn assert_route(method: &str, path: &str, operation_id: &str) {
     assert!(
         manifest::ROUTES.iter().any(|route| {
@@ -472,6 +675,7 @@ fn open_context() -> KnowledgeOpenApiRequestContext {
         request_id: "test-request-open-api".to_string(),
         trace_id: None,
         idempotency_key: None,
+        permission_scope: vec!["knowledge.*".to_string()],
     }
 }
 

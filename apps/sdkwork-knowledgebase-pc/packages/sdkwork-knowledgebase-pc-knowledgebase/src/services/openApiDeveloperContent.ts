@@ -21,6 +21,16 @@ export interface OpenApiEndpointDoc {
 }
 
 export const OPEN_API_PREFIX = '/knowledge/v3/api';
+export const KNOWLEDGE_MCP_PATH = '/mcp';
+
+export const KNOWLEDGE_MCP_TOOL_SCOPES = [
+  { permission: 'knowledge.mcp.use', purpose: '调用 MCP 端点（必须）' },
+  { permission: 'knowledge.spaces.read', purpose: '列出你拥有的知识空间' },
+  { permission: 'knowledge.documents.read', purpose: '列出并读取知识文档内容' },
+  { permission: 'knowledge.retrievals.write', purpose: '执行知识检索并返回引用片段' },
+  { permission: 'knowledge.context_packs.write', purpose: '生成受 token 预算约束的上下文包' },
+  { permission: 'knowledge.ingests.write', purpose: '以 Markdown 文本发起摄取（仍需空间写权限）' },
+] as const;
 
 export const OPEN_API_ENDPOINTS: OpenApiEndpointDoc[] = [
   {
@@ -100,4 +110,38 @@ export function buildOpenApiCurlExample(
   headers.push("  -H 'Content-Type: application/json'");
   const body = endpoint.method === 'POST' ? "  \\\n  -d '{ ... }'" : '';
   return [command, ...headers].join(' \\\n') + body;
+}
+
+export function buildKnowledgeMcpEndpoint(openApiBaseUrl: string): string {
+  const base = openApiBaseUrl.replace(/\/+$/, '');
+  const fullBase = base.endsWith(OPEN_API_PREFIX) ? base : `${base}${OPEN_API_PREFIX}`;
+  return `${fullBase}${KNOWLEDGE_MCP_PATH}`;
+}
+
+export function buildKnowledgeMcpConfigExample(openApiBaseUrl: string): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        'sdkwork-knowledgebase': {
+          type: 'http',
+          url: buildKnowledgeMcpEndpoint(openApiBaseUrl),
+          headers: {
+            'X-API-Key': '<IAM Open API Key>',
+          },
+        },
+      },
+    },
+    null,
+    2,
+  );
+}
+
+export function buildKnowledgeMcpCurlExample(openApiBaseUrl: string): string {
+  return [
+    `curl -X POST '${buildKnowledgeMcpEndpoint(openApiBaseUrl)}' \\`,
+    "  -H 'X-API-Key: <IAM Open API Key>' \\",
+    "  -H 'Accept: application/json, text/event-stream' \\",
+    "  -H 'Content-Type: application/json' \\",
+    `  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`,
+  ].join('\n');
 }

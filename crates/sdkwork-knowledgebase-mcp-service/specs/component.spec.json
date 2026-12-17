@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-knowledgebase-mcp-service",
+    "displayName": "SDKWork Knowledgebase MCP Service",
+    "version": "0.1.0",
+    "type": "rust-crate",
+    "root": "crates/sdkwork-knowledgebase-mcp-service",
+    "domain": "intelligence",
+    "capability": "knowledgebase-mcp",
+    "surface": "open-api",
+    "languages": ["rust"],
+    "generated": false,
+    "manifests": ["Cargo.toml"]
+  },
+  "canonicalSpecs": [
+    { "file": "COMPONENT_SPEC.md", "path": "../../../sdkwork-specs/COMPONENT_SPEC.md", "purpose": "Component contract." },
+    { "file": "CODE_STYLE_SPEC.md", "path": "../../../sdkwork-specs/CODE_STYLE_SPEC.md", "purpose": "Authored source boundaries." },
+    { "file": "NAMING_SPEC.md", "path": "../../../sdkwork-specs/NAMING_SPEC.md", "purpose": "Canonical naming." },
+    { "file": "RUST_CODE_SPEC.md", "path": "../../../sdkwork-specs/RUST_CODE_SPEC.md", "purpose": "Rust implementation rules." },
+    { "file": "APPLICATION_LAYERED_ARCHITECTURE_SPEC.md", "path": "../../../sdkwork-specs/APPLICATION_LAYERED_ARCHITECTURE_SPEC.md", "purpose": "Protocol adapter dependency direction." },
+    { "file": "TEST_SPEC.md", "path": "../../../sdkwork-specs/TEST_SPEC.md", "purpose": "Verification." }
+  ],
+  "contracts": {
+    "layerRole": "protocol-adapter",
+    "publicExports": ["."],
+    "providedPorts": [
+      { "name": "knowledgeMcpService", "export": "." },
+      { "name": "knowledgeMcpStreamableHttpTransport", "export": "." }
+    ],
+    "requiredPorts": [
+      { "name": "knowledgeMcpBackend", "export": "." },
+      { "name": "verifiedKnowledgeMcpRequestContext", "export": "." }
+    ],
+    "runtimeEntrypoints": ["knowledge_mcp_http_service"],
+    "routeManifest": null,
+    "sdkClients": [],
+    "sdkDependencies": [],
+    "dependencyApiExports": [],
+    "dependencyApiSurfaces": [],
+    "events": [],
+    "configKeys": [
+      "SDKWORK_KNOWLEDGEBASE_MCP_ALLOWED_HOSTS",
+      "SDKWORK_KNOWLEDGEBASE_MCP_ALLOWED_ORIGINS",
+      "SDKWORK_KNOWLEDGEBASE_MCP_STATEFUL",
+      "SDKWORK_KNOWLEDGEBASE_MCP_JSON_RESPONSE"
+    ]
+  },
+  "verification": {
+    "commands": ["cargo test -p sdkwork-knowledgebase-mcp-service"]
+  }
+}

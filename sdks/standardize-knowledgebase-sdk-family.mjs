@@ -594,6 +594,114 @@ async function materializeFamilyOpenApi(family) {
     collectReferencedSchemas(operation, source, schemas);
   }
 
+  if (family.root === "sdkwork-knowledgebase-sdk") {
+    // MCP Streamable HTTP is an open-api-only external protocol surface. It is
+    // intentionally not projected from app-api: MCP clients send JSON-RPC 2.0
+    // envelopes and authenticate with either an IAM API key or an OAuth bearer.
+    target.components.securitySchemes.OAuthBearer = {
+      type: "http",
+      scheme: "bearer",
+      bearerFormat: "JWT or opaque OAuth access token",
+    };
+    schemas.KnowledgeMcpJsonRpcRequest = {
+      type: "object",
+      required: ["jsonrpc", "method"],
+      additionalProperties: false,
+      properties: {
+        jsonrpc: { type: "string", const: "2.0" },
+        id: { oneOf: [{ type: "string" }, { type: "integer" }] },
+        method: {
+          type: "string",
+          description:
+            "MCP JSON-RPC method, for example initialize, tools/list, tools/call, resources/list, resources/read, prompts/list, or prompts/get.",
+        },
+        params: {
+          type: "object",
+          additionalProperties: true,
+          description: "Method-specific MCP parameters.",
+        },
+      },
+    };
+    schemas.KnowledgeMcpJsonRpcResponse = {
+      type: "object",
+      required: ["jsonrpc"],
+      additionalProperties: false,
+      properties: {
+        jsonrpc: { type: "string", const: "2.0" },
+        id: { oneOf: [{ type: "string" }, { type: "integer" }, { type: "null" }] },
+        result: { type: "object", additionalProperties: true },
+        error: {
+          type: "object",
+          required: ["code", "message"],
+          properties: {
+            code: { type: "integer" },
+            message: { type: "string" },
+            data: { type: "object", additionalProperties: true },
+          },
+        },
+      },
+    };
+    const mcpProblemResponse = {
+      description: "Error",
+      content: {
+        "application/problem+json": {
+          schema: { $ref: "#/components/schemas/ProblemDetail" },
+        },
+      },
+    };
+    target.paths["/knowledge/v3/api/mcp"] = {
+      post: {
+        operationId: "mcp.invoke",
+        tags: ["knowledge"],
+        summary: "Invoke Knowledgebase MCP server",
+        description:
+          "MCP Streamable HTTP endpoint. Authenticate with an SDKWork bearer token (Authorization: Bearer) or an IAM-issued Open API key (X-API-Key). The credential must grant knowledge.mcp.use; each tool also enforces its Knowledgebase operation scope, tenant/organization resolution, and space ACL. Send JSON-RPC 2.0; use Accept: application/json, text/event-stream. This is an external MCP protocol surface, not an SDKWork v3 envelope operation.",
+        security: [{ ApiKey: [] }, { OAuthBearer: [] }],
+        "x-sdkwork-owner": owner,
+        "x-sdkwork-api-authority": family.authority,
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "open-api",
+        "x-sdkwork-source-route-crate": routeCrateFor(family),
+        "x-sdkwork-auth-mode": "open-api-flexible",
+        "x-sdkwork-permission": "knowledge.mcp.use",
+        "x-sdkwork-tenant-scope": "tenant",
+        "x-sdkwork-data-scope": "organization",
+        "x-sdkwork-wire-protocol": "external",
+        "x-sdkwork-external-protocol-id": "mcp-streamable-http",
+        "x-sdkwork-source": "sdkwork-knowledgebase-mcp-service",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/KnowledgeMcpJsonRpcRequest" },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "MCP JSON-RPC response or Streamable HTTP event stream",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/KnowledgeMcpJsonRpcResponse" },
+              },
+              "text/event-stream": {
+                schema: {
+                  type: "string",
+                  description: "MCP Streamable HTTP SSE frames containing JSON-RPC messages.",
+                },
+              },
+            },
+          },
+          202: { description: "MCP notification accepted" },
+          400: mcpProblemResponse,
+          401: mcpProblemResponse,
+          403: mcpProblemResponse,
+          429: mcpProblemResponse,
+        },
+      },
+    };
+  }
+
   target["x-sdkwork-owner"] = owner;
   target["x-sdkwork-api-authority"] = family.authority;
   target["x-sdkwork-sdk-family"] = family.root;

@@ -1,13 +1,18 @@
 use axum::{
+    extract::Request,
     extract::{FromRequestParts, Path, Query, State},
     http::{request::Parts, StatusCode},
-    response::Response,
-    routing::{get, post},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::{get, post, post_service},
     Json, Router,
 };
 use sdkwork_knowledgebase_contract::{
     KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPackRequest,
     KnowledgeIngestRequest, KnowledgeRetrievalRequest, ListKnowledgeBrowserRequest,
+};
+use sdkwork_knowledgebase_mcp_service::{
+    knowledge_mcp_http_config_from_env, knowledge_mcp_http_service, KnowledgeMcpRequestContext,
 };
 use sdkwork_routes_knowledgebase_backend_api::{health, KnowledgebaseReadinessCheck};
 use serde::de::DeserializeOwned;
@@ -16,7 +21,7 @@ use std::sync::Arc;
 
 use crate::{
     auth::{require_context, RequiredOpenContext},
-    paths, ApiProblem, ApiResult, KnowledgeOpenApi,
+    paths, ApiProblem, ApiResult, KnowledgeOpenApi, KnowledgeOpenApiRequestContext,
 };
 
 #[derive(Clone)]
@@ -46,7 +51,8 @@ pub fn build_router_with_shared_open_api_and_readiness(
 }
 
 pub fn build_business_router_with_shared_open_api(api: Arc<dyn KnowledgeOpenApi>) -> Router {
-    Router::new()
+    let mcp_backend = api.knowledge_mcp_backend();
+    let business = Router::new()
         .route(paths::RETRIEVALS, post(create_retrieval))
         .route(paths::RETRIEVAL, get(retrieve_retrieval))
         .route(paths::CONTEXT_PACKS, post(create_context_pack))
@@ -54,12 +60,52 @@ pub fn build_business_router_with_shared_open_api(api: Arc<dyn KnowledgeOpenApi>
         .route(paths::INGEST, get(retrieve_ingest))
         .route(paths::DOCUMENTS, get(list_documents))
         .route(paths::DOCUMENT, get(retrieve_document))
-        .route(paths::SPACE_BROWSER, get(list_browser))
+        .route(paths::SPACE_BROWSER, get(list_browser));
+    let business = if let Some(backend) = mcp_backend {
+        let mcp_service = knowledge_mcp_http_service(backend, knowledge_mcp_http_config_from_env());
+        let mcp_router = Router::new()
+            .route(paths::MCP, post_service(mcp_service))
+            .route_layer(middleware::from_fn(inject_mcp_request_context));
+        business.merge(mcp_router)
+    } else {
+        business
+    };
+    business
         // Explicit transport-level request body bound: the largest Open API payload is the
         // 512 KiB markdown ingest envelope, so 1 MiB leaves headroom while rejecting
         // oversized bodies before JSON deserialization.
         .layer(axum::extract::DefaultBodyLimit::max(1_048_576))
         .with_state(OpenState { api })
+}
+
+/// Bridges the authenticated open-api principal into the MCP protocol adapter.
+/// The route lives behind the same Web Framework layer, so a missing verified
+/// context is rejected before initialize or any tool call is processed.
+async fn inject_mcp_request_context(mut request: Request, next: Next) -> Response {
+    let Some(open_context) = request
+        .extensions()
+        .get::<KnowledgeOpenApiRequestContext>()
+        .cloned()
+    else {
+        return ApiProblem::new(
+            StatusCode::UNAUTHORIZED,
+            "missing_open_api_request_context",
+            "authenticated open-api request context is required for MCP",
+        )
+        .into_response();
+    };
+    let context = KnowledgeMcpRequestContext {
+        credential_id: open_context.api_key_id,
+        tenant_id: open_context.tenant_id,
+        actor_id: open_context.actor_id,
+        organization_id: open_context.organization_id,
+        request_id: open_context.request_id,
+        trace_id: open_context.trace_id,
+        idempotency_key: open_context.idempotency_key,
+        permission_scope: open_context.permission_scope,
+    };
+    request.extensions_mut().insert(context);
+    next.run(request).await
 }
 
 pub fn gateway_mount_business(api: Arc<dyn KnowledgeOpenApi>) -> Router {

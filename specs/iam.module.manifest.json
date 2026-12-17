@@ -237,6 +237,16 @@
         "since": "1.0.0",
         "replacementCode": null,
         "group": "knowledge.knowledge_platform"
+      },
+      {
+        "code": "knowledge.mcp.use",
+        "name": "Use the Knowledgebase MCP server",
+        "resource": "knowledge.mcp",
+        "action": "use",
+        "status": "active",
+        "since": "1.0.0",
+        "replacementCode": null,
+        "group": "knowledge.knowledge_mcp"
       }
     ],
     "openapiAuthorities": [],
@@ -362,6 +372,15 @@
         "code": "knowledge.knowledge_wechat",
         "name": "Wechat",
         "description": "Permission bundle owned by knowledge for wechat",
+        "kind": "feature",
+        "status": "active",
+        "since": "2.0.0",
+        "replacementGroup": null
+      },
+      {
+        "code": "knowledge.knowledge_mcp",
+        "name": "MCP",
+        "description": "Permission bundle owned by knowledge for MCP",
         "kind": "feature",
         "status": "active",
         "since": "2.0.0",

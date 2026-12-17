@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildKnowledgeMcpConfigExample,
+  buildKnowledgeMcpCurlExample,
+  buildKnowledgeMcpEndpoint,
   buildOpenApiCurlExample,
+  KNOWLEDGE_MCP_TOOL_SCOPES,
   OPEN_API_ENDPOINTS,
   OPEN_API_PREFIX,
   type OpenApiEndpointDoc,
@@ -69,5 +73,61 @@ describe('open api developer content', () => {
     const bare = buildOpenApiCurlExample('https://api.example.com', endpoint);
     expect(prefixed).toBe(bare);
     expect(prefixed.match(/knowledge\/v3\/api/g)).toHaveLength(1);
+  });
+});
+
+describe('Knowledgebase MCP developer content', () => {
+  it('builds the endpoint from either the root or the open-api base', () => {
+    expect(buildKnowledgeMcpEndpoint('https://api.example.com')).toBe(
+      'https://api.example.com/knowledge/v3/api/mcp',
+    );
+    expect(
+      buildKnowledgeMcpEndpoint('https://api.example.com/knowledge/v3/api/'),
+    ).toBe('https://api.example.com/knowledge/v3/api/mcp');
+  });
+
+  it('uses API key auth as a header instead of putting an IAM key in Bearer', () => {
+    const config = JSON.parse(
+      buildKnowledgeMcpConfigExample('https://api.example.com'),
+    ) as {
+      mcpServers: Record<
+        string,
+        { type: string; url: string; headers: Record<string, string> }
+      >;
+    };
+    const server = config.mcpServers['sdkwork-knowledgebase'];
+    expect(server.type).toBe('http');
+    expect(server.url).toBe(
+      'https://api.example.com/knowledge/v3/api/mcp',
+    );
+    expect(server.headers).toEqual({ 'X-API-Key': '<IAM Open API Key>' });
+    expect(JSON.stringify(config)).not.toContain('Authorization');
+  });
+
+  it('sends an MCP JSON-RPC request with Streamable HTTP headers', () => {
+    const curl = buildKnowledgeMcpCurlExample(
+      'https://api.example.com/knowledge/v3/api',
+    );
+    expect(curl).toContain(
+      "curl -X POST 'https://api.example.com/knowledge/v3/api/mcp'",
+    );
+    expect(curl).toContain('X-API-Key: <IAM Open API Key>');
+    expect(curl).toContain('Accept: application/json, text/event-stream');
+    expect(curl).toContain('"method":"tools/list"');
+  });
+
+  it('documents the mandatory MCP scope and operation scopes', () => {
+    expect(KNOWLEDGE_MCP_TOOL_SCOPES[0].permission).toBe(
+      'knowledge.mcp.use',
+    );
+    expect(KNOWLEDGE_MCP_TOOL_SCOPES.map((item) => item.permission)).toEqual(
+      expect.arrayContaining([
+        'knowledge.spaces.read',
+        'knowledge.documents.read',
+        'knowledge.retrievals.write',
+        'knowledge.context_packs.write',
+        'knowledge.ingests.write',
+      ]),
+    );
   });
 });

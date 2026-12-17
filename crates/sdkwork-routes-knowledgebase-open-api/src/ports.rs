@@ -1,10 +1,12 @@
 use async_trait::async_trait;
 use sdkwork_knowledgebase_contract::{
     IngestionJob, KnowledgeBrowserListData, KnowledgeContextPack, KnowledgeContextPackRequest,
-    KnowledgeDocument, KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult,
-    ListKnowledgeBrowserRequest,
+    KnowledgeDocument, KnowledgeDocumentContent, KnowledgeIngestRequest, KnowledgeRetrievalRequest,
+    KnowledgeRetrievalResult, KnowledgeSpace, ListKnowledgeBrowserRequest,
 };
+use sdkwork_knowledgebase_mcp_service::KnowledgeMcpBackend;
 use sdkwork_utils_rust::SdkWorkPageData;
+use std::sync::Arc;
 
 use crate::{ApiError, ApiResult};
 
@@ -17,10 +19,36 @@ pub struct KnowledgeOpenApiRequestContext {
     pub request_id: String,
     pub trace_id: Option<String>,
     pub idempotency_key: Option<String>,
+    /// Permission codes resolved by the server from the verified principal.
+    pub permission_scope: Vec<String>,
 }
 
 #[async_trait]
 pub trait KnowledgeOpenApi: Send + Sync + 'static {
+    /// Optional MCP protocol adapter backed by this same Knowledgebase service.
+    fn knowledge_mcp_backend(&self) -> Option<Arc<dyn KnowledgeMcpBackend>> {
+        None
+    }
+
+    async fn list_spaces(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
+        Err(ApiError::unsupported_operation("spaces.list"))
+    }
+
+    async fn retrieve_document_content(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+        _document_id: u64,
+    ) -> ApiResult<KnowledgeDocumentContent> {
+        Err(ApiError::unsupported_operation(
+            "documents.content.retrieve",
+        ))
+    }
+
     async fn create_retrieval(
         &self,
         _context: KnowledgeOpenApiRequestContext,

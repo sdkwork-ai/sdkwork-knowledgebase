@@ -26,6 +26,9 @@ const targets = [
   },
   {
     manifestRs: 'crates/sdkwork-routes-knowledgebase-open-api/src/manifest.rs',
+    // Open-api routes may explicitly opt into API-key-or-OAuth bearer auth
+    // (MCP); keep the exported manifest aligned with the runtime HttpRoute.
+    authSourceRs: 'crates/sdkwork-routes-knowledgebase-open-api/src/http_route_manifest.rs',
     jsonFile: 'sdks/_route-manifests/open-api/sdkwork-routes-knowledgebase-open-api.route-manifest.json',
     apiSurface: 'open-api',
   },
@@ -114,7 +117,24 @@ function parsePublicRouteOperationIds(authSourceRs) {
   return operationIds;
 }
 
-function buildRoute(route, manifest, apiSurface, publicOperationIds) {
+/**
+ * Collects explicit non-public auth modes declared by HttpRoute builders.
+ * Most open-api routes still use the surface default `api-key`; routes that
+ * accept either an API key or an OAuth bearer explicitly use
+ * `HttpRoute::open_api_flexible` and must not be flattened to `api-key` in
+ * the gateway manifest.
+ */
+function parseExplicitRouteAuthModes(authSourceRs) {
+  const modes = new Map();
+  const flexiblePattern =
+    /HttpRoute::open_api_flexible\(\s*HttpMethod::[A-Za-z]+,\s*"[^"]+",\s*"[^"]*",\s*"([^"]+)"/g;
+  for (const match of authSourceRs.matchAll(flexiblePattern)) {
+    modes.set(match[1], 'open-api-flexible');
+  }
+  return modes;
+}
+
+function buildRoute(route, manifest, apiSurface, publicOperationIds, explicitAuthModes) {
   if (publicOperationIds.has(route.operationId)) {
     return {
       method: route.method,
@@ -137,11 +157,13 @@ function buildRoute(route, manifest, apiSurface, publicOperationIds) {
       apiSurface,
     };
   }
-  const authMode = apiSurface === 'open-api'
-    ? 'api-key'
-    : apiSurface === 'internal-api'
-      ? 'ingress-token'
-      : 'dual-token';
+  const authMode =
+    explicitAuthModes.get(route.operationId)
+    ?? (apiSurface === 'open-api'
+      ? 'api-key'
+      : apiSurface === 'internal-api'
+        ? 'ingress-token'
+        : 'dual-token');
   return {
     method: route.method,
     path: route.path,
@@ -185,12 +207,14 @@ for (const target of targets) {
     throw new Error(`No routes parsed from ${target.manifestRs}`);
   }
   let publicOperationIds = new Set();
+  let explicitAuthModes = new Map();
   if (target.authSourceRs) {
     const authSourceRs = await readFile(path.join(workspaceRoot, target.authSourceRs), 'utf8');
     publicOperationIds = parsePublicRouteOperationIds(authSourceRs);
+    explicitAuthModes = parseExplicitRouteAuthModes(authSourceRs);
   }
   manifest.routes = routes.map((route) =>
-    buildRoute(route, manifest, target.apiSurface, publicOperationIds));
+    buildRoute(route, manifest, target.apiSurface, publicOperationIds, explicitAuthModes));
   const desired = `${JSON.stringify(manifest, null, 2)}\n`;
   if (current === desired) {
     continue;

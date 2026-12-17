@@ -70,5 +70,16 @@ const HTTP_ROUTES: &[HttpRoute] = &[
 ];
 
 pub fn open_route_manifest() -> HttpRouteManifest {
-    HttpRouteManifest::new(HTTP_ROUTES)
+    let mcp = HttpRoute::open_api_flexible(
+        HttpMethod::Post,
+        "/knowledge/v3/api/mcp",
+        "knowledge",
+        "mcp.invoke",
+    )
+    .with_required_permission("knowledge.mcp.use")
+    .with_rate_limit_tier(RateLimitTier::AuthCritical)
+    .with_external_wire_protocol("mcp-streamable-http");
+    let mut routes = HTTP_ROUTES.to_vec();
+    routes.push(mcp);
+    HttpRouteManifest::from_owned_routes(routes)
 }

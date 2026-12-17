@@ -101,6 +101,7 @@ pub fn with_dev_open_auth(router: Router, tenant_id: u64, actor_id: Option<u64>)
                             request_id: uuid::Uuid::new_v4().to_string(),
                             trace_id: None,
                             idempotency_key: None,
+                            permission_scope: vec!["*".to_string()],
                         });
                 }
                 next.run(request).await

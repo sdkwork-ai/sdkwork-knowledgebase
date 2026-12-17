@@ -7,6 +7,7 @@ pub const API_AUTHORITY: &str = "sdkwork-knowledgebase-open-api";
 pub const SDK_FAMILY: &str = "sdkwork-knowledgebase-sdk";
 pub const PREFIX: &str = "/knowledge/v3/api";
 pub const AUTH_MODE: &str = "api-key";
+pub const OPEN_API_FLEXIBLE_AUTH_MODE: &str = "open-api-flexible";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouteManifestEntry {
@@ -64,5 +65,11 @@ pub const ROUTES: &[RouteManifestEntry] = &[
         path: "/knowledge/v3/api/spaces/{spaceId}/browser",
         operation_id: "spaces.browser.list",
         auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "POST",
+        path: "/knowledge/v3/api/mcp",
+        operation_id: "mcp.invoke",
+        auth_mode: OPEN_API_FLEXIBLE_AUTH_MODE,
     },
 ];
