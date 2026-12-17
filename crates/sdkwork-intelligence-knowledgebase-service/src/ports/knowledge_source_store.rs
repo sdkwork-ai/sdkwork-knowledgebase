@@ -42,6 +42,20 @@ pub trait KnowledgeSourceStore: Send + Sync {
             "list_sources_for_space is unsupported for space {space_id}"
         )))
     }
+
+    /// Records the Provider implementation and remote document linkage after a
+    /// Drive-backed document was synchronized. The source stays Drive-backed;
+    /// `connector_metadata_json` carries the provider-neutral sync evidence.
+    async fn update_provider_sync_metadata(
+        &self,
+        _source_id: u64,
+        _implementation_id: &str,
+        _connector_metadata_json: &str,
+    ) -> Result<KnowledgeSource, KnowledgeSourceStoreError> {
+        Err(KnowledgeSourceStoreError::Unsupported(
+            "update_provider_sync_metadata is unsupported by this store".to_string(),
+        ))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

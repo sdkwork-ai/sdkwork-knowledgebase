@@ -4,6 +4,7 @@ import type {
   CreateKnowledgeEngineProviderMigrationOperationRequest,
   KnowledgeEngineProviderBinding,
   KnowledgeEngineProviderBindingPage,
+  KnowledgeEngineProviderCatalog,
   KnowledgeEngineProviderCredentialReference,
   KnowledgeEngineProviderCredentialReferencePage,
   KnowledgeEngineProviderDefault,
@@ -158,6 +159,10 @@ export class ProviderAdminService implements ProviderAdminServicePort {
 
   async getProviderDefault(): Promise<KnowledgeEngineProviderDefault> {
     return this.resolveClient().knowledge.providerDefault.retrieve();
+  }
+
+  async getProviderCatalog(): Promise<KnowledgeEngineProviderCatalog> {
+    return this.resolveClient().knowledge.providerCatalog.retrieve();
   }
 
   async updateProviderDefault(

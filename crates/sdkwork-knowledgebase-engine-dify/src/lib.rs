@@ -11,11 +11,12 @@ use sdkwork_intelligence_knowledgebase_service::knowledge_engine::KnowledgeEngin
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_engine::ExternalKnowledgeEngine;
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_provider_credential_resolver::KnowledgeEngineProviderCredential;
 use sdkwork_knowledgebase_contract::knowledge_engine::{
-    descriptor_for_external, descriptor_for_external_search_read, parse_compound_document_ref,
-    KnowledgeEngineDescriptor, KnowledgeEngineDocument, KnowledgeEngineDocumentList,
-    KnowledgeEngineError, KnowledgeEngineHealth, KnowledgeEngineHealthStatus,
-    KnowledgeEngineListRequest, KnowledgeEngineReadRequest, KnowledgeEngineSearchRequest,
-    KnowledgeEngineSearchResult,
+    descriptor_for_external, descriptor_for_external_search_read_ingest,
+    parse_compound_document_ref, KnowledgeEngineDescriptor, KnowledgeEngineDocument,
+    KnowledgeEngineDocumentList, KnowledgeEngineDocumentSyncRequest,
+    KnowledgeEngineDocumentSyncResult, KnowledgeEngineError, KnowledgeEngineHealth,
+    KnowledgeEngineHealthStatus, KnowledgeEngineListRequest, KnowledgeEngineReadRequest,
+    KnowledgeEngineSearchRequest, KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionContext;
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
@@ -66,7 +67,7 @@ impl DifyKnowledgeEngine {
             "Dify (external adapter — unconfigured)"
         };
         if self.config.is_some() {
-            descriptor_for_external_search_read(DIFY_VENDOR_ID, display_name)
+            descriptor_for_external_search_read_ingest(DIFY_VENDOR_ID, display_name)
         } else {
             descriptor_for_external(DIFY_VENDOR_ID, display_name)
         }
@@ -241,6 +242,30 @@ impl KnowledgeEngine for DifyKnowledgeEngine {
             "adapter-tier list_documents is unsupported; use search hits or native ingestion"
                 .to_string(),
         ))
+    }
+
+    async fn sync_document(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        request: KnowledgeEngineDocumentSyncRequest,
+    ) -> Result<KnowledgeEngineDocumentSyncResult, KnowledgeEngineError> {
+        let Some(client) = self.client.as_ref() else {
+            return Err(KnowledgeEngineError::Unsupported(
+                self.unconfigured_message(),
+            ));
+        };
+        let dataset_id = self.required_dataset_id(request.space_id)?;
+        let provider_context = ProviderExecutionContext::from_knowledge_engine_request(
+            context,
+            DIFY_IMPLEMENTATION_ID,
+            ProviderOperation::Ingest,
+            request.tenant_id,
+            request.space_id,
+        )
+        .map_err(KnowledgeEngineError::from)?;
+        client
+            .sync_document(&provider_context, &dataset_id, &request)
+            .await
     }
 }
 

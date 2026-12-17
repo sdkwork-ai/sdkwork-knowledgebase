@@ -28,6 +28,7 @@ pub const RETRIEVAL_PROFILE: &str = "/backend/v3/api/knowledge/retrieval_profile
 pub const RETRIEVAL_TRACES: &str = "/backend/v3/api/knowledge/retrieval_traces";
 pub const RETRIEVAL_TRACE: &str = "/backend/v3/api/knowledge/retrieval_traces/{trace_id}";
 pub const PROVIDER_HEALTH: &str = "/backend/v3/api/knowledge/provider_health";
+pub const PROVIDER_CATALOG: &str = "/backend/v3/api/knowledge/provider_catalog";
 pub const PROVIDER_DEFAULT: &str = "/backend/v3/api/knowledge/provider_default";
 pub const PROVIDER_CREDENTIAL_REFERENCES: &str =
     "/backend/v3/api/knowledge/provider_credential_references";

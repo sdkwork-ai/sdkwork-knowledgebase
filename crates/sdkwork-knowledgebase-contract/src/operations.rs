@@ -66,6 +66,7 @@ pub const CONTEXT_BINDINGS_DELETE: &str = "contextBindings.delete";
 pub const SPACES_CONTEXT_BINDINGS_LIST: &str = "spaces.contextBindings.list";
 pub const SPACES_CONTEXT_BINDINGS_CREATE: &str = "spaces.contextBindings.create";
 pub const PROVIDER_HEALTH_RETRIEVE: &str = "providerHealth.list";
+pub const PROVIDER_CATALOG_RETRIEVE: &str = "providerCatalog.retrieve";
 pub const PROVIDER_DEFAULT_RETRIEVE: &str = "providerDefault.retrieve";
 pub const PROVIDER_DEFAULT_UPDATE: &str = "providerDefault.update";
 
@@ -138,6 +139,7 @@ pub const ALL_OPERATION_IDS: &[&str] = &[
     CONTEXT_BINDINGS_UPDATE,
     CONTEXT_BINDINGS_DELETE,
     PROVIDER_HEALTH_RETRIEVE,
+    PROVIDER_CATALOG_RETRIEVE,
     PROVIDER_DEFAULT_RETRIEVE,
     PROVIDER_DEFAULT_UPDATE,
 ];

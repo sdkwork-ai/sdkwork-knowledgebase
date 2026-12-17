@@ -2,7 +2,9 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::knowledge_engine::{KnowledgeEngineCapability, KnowledgeEngineProviderErrorCategory};
+use crate::knowledge_engine::{
+    KnowledgeEngineCapability, KnowledgeEngineDescriptor, KnowledgeEngineProviderErrorCategory,
+};
 use crate::rag::KnowledgeAgentKnowledgeMode;
 use crate::serde_int64::{
     deserialize_option_u64_from_string_or_number, deserialize_u64_from_string_or_number,
@@ -161,6 +163,13 @@ pub struct ListKnowledgeEngineProviderBindingsRequest {
 pub struct KnowledgeEngineProviderBindingList {
     pub items: Vec<KnowledgeEngineProviderBinding>,
     pub next_cursor: Option<String>,
+}
+
+/// Read-only catalog of Provider implementations registered in the current runtime.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeEngineProviderCatalog {
+    pub providers: Vec<KnowledgeEngineDescriptor>,
 }
 
 /// Tenant/organization-scoped default Provider preference.

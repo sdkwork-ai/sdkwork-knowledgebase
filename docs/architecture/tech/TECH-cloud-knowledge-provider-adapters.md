@@ -52,6 +52,26 @@ The app-api and open-api stay vendor-neutral. Callers continue to retrieve,
 ingest, and read through Knowledgebase semantics; only operational
 administration selects a concrete cloud provider through the backend binding.
 
+## Drive-First Upload And Provider Synchronization
+
+All uploaded files are written to SDKWork Drive first. The Drive node id is
+then submitted through the Knowledgebase Drive-import operation, which creates
+the provider-neutral source, document, version, and ingestion job and extracts
+the text into local chunks. After that succeeds, the API checks whether the
+space is external and has an active binding with a tested `Ingest` capability.
+Only then does it call `KnowledgeEngine::sync_document` with the extracted text
+and Drive checksum. A successful sync persists the Provider implementation id
+and remote document id in the source metadata; the Drive-backed original
+remains authoritative.
+
+At adapter tier, Dify declares `Ingest` through
+`POST /v1/datasets/{dataset_id}/document/create-by-text`. Adapters that do not
+have a safe Provider-side text-ingestion API (or require native embeddings /
+multipart uploads such as Chroma, Qdrant, or Weaviate) keep `Ingest` disabled
+and return `Unsupported`; their uploads still persist safely in Drive and the
+provider-neutral local index. This is capability-gated behavior, not a silent
+sync claim.
+
 ## Verification
 
 - `cargo test -p sdkwork-knowledgebase-engine-aliyun -p sdkwork-knowledgebase-engine-volcengine -p sdkwork-knowledgebase-engine-tencentcloud -p sdkwork-knowledgebase-engine-huaweicloud`

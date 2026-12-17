@@ -282,11 +282,130 @@ impl KnowledgeDriveImportAppService for HostedDriveImportService {
             sdkwork_knowledgebase_document_extraction::DefaultDocumentTextExtractor::new(),
         )));
         match pipeline.process_drive_import_result(&result).await {
-            Ok(pipeline_result) => Ok(KnowledgeDriveImportResult {
-                job: pipeline_result.job,
-                ..result
-            }),
+            Ok(pipeline_result) => {
+                // The authoritative file already lives in SDKWork Drive and the
+                // provider-neutral document/version/chunks are persisted. Now, and
+                // only for an external space with an active binding, push the
+                // extracted text to the selected Provider. A Provider sync failure
+                // never loses the Drive-backed source; it is logged for repair.
+                self.sync_drive_document_to_provider(&context, &result)
+                    .await;
+                Ok(KnowledgeDriveImportResult {
+                    job: pipeline_result.job,
+                    ..result
+                })
+            }
             Err(error) => Err(ApiError::from(error)),
+        }
+    }
+}
+
+impl HostedDriveImportService {
+    async fn sync_drive_document_to_provider(
+        &self,
+        context: &KnowledgeAppRequestContext,
+        result: &KnowledgeDriveImportResult,
+    ) {
+        use sdkwork_intelligence_knowledgebase_service::ports::knowledge_chunk_store::KnowledgeChunkStore;
+        use sdkwork_intelligence_knowledgebase_service::ports::knowledge_source_store::KnowledgeSourceStore;
+        use sdkwork_knowledgebase_contract::knowledge_engine::KnowledgeEngineDocumentSyncRequest;
+
+        let chunks = match self
+            .runtime
+            .chunk_store()
+            .list_chunk_texts_for_document_version(result.version.id)
+            .await
+        {
+            Ok(chunks) => chunks,
+            Err(error) => {
+                tracing::warn!(
+                    document_id = result.document.id,
+                    error = %error,
+                    "Drive import provider sync could not read extracted chunks"
+                );
+                return;
+            }
+        };
+        let content = chunks.join("\n\n");
+        if content.trim().is_empty() {
+            return;
+        }
+        let engine_context = match self
+            .runtime
+            .knowledge_engine_execution_context(context, vec![result.document.space_id])
+        {
+            Ok(engine_context) => engine_context,
+            Err(error) => {
+                tracing::warn!(
+                    document_id = result.document.id,
+                    error = %error,
+                    "Drive import provider sync context is unavailable"
+                );
+                return;
+            }
+        };
+        let sync_request = KnowledgeEngineDocumentSyncRequest {
+            tenant_id: engine_context.tenant_id,
+            space_id: result.document.space_id,
+            document_id: result.document.id.to_string(),
+            title: result.document.title.clone(),
+            content,
+            mime_type: result.version.mime_type.clone(),
+            checksum_sha256_hex: result.version.checksum_sha256_hex.clone(),
+            source_uri: result
+                .original_object_ref
+                .drive_node_id
+                .as_deref()
+                .map(|node| format!("drive://nodes/{node}")),
+        };
+        match self
+            .runtime
+            .sync_knowledge_engine_document_for_space(
+                &engine_context,
+                result.document.space_id,
+                sync_request,
+            )
+            .await
+        {
+            Ok(Some(sync_result)) => {
+                let metadata = serde_json::json!({
+                    "driveSourceProvider": "sdkwork-drive",
+                    "providerImplementationId": sync_result.implementation_id,
+                    "remoteDocumentId": sync_result.remote_document_id,
+                    "deduplicated": sync_result.deduplicated,
+                    "syncState": "succeeded",
+                });
+                if let Err(error) = self
+                    .runtime
+                    .source_store()
+                    .update_provider_sync_metadata(
+                        result.source.id,
+                        &sync_result.implementation_id,
+                        &metadata.to_string(),
+                    )
+                    .await
+                {
+                    tracing::warn!(
+                        source_id = result.source.id,
+                        document_id = result.document.id,
+                        error = %error,
+                        "provider sync succeeded but source linkage metadata was not persisted"
+                    );
+                }
+            }
+            Ok(None) => {}
+            Err(
+                sdkwork_knowledgebase_contract::knowledge_engine::KnowledgeEngineError::Unsupported(
+                    _,
+                ),
+            ) => {}
+            Err(error) => {
+                tracing::warn!(
+                    document_id = result.document.id,
+                    error = %error,
+                    "Drive import provider sync did not complete; Drive source and local document remain intact"
+                );
+            }
         }
     }
 }

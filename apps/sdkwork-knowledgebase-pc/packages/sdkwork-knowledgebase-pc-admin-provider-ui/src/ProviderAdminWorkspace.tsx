@@ -3,6 +3,7 @@ import { Activity, ArrowLeft, KeyRound, Link2, Plus, RefreshCw, RotateCcw, Shiel
 import { useTranslation } from 'react-i18next';
 import { uuid } from '@sdkwork/utils/id';
 import type {
+  KnowledgeEngineDescriptor,
   KnowledgeEngineProviderBinding,
   KnowledgeEngineProviderCredentialReference,
   KnowledgeEngineProviderDefault,
@@ -106,6 +107,7 @@ export function ProviderAdminWorkspace({
   const [bindings, setBindings] = useState(emptyPage<KnowledgeEngineProviderBinding>);
   const [migrations, setMigrations] = useState(emptyPage<KnowledgeEngineProviderMigrationOperation>);
   const [providerDefault, setProviderDefault] = useState<KnowledgeEngineProviderDefault>();
+  const [providerCatalog, setProviderCatalog] = useState<KnowledgeEngineDescriptor[]>([]);
   const [defaultImplementationId, setDefaultImplementationId] = useState('');
   const [defaultCredentialReferenceId, setDefaultCredentialReferenceId] = useState('');
   const [credentialCursors, setCredentialCursors] = useState<(string | undefined)[]>([undefined]);
@@ -158,6 +160,23 @@ export function ProviderAdminWorkspace({
     void loadDefault();
     return () => { cancelled = true; };
   }, [apiAvailable, canAccess, fail, refreshToken, service]);
+
+  useEffect(() => {
+    if (!canAccess || !apiAvailable) return;
+    let cancelled = false;
+    const loadCatalog = async () => {
+      try {
+        const catalog = await service.getProviderCatalog();
+        if (!cancelled) setProviderCatalog(catalog.providers);
+      } catch {
+        // The static implementation list keeps the admin usable when the
+        // optional runtime catalog endpoint is temporarily unavailable.
+        if (!cancelled) setProviderCatalog([]);
+      }
+    };
+    void loadCatalog();
+    return () => { cancelled = true; };
+  }, [apiAvailable, canAccess, refreshToken, service]);
 
   useEffect(() => {
     if (!canAccess || !apiAvailable) return;
@@ -306,6 +325,7 @@ export function ProviderAdminWorkspace({
               expectedVersion: providerDefault.version,
             }).then(() => undefined));
           }}
+          providers={providerCatalog}
           credentialReferenceId={defaultCredentialReferenceId}
           t={t}
           working={working}
@@ -422,13 +442,26 @@ function DefaultProviderPanel(props: {
   onCredentialChange(value: string): void;
   onImplementationChange(value: string): void;
   onSave(): void;
+  providers: KnowledgeEngineDescriptor[];
   t: Translator;
   working: boolean;
 }) {
   const external = props.implementationId.startsWith('engine.knowledge.external.');
-  const options = PROVIDER_IMPLEMENTATIONS.some((item) => item.id === props.implementationId)
-    ? [...PROVIDER_IMPLEMENTATIONS]
-    : [...PROVIDER_IMPLEMENTATIONS, { id: props.implementationId, label: props.implementationId }];
+  const options: Array<{ id: string; label: string }> = props.providers.map((item) => ({
+    id: item.implementationId,
+    label: item.displayName,
+  }));
+  for (const item of PROVIDER_IMPLEMENTATIONS) {
+    if (!options.some((option) => option.id === item.id)) {
+      options.push({ id: item.id, label: item.label });
+    }
+  }
+  if (props.implementationId && !options.some((option) => option.id === props.implementationId)) {
+    options.push({ id: props.implementationId, label: props.implementationId });
+  }
+  const selectedProvider = props.providers.find(
+    (item) => item.implementationId === props.implementationId,
+  );
   const credentials = props.credentials.filter((item) => (
     item.rotationState !== 'revoked'
     && item.implementationId === props.implementationId
@@ -443,6 +476,13 @@ function DefaultProviderPanel(props: {
       </div>
       <div className="max-w-2xl space-y-3 border border-[var(--color-kb-panel-border)] p-4">
         <p className="text-sm text-[var(--color-kb-text-muted)]">{props.t('defaultHint')}</p>
+        {selectedProvider ? (
+          <p className="text-xs text-[var(--color-kb-text-muted)]">
+            {props.t('capabilities')}: {selectedProvider.capabilities.length > 0
+              ? selectedProvider.capabilities.join(', ')
+              : props.t('noCapabilities')}
+          </p>
+        ) : null}
         <label className="block text-sm font-medium">
           {props.t('defaultProvider')}
           <select className={inputClass} onChange={(event) => props.onImplementationChange(event.target.value)} value={props.implementationId}>

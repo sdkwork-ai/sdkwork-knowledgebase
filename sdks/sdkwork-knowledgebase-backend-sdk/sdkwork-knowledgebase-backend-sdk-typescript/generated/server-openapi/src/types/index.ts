@@ -122,6 +122,8 @@ export type { KnowledgeAuditLegalHoldReleaseCommand } from './knowledge-audit-le
 export type { KnowledgeAgentKnowledgeMode } from './knowledge-agent-knowledge-mode';
 export type { KnowledgeEngineProviderDefault } from './knowledge-engine-provider-default';
 export type { UpdateKnowledgeEngineProviderDefaultRequest } from './update-knowledge-engine-provider-default-request';
+export type { KnowledgeEngineDescriptor } from './knowledge-engine-descriptor';
+export type { KnowledgeEngineProviderCatalog } from './knowledge-engine-provider-catalog';
 export type { ComplianceAuditEventsAnonymizeActorCreateResponse201 } from './compliance-audit-events-anonymize-actor-create-response201';
 export type { ComplianceAuditEventsExportCreateResponse201 } from './compliance-audit-events-export-create-response201';
 export type { GroupLaunchListResponse } from './group-launch-list-response';
@@ -177,3 +179,4 @@ export type { ComplianceAuditLegalHoldsCreateResponse201 } from './compliance-au
 export type { ComplianceAuditLegalHoldsReleaseCreateResponse201 } from './compliance-audit-legal-holds-release-create-response201';
 export type { ProviderDefaultRetrieveResponse } from './provider-default-retrieve-response';
 export type { ProviderDefaultUpdateResponse } from './provider-default-update-response';
+export type { ProviderCatalogRetrieveResponse } from './provider-catalog-retrieve-response';

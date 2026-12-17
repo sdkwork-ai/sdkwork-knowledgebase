@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "ad547d7ab2d1ee3261df06911cc2dc43ce6a273d3875cc07f2cc8f8b1dbc689e"
+      "sha256": "cd3e22e80280ffe7df1a475afd84c272f464e4ad8910e0bda03d461d77579793"
     },
     {
       "path": "src/api/paths.ts",
@@ -168,7 +168,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "a0288dec8f2f8c4ee85f86f67b24232088b838d76e5c0e0caa8cceb4e0c03923"
+      "sha256": "3584a40eb4d2efe709b6a018ba1601d2d13df7bd96a95853bd2d491fd0b7eaa6"
     },
     {
       "path": "src/types/indexes-create-response201.ts",
@@ -299,6 +299,10 @@
       "sha256": "8e66180fb678d2b06d8c2fee4857d5c04a3df1cf79d1e5ec427745ebd90ae3db"
     },
     {
+      "path": "src/types/knowledge-engine-descriptor.ts",
+      "sha256": "134124f0be4500417a604ec0a0226921c1352cde8b7b7a5a41f1698910bb2efc"
+    },
+    {
       "path": "src/types/knowledge-engine-provider-binding-page.ts",
       "sha256": "3214b132b3e1a7d789afc864d67c1768ea695c73a9e931a9f5fc569269f5ac55"
     },
@@ -309,6 +313,10 @@
     {
       "path": "src/types/knowledge-engine-provider-binding.ts",
       "sha256": "32e24545b76ab1ee4b0343810590f0caa8782b5d4996a8c1e62371ba182924de"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-catalog.ts",
+      "sha256": "c1d9188a1ab70eae2510e1268d88a34162ef4e1e7895bcd13c535d7077381d87"
     },
     {
       "path": "src/types/knowledge-engine-provider-credential-reference-page.ts",
@@ -633,6 +641,10 @@
     {
       "path": "src/types/provider-binding-version-command-request.ts",
       "sha256": "c41da2461335b6534c58f4a5f25fc2ccea9df24eabb66c2c63d07461f504a420"
+    },
+    {
+      "path": "src/types/provider-catalog-retrieve-response.ts",
+      "sha256": "78d010455e1f52384a1d97168b0308e2caca890882f5c8e9343d967c6b48c22f"
     },
     {
       "path": "src/types/provider-credential-references-create-response201.ts",

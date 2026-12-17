@@ -11,9 +11,10 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     CreateKnowledgeEngineProviderBindingRequest,
     CreateKnowledgeEngineProviderCredentialReferenceRequest, KnowledgeEngineExecutionContext,
     KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingList,
-    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialReferenceList, KnowledgeEngineProviderCredentialRotationState,
-    KnowledgeEngineProviderDefault, ListKnowledgeEngineProviderBindingsRequest,
+    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog,
+    KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialReferenceList,
+    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderDefault,
+    ListKnowledgeEngineProviderBindingsRequest,
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
@@ -102,6 +103,18 @@ where
         }
     }
 
+    /// Returns the runtime's registered Provider implementations, including
+    /// native engines, for the administrative provider selector.
+    pub fn registered_provider_catalog(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+    ) -> Result<KnowledgeEngineProviderCatalog, KnowledgeEngineProviderBindingServiceError> {
+        validate_management_context(context, None)?;
+        let mut providers = self.registry.list_registered();
+        providers.sort_by(|left, right| left.implementation_id.cmp(&right.implementation_id));
+        Ok(KnowledgeEngineProviderCatalog { providers })
+    }
+
     /// Sets the Provider a new knowledge space or binding should start from.
     ///
     /// This preference never bypasses the Provider binding lifecycle: an
@@ -120,7 +133,9 @@ where
             ));
         }
         let descriptor = self.default_descriptor(implementation_id)?;
-        if descriptor.knowledge_mode != sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External {
+        if descriptor.knowledge_mode
+            != sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External
+        {
             if request.credential_reference_id.is_some() {
                 return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
                     "native Provider defaults must not reference a credential".to_string(),

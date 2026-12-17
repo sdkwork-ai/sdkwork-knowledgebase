@@ -152,6 +152,11 @@ pub const ROUTES: &[RouteManifestEntry] = &[
     },
     RouteManifestEntry {
         method: "GET",
+        path: "/backend/v3/api/knowledge/provider_catalog",
+        operation_id: "providerCatalog.retrieve",
+    },
+    RouteManifestEntry {
+        method: "GET",
         path: "/backend/v3/api/knowledge/provider_default",
         operation_id: "providerDefault.retrieve",
     },

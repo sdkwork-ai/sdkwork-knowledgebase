@@ -175,6 +175,12 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::dual_token(
         HttpMethod::Get,
+        "/backend/v3/api/knowledge/provider_catalog",
+        "knowledge",
+        "providerCatalog.retrieve",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
         "/backend/v3/api/knowledge/provider_default",
         "knowledge",
         "providerDefault.retrieve",

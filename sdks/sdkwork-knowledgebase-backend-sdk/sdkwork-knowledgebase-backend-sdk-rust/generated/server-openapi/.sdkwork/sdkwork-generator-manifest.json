@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "6b4e8c8f0cd6e6ff10864887d8ba48f8286943c0c3e8b6c27ced7e52eab84a2f"
+      "sha256": "d7d122b99079b81ec6c4e4017703e34ac4df4dec80dce8c587ce4c84f4f83d76"
     },
     {
       "path": "src/api/mod.rs",
@@ -255,12 +255,20 @@
       "sha256": "ec77e304aaccdcfc584e44f0845bfb344c9ac6e341b29fe7a4058df892a722e6"
     },
     {
+      "path": "src/models/knowledge_engine_descriptor.rs",
+      "sha256": "fdebab0d7ac150997c9690728c3f6a9c5f2c9ae3b6d639e0c38a4ba10c0fc86f"
+    },
+    {
       "path": "src/models/knowledge_engine_provider_binding_page.rs",
       "sha256": "9d9e30ba6e50f2edd9e72c5e5513ad0a6b88fff9b6b1ce3e1b02e264b5766712"
     },
     {
       "path": "src/models/knowledge_engine_provider_binding.rs",
       "sha256": "fe237b466aba77e9122d9fa1c9c721ade88c221d5db56098fc5795e82a42d0ae"
+    },
+    {
+      "path": "src/models/knowledge_engine_provider_catalog.rs",
+      "sha256": "f061b5bbdcf1b38b4b92506f3bd386ef0737c9d7d54816f5e983cf675b70adba"
     },
     {
       "path": "src/models/knowledge_engine_provider_credential_reference_page.rs",
@@ -384,7 +392,7 @@
     },
     {
       "path": "src/models/mod.rs",
-      "sha256": "6d24decf4e4368db105d8bbb64424bf641cb7c4eeab9f5b533ee74ad6a3fd03b"
+      "sha256": "c88fe2db70d27ee7199ce4b17ddd17caad111dfdbc98616e9d125e389fb32449"
     },
     {
       "path": "src/models/okf_bundle_export_create_response201.rs",
@@ -541,6 +549,10 @@
     {
       "path": "src/models/provider_binding_version_command_request.rs",
       "sha256": "d9917e64aae4b1e11dbf9060ebcdc7ba3f5d6d1155a5322ff6ae2605f6e005a6"
+    },
+    {
+      "path": "src/models/provider_catalog_retrieve_response.rs",
+      "sha256": "ae55327e92869e3cecbc5f958945e9e54443ed5c58e99513c2de37ec52a78e86"
     },
     {
       "path": "src/models/provider_credential_references_create_response201.rs",

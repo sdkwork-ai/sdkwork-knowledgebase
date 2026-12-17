@@ -1529,6 +1529,44 @@ impl KnowledgebaseRuntime {
             .await
     }
 
+    /// Pushes an already Drive-backed document into the active external
+    /// Provider. Native spaces and external spaces without an active binding
+    /// remain local-only; capability-disabled adapters return Unsupported.
+    pub async fn sync_knowledge_engine_document_for_space(
+        &self,
+        context: &sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionContext,
+        space_id: u64,
+        request: sdkwork_knowledgebase_contract::knowledge_engine::KnowledgeEngineDocumentSyncRequest,
+    ) -> Result<
+        Option<sdkwork_knowledgebase_contract::knowledge_engine::KnowledgeEngineDocumentSyncResult>,
+        sdkwork_knowledgebase_contract::knowledge_engine::KnowledgeEngineError,
+    > {
+        use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
+
+        let space = self
+            .space_store()
+            .get_space(space_id)
+            .await
+            .map_err(|error| {
+                sdkwork_knowledgebase_contract::knowledge_engine::KnowledgeEngineError::Internal(
+                    error.to_string(),
+                )
+            })?;
+        if space.knowledge_mode != KnowledgeAgentKnowledgeMode::External {
+            return Ok(None);
+        }
+        let handle = self
+            .knowledge_engine_space_resolver()
+            .resolve_for_space(space_id, None)
+            .await?;
+        if handle.binding().is_none() {
+            return Ok(None);
+        }
+        let mut scoped = context.clone();
+        scoped.space_id = space_id;
+        handle.sync_document(&scoped, request).await.map(Some)
+    }
+
     pub(crate) fn okf_bundle_engine_for_space(
         &self,
         space_id: u64,

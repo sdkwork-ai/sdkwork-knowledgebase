@@ -2,8 +2,9 @@
 
 use reqwest::Method;
 use sdkwork_knowledgebase_contract::knowledge_engine::{
-    KnowledgeEngineDocument, KnowledgeEngineDocumentRef, KnowledgeEngineError,
-    KnowledgeEngineSearchHit, KnowledgeEngineSearchResult,
+    KnowledgeEngineDocument, KnowledgeEngineDocumentRef, KnowledgeEngineDocumentSyncRequest,
+    KnowledgeEngineDocumentSyncResult, KnowledgeEngineError, KnowledgeEngineSearchHit,
+    KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
     encoded_path_segment, is_path_segment_id, optional_bearer_token, ProviderExecutionContext,
@@ -160,6 +161,59 @@ impl DifyApiClient {
             source_uri: Some(format!(
                 "dify://documents/{document_id}/segments/{segment_id}"
             )),
+        })
+    }
+
+    /// Creates a Provider-side document from Drive-backed extracted text.
+    pub async fn sync_document(
+        &self,
+        context: &ProviderExecutionContext,
+        dataset_id: &str,
+        request: &KnowledgeEngineDocumentSyncRequest,
+    ) -> Result<KnowledgeEngineDocumentSyncResult, KnowledgeEngineError> {
+        let dataset_id = Self::validated_id("dataset id", dataset_id)?;
+        let url = format!(
+            "{}/datasets/{}/document/create-by-text",
+            self.config.base_url.trim_end_matches('/'),
+            encoded_path_segment(dataset_id),
+        );
+        let body = serde_json::json!({
+            "name": request.title,
+            "text": request.content,
+            "indexing_technique": "high_quality",
+            "process_rule": { "mode": "automatic" },
+        });
+        let http_request = ProviderHttpRequest::new(
+            sdkwork_knowledgebase_provider_runtime::ProviderOperation::Ingest,
+            Method::POST,
+            url,
+        )
+        .map_err(KnowledgeEngineError::from)?
+        .optional_bearer_auth(self.bearer_token())
+        .map_err(KnowledgeEngineError::from)?
+        .json(&body)
+        .map_err(KnowledgeEngineError::from)?
+        .idempotent(false);
+        let response = self
+            .http
+            .execute(context, http_request)
+            .await
+            .map_err(KnowledgeEngineError::from)?;
+        let payload: serde_json::Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let remote_document_id = payload
+            .get("data")
+            .and_then(|data| {
+                data.get("document")
+                    .and_then(|document| document.get("id"))
+                    .or_else(|| data.get("id"))
+                    .or_else(|| data.get("document_id"))
+            })
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+        Ok(KnowledgeEngineDocumentSyncResult {
+            implementation_id: DIFY_IMPLEMENTATION_ID.to_string(),
+            remote_document_id,
+            deduplicated: false,
         })
     }
 }

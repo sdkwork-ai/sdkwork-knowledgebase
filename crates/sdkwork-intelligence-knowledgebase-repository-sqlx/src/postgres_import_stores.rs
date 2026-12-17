@@ -135,6 +135,42 @@ impl KnowledgeSourceStore for PostgresKnowledgeSourceStore {
     ) -> Result<Vec<KnowledgeSource>, KnowledgeSourceStoreError> {
         self.query_sources_for_space(space_id).await
     }
+
+    async fn update_provider_sync_metadata(
+        &self,
+        source_id: u64,
+        implementation_id: &str,
+        connector_metadata_json: &str,
+    ) -> Result<KnowledgeSource, KnowledgeSourceStoreError> {
+        let tenant_id = source_to_i64("tenant_id", self.tenant_id)?;
+        let organization_id = source_to_i64("organization_id", self.organization_id)?;
+        let source_id = source_to_i64("source_id", source_id)?;
+        let row = sqlx::query(
+            r#"
+            UPDATE kb_source
+            SET provider = $4,
+                metadata = CAST($5 AS JSONB),
+                updated_at = CURRENT_TIMESTAMP,
+                version = version + 1
+            WHERE tenant_id = $1
+              AND organization_id = $2
+              AND id = $3
+              AND status = $6
+            RETURNING id, space_id, source_type, provider, drive_bucket, drive_prefix,
+                      CAST(metadata AS TEXT) AS metadata
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(organization_id)
+        .bind(source_id)
+        .bind(implementation_id)
+        .bind(connector_metadata_json)
+        .bind(ACTIVE_STATUS)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(source_sqlx_error)?;
+        source_from_row(&row)
+    }
 }
 
 impl PostgresKnowledgeSourceStore {
@@ -340,8 +376,18 @@ impl PostgresKnowledgeSourceStore {
             r#"
             SELECT id, space_id, source_type, provider, drive_bucket, drive_prefix, CAST(metadata AS TEXT) AS metadata
             FROM kb_source
-            WHERE tenant_id = $1 AND organization_id = $2 AND status = $3 AND ($4 IS NULL OR id > $4)
-            ORDER BY id ASC
+            WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
+              AND (
+                $4 IS NULL
+                OR (created_at, id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_source cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $4
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT $5
             "#,
         )

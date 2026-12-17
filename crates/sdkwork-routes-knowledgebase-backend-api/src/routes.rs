@@ -114,6 +114,10 @@ pub fn build_business_router_with_shared_backend_api(
             get(handlers::retrieve_provider_health),
         )
         .route(
+            paths::PROVIDER_CATALOG,
+            get(handlers::retrieve_provider_catalog),
+        )
+        .route(
             paths::PROVIDER_DEFAULT,
             get(handlers::retrieve_provider_default).put(handlers::update_provider_default),
         )

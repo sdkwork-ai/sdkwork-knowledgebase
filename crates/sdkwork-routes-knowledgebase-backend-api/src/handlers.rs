@@ -15,10 +15,9 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 };
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, CreateKnowledgeAuditLegalHoldRequest,
-    CreateKnowledgeSpaceRequest, CreateKnowledgeSourceRequest,
-    ExportKnowledgeAuditEventsRequest, KnowledgeIndexRequest,
-    KnowledgeOkfProfileRequest, KnowledgeRetrievalProfileRequest, KnowledgeSpaceScope,
-    OkfBundleExportRequest, OkfBundleImportRequest, OkfCandidateReviewRequest,
+    CreateKnowledgeSourceRequest, CreateKnowledgeSpaceRequest, ExportKnowledgeAuditEventsRequest,
+    KnowledgeIndexRequest, KnowledgeOkfProfileRequest, KnowledgeRetrievalProfileRequest,
+    KnowledgeSpaceScope, OkfBundleExportRequest, OkfBundleImportRequest, OkfCandidateReviewRequest,
     OkfCompileJobRequest, OkfConceptPublishRequest, OkfIndexRebuildRequest, OkfLogEntry,
     OkfQualityRunRequest,
 };
@@ -559,13 +558,20 @@ pub(crate) async fn retrieve_provider_default(
     ok_json(state.api.retrieve_provider_default(&context).await)
 }
 
+pub(crate) async fn retrieve_provider_catalog(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+) -> Result<Response, BackendApiProblem> {
+    let context = require_backend_context(&state, context)?;
+    ok_json(state.api.retrieve_provider_catalog(&context).await)
+}
+
 pub(crate) async fn update_provider_default(
     State(state): State<BackendState>,
     context: RequiredBackendContext,
     Json(request): Json<UpdateKnowledgeEngineProviderDefaultRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "providerDefault.update")?;
+    let context = require_backend_mutation_context(&state, context, "providerDefault.update")?;
     let expected_version = request.expected_version;
     let result = state.api.update_provider_default(&context, request).await;
     ok_json(

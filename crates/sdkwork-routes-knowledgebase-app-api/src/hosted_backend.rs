@@ -20,10 +20,10 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     CreateKnowledgeEngineProviderCredentialReferenceRequest,
     CreateKnowledgeEngineProviderMigrationOperationRequest, KnowledgeEngineDataScope,
     KnowledgeEngineExecutionContext, KnowledgeEngineProviderBinding,
-    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderDefault,
-    KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationState,
-    ListKnowledgeEngineProviderBindingsRequest,
+    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog,
+    KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialRotationState,
+    KnowledgeEngineProviderDefault, KnowledgeEngineProviderMigrationOperation,
+    KnowledgeEngineProviderMigrationState, ListKnowledgeEngineProviderBindingsRequest,
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     ListKnowledgeEngineProviderMigrationOperationsRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
@@ -1153,6 +1153,17 @@ impl KnowledgeBackendApi for HostedBackendApi {
             .knowledge_engine_provider_binding_service()
             .get_provider_default(&execution_context)
             .await
+            .map_err(|error| map_api_error(error.into()))
+    }
+
+    async fn retrieve_provider_catalog(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<KnowledgeEngineProviderCatalog> {
+        let execution_context = self.provider_execution_context(context, None)?;
+        self.runtime
+            .knowledge_engine_provider_binding_service()
+            .registered_provider_catalog(&execution_context)
             .map_err(|error| map_api_error(error.into()))
     }
 

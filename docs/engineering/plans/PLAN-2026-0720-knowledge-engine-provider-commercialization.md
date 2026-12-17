@@ -402,3 +402,29 @@ documentation claiming more than the evidence proves.
   four new crates passed `cargo check`, `cargo fmt --check` passed for the new
   crates, the external catalog and Knowledge Engine SPI checks passed, and
   provider fingerprints were recomputed from the passing evidence.
+
+## 2026-12-17 Provider Regression, Drive-First Sync, And Admin Catalog
+
+- Added `providerCatalog.retrieve` (`GET /backend/v3/api/knowledge/provider_catalog`)
+  so the Provider admin can render the runtime-registered implementations, their
+  knowledge mode, display name, and tested capability snapshot instead of
+  relying only on a static list. Regenerated the backend OpenAPI mirrors and
+  TypeScript/Rust SDKs (56 backend operations) and added the Provider Catalog
+  server and admin UI tests.
+- Fixed the admin permission regression: the backend accepts the exact
+  `knowledge.platform.manage` permission and the documented global `*`
+  break-glass, while a domain wildcard such as `knowledge.*` must not open the
+  admin console. The admin-core test now reflects the server boundary.
+- Extended the KnowledgeEngine SPI with `sync_document` and added a Drive-first
+  upload/sync path: uploaded files are stored in SDKWork Drive, imported into
+  provider-neutral source/document/version/chunks, then synchronized to the
+  active external binding when the binding advertises `Ingest`. Dify implements
+  `POST /datasets/{dataset_id}/document/create-by-text` and advertises `Ingest`;
+  other adapters keep `Ingest` disabled and stay explicitly `Unsupported` rather
+  than reporting a fake sync. Successful syncs persist the Provider
+  implementation and remote document linkage in the source metadata; the
+  Drive-backed original and local knowledge remain authoritative.
+- Added local-mock contract tests in every one of the 14 provider crates for
+  descriptor capabilities, explicit `list_documents` unsupported behavior, and
+  explicit `sync_sources` unsupported behavior. Existing per-provider Wiremock
+  tests continue to cover health, search, and read.

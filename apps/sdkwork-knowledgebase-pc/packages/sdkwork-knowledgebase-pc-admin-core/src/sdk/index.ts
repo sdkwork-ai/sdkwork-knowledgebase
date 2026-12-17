@@ -7,6 +7,7 @@ export type {
   KnowledgeEngineProviderBindingPage,
   KnowledgeEngineProviderCredentialReference,
   KnowledgeEngineProviderCredentialReferencePage,
+  KnowledgeEngineProviderCatalog,
   KnowledgeEngineProviderDefault,
   KnowledgeEngineProviderMigrationOperation,
   KnowledgeEngineProviderMigrationOperationPage,
@@ -15,4 +16,5 @@ export type {
   SdkworkKnowledgebaseBackendClient,
   UpdateKnowledgeEngineProviderBindingRequest,
   UpdateKnowledgeEngineProviderDefaultRequest,
+  KnowledgeEngineDescriptor,
 } from '@sdkwork/knowledgebase-backend-sdk';

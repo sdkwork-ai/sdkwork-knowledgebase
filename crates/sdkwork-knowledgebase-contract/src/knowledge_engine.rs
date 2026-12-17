@@ -145,6 +145,30 @@ pub struct KnowledgeEngineDocumentList {
     pub items: Vec<KnowledgeEngineDocumentRef>,
 }
 
+/// Provider-side sync request for content already persisted in SDKWork Drive
+/// and extracted into the provider-neutral Knowledgebase document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeEngineDocumentSyncRequest {
+    pub tenant_id: u64,
+    pub space_id: u64,
+    pub document_id: String,
+    pub title: String,
+    pub content: String,
+    pub mime_type: Option<String>,
+    pub checksum_sha256_hex: Option<String>,
+    pub source_uri: Option<String>,
+}
+
+/// Result of synchronizing a Drive-backed document into an external Provider.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeEngineDocumentSyncResult {
+    pub implementation_id: String,
+    pub remote_document_id: Option<String>,
+    pub deduplicated: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KnowledgeEngineProviderOperation {
@@ -278,6 +302,24 @@ pub fn descriptor_for_external_search_read(
             KnowledgeEngineCapability::Health,
             KnowledgeEngineCapability::Search,
             KnowledgeEngineCapability::ReadDocument,
+        ],
+    )
+}
+
+/// External engine descriptor for adapters that can also ingest Drive-backed
+/// document text into the Provider knowledge base.
+pub fn descriptor_for_external_search_read_ingest(
+    vendor_id: &str,
+    display_name: &str,
+) -> KnowledgeEngineDescriptor {
+    descriptor_for_external_with_capabilities(
+        vendor_id,
+        display_name,
+        vec![
+            KnowledgeEngineCapability::Health,
+            KnowledgeEngineCapability::Search,
+            KnowledgeEngineCapability::ReadDocument,
+            KnowledgeEngineCapability::Ingest,
         ],
     )
 }

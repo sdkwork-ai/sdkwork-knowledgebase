@@ -3,27 +3,26 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     CreateKnowledgeEngineProviderBindingRequest,
     CreateKnowledgeEngineProviderCredentialReferenceRequest,
     CreateKnowledgeEngineProviderMigrationOperationRequest, KnowledgeEngineProviderBinding,
-    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderDefault,
-    KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationState,
-    RevokeKnowledgeEngineProviderCredentialReferenceRequest,
+    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog,
+    KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialRotationState,
+    KnowledgeEngineProviderDefault, KnowledgeEngineProviderMigrationOperation,
+    KnowledgeEngineProviderMigrationState, RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
     UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, AnonymizeKnowledgeAuditSubjectResult,
-    CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeSpaceRequest,
-    CreateKnowledgeSourceRequest,
-    ExportKnowledgeAuditEventsRequest, GroupKnowledgebaseLaunchCapability, IngestionJob,
-    KnowledgeAuditEventExport, KnowledgeAuditLegalHoldItem, KnowledgeIndex, KnowledgeIndexList,
-    KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList,
-    KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile,
-    KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList,
-    KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember, KnowledgeSpaceScope,
-    KnowledgeTenantStatus, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult,
-    OkfCandidateResult, OkfCandidateResultList, OkfCandidateReviewRequest, OkfCompileJobRequest,
-    OkfConceptPublishRequest, OkfConceptSummary, OkfIndexDocument, OkfIndexRebuildRequest,
-    OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
+    CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeSourceRequest,
+    CreateKnowledgeSpaceRequest, ExportKnowledgeAuditEventsRequest,
+    GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeAuditEventExport,
+    KnowledgeAuditLegalHoldItem, KnowledgeIndex, KnowledgeIndexList, KnowledgeIndexRequest,
+    KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList, KnowledgeOkfProfileRequest,
+    KnowledgeProviderHealth, KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest,
+    KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList, KnowledgeSource, KnowledgeSpace,
+    KnowledgeSpaceMember, KnowledgeSpaceScope, KnowledgeTenantStatus, OkfBundleExportRequest,
+    OkfBundleImportRequest, OkfBundleImportResult, OkfCandidateResult, OkfCandidateResultList,
+    OkfCandidateReviewRequest, OkfCompileJobRequest, OkfConceptPublishRequest, OkfConceptSummary,
+    OkfIndexDocument, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
 };
 use sdkwork_utils_rust::{SdkWorkCommandData, SdkWorkPageData};
 
@@ -325,6 +324,15 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
     ) -> BackendApiResult<KnowledgeEngineProviderDefault> {
         Err(BackendApiError::unsupported_operation(
             "providerDefault.retrieve",
+        ))
+    }
+
+    async fn retrieve_provider_catalog(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<KnowledgeEngineProviderCatalog> {
+        Err(BackendApiError::unsupported_operation(
+            "providerCatalog.retrieve",
         ))
     }
 

@@ -1,7 +1,8 @@
 use sdkwork_intelligence_knowledgebase_service::knowledge_engine::KnowledgeEngine;
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_provider_credential_resolver::KnowledgeEngineProviderCredential;
 use sdkwork_knowledgebase_contract::knowledge_engine::{
-    KnowledgeEngineCapability, KnowledgeEngineHealthStatus, KnowledgeEngineSearchRequest,
+    KnowledgeEngineCapability, KnowledgeEngineDocumentSyncRequest, KnowledgeEngineHealthStatus,
+    KnowledgeEngineSearchRequest,
 };
 use sdkwork_knowledgebase_contract::provider_binding::{
     KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingState,
@@ -35,6 +36,49 @@ async fn assert_dify_health(upstream_status: u16, expected: KnowledgeEngineHealt
 async fn dify_health_maps_upstream_availability() {
     assert_dify_health(200, KnowledgeEngineHealthStatus::Available).await;
     assert_dify_health(503, KnowledgeEngineHealthStatus::Degraded).await;
+}
+
+#[tokio::test]
+async fn dify_sync_document_creates_provider_document_from_drive_text() {
+    let mock_server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/datasets/binding-dataset/document/create-by-text"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "data": { "document": { "id": "doc-provider-7" }, "batch": "batch-1" }
+        })))
+        .expect(1)
+        .mount(&mock_server)
+        .await;
+    let engine = DifyKnowledgeEngine::with_config(DifyConnectorConfig {
+        base_url: mock_server.uri(),
+        api_key: zeroize::Zeroizing::new("test-api-key".to_string()),
+        default_dataset_id: Some("binding-dataset".to_string()),
+        allow_private_network: true,
+    });
+
+    let result = engine
+        .sync_document(
+            &provider_execution_context(1, 2, 42, 7, "trace-dify-sync"),
+            KnowledgeEngineDocumentSyncRequest {
+                tenant_id: 1,
+                space_id: 42,
+                document_id: "42".to_string(),
+                title: "Drive-backed policy".to_string(),
+                content: "Policy content extracted from SDKWork Drive".to_string(),
+                mime_type: Some("text/markdown".to_string()),
+                checksum_sha256_hex: Some("a".repeat(64)),
+                source_uri: Some("drive://nodes/node-7".to_string()),
+            },
+        )
+        .await
+        .expect("provider sync");
+
+    assert_eq!(result.implementation_id, DIFY_IMPLEMENTATION_ID);
+    assert_eq!(result.remote_document_id.as_deref(), Some("doc-provider-7"));
+    assert!(!result.deduplicated);
+    assert!(engine
+        .descriptor()
+        .supports(KnowledgeEngineCapability::Ingest));
 }
 
 fn active_binding(remote_resource_id: &str) -> KnowledgeEngineProviderBinding {

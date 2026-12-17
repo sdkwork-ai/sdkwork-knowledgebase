@@ -38,6 +38,7 @@ describe('knowledgebase backend admin service helpers', () => {
     expect(canAccessKnowledgebaseAdminConsole(['knowledge.read'])).toBe(false);
     expect(canAccessKnowledgebaseAdminConsole(['knowledge.admin'])).toBe(false);
     expect(canAccessKnowledgebaseAdminConsole(['knowledge.platform.manage'])).toBe(true);
-    expect(canAccessKnowledgebaseAdminConsole(['knowledge.*'])).toBe(true);
+    expect(canAccessKnowledgebaseAdminConsole(['knowledge.*'])).toBe(false);
+    expect(canAccessKnowledgebaseAdminConsole(['*'])).toBe(true);
   });
 });

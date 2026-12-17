@@ -5,9 +5,7 @@ use axum::http::{Request as HttpRequest, StatusCode};
 use axum::middleware::{self, Next};
 use axum::Router;
 use sdkwork_iam_web_adapter::IamWebRequestContextResolver;
-use sdkwork_knowledgebase_contract::{
-    CreateKnowledgeSpaceRequest, KnowledgeSource,
-};
+use sdkwork_knowledgebase_contract::{CreateKnowledgeSpaceRequest, KnowledgeSource};
 use sdkwork_routes_knowledgebase_backend_api::{
     backend_route_manifest, build_router_with_backend_api, manifest,
     wrap_router_with_web_framework, BackendApiResult, KnowledgeBackendApi,
@@ -428,7 +426,9 @@ async fn platform_manage_permission_authorizes_space_creation() {
                 .method("POST")
                 .uri("/backend/v3/api/knowledge/spaces")
                 .header("content-type", "application/json")
-                .body(Body::from(r#"{"name":"Enterprise KB","scope":"enterprise"}"#))
+                .body(Body::from(
+                    r#"{"name":"Enterprise KB","scope":"enterprise"}"#,
+                ))
                 .unwrap(),
         )
         .await

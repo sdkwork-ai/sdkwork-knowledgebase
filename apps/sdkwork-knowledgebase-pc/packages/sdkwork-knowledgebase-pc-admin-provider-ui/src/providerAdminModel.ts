@@ -4,11 +4,13 @@ import type {
   CreateKnowledgeEngineProviderMigrationOperationRequest,
   KnowledgeEngineProviderBinding,
   KnowledgeEngineProviderBindingPage,
+  KnowledgeEngineProviderCatalog,
   KnowledgeEngineProviderCredentialReference,
   KnowledgeEngineProviderCredentialReferencePage,
   KnowledgeEngineProviderDefault,
   KnowledgeEngineProviderMigrationOperation,
   KnowledgeEngineProviderMigrationOperationPage,
+  KnowledgeEngineDescriptor,
   RotateKnowledgeEngineProviderCredentialReferenceRequest,
   UpdateKnowledgeEngineProviderBindingRequest,
   UpdateKnowledgeEngineProviderDefaultRequest,
@@ -56,6 +58,7 @@ export interface ProviderAdminServicePort {
   createMigration(spaceId: string, request: CreateKnowledgeEngineProviderMigrationOperationRequest): Promise<KnowledgeEngineProviderMigrationOperation>;
   rollbackMigration(spaceId: string, migration: KnowledgeEngineProviderMigrationOperation): Promise<void>;
   getProviderDefault(): Promise<KnowledgeEngineProviderDefault>;
+  getProviderCatalog(): Promise<KnowledgeEngineProviderCatalog>;
   updateProviderDefault(request: UpdateKnowledgeEngineProviderDefaultRequest): Promise<KnowledgeEngineProviderDefault>;
 }
 

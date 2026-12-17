@@ -6,9 +6,10 @@
 use async_trait::async_trait;
 use sdkwork_knowledgebase_contract::knowledge_engine::{
     descriptor_for_mode, KnowledgeEngineDescriptor, KnowledgeEngineDocument,
-    KnowledgeEngineDocumentList, KnowledgeEngineError, KnowledgeEngineHealth, KnowledgeEngineId,
-    KnowledgeEngineListRequest, KnowledgeEngineReadRequest, KnowledgeEngineSearchRequest,
-    KnowledgeEngineSearchResult,
+    KnowledgeEngineDocumentList, KnowledgeEngineDocumentSyncRequest,
+    KnowledgeEngineDocumentSyncResult, KnowledgeEngineError, KnowledgeEngineHealth,
+    KnowledgeEngineId, KnowledgeEngineListRequest, KnowledgeEngineReadRequest,
+    KnowledgeEngineSearchRequest, KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_contract::okf::{OkfBundleLintResult, OkfConceptSummary};
 use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionContext;
@@ -55,6 +56,19 @@ pub trait KnowledgeEngine: Send + Sync {
         context: &KnowledgeEngineExecutionContext,
         request: KnowledgeEngineListRequest,
     ) -> Result<KnowledgeEngineDocumentList, KnowledgeEngineError>;
+
+    /// Synchronizes an already Drive-backed Knowledgebase document into the
+    /// Provider. The default fails closed; adapters advertise `Ingest` only
+    /// when they override this method.
+    async fn sync_document(
+        &self,
+        _context: &KnowledgeEngineExecutionContext,
+        _request: KnowledgeEngineDocumentSyncRequest,
+    ) -> Result<KnowledgeEngineDocumentSyncResult, KnowledgeEngineError> {
+        Err(KnowledgeEngineError::Unsupported(
+            "knowledge engine does not support Provider document sync".to_string(),
+        ))
+    }
 }
 
 /// Spec-aligned registration surface (`registry.register` in `knowledge-engine-spi.spec.json`).

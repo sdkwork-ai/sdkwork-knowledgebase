@@ -55,6 +55,7 @@ describe('ProviderAdminPage', () => {
       updatedAt: null,
       version: '0',
     });
+    vi.spyOn(providerAdminService, 'getProviderCatalog').mockResolvedValue({ providers: [] });
   });
 
   afterEach(() => {
@@ -140,5 +141,28 @@ describe('ProviderAdminPage', () => {
       clearCredentialReference: false,
       expectedVersion: '0',
     }));
+  });
+
+  it('shows the dynamically registered Provider catalog and its capabilities', async () => {
+    vi.spyOn(providerAdminService, 'getProviderCatalog').mockResolvedValue({
+      providers: [{
+        implementationId: 'engine.knowledge.external.aliyun',
+        displayName: 'Alibaba Cloud Model Studio Knowledge',
+        knowledgeMode: 'external',
+        agentProviderId: 'provider.knowledge.external.aliyun',
+        native: false,
+        capabilities: ['health', 'search', 'read_document'],
+      }],
+    });
+    render(<ProviderAdminPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'default' }));
+    const select = await screen.findByLabelText('defaultProvider');
+    expect(screen.getByRole('option', {
+      name: /Alibaba Cloud Model Studio Knowledge/,
+    })).toBeTruthy();
+    fireEvent.change(select, {
+      target: { value: 'engine.knowledge.external.aliyun' },
+    });
+    expect(screen.getByText(/health, search, read_document/)).toBeTruthy();
   });
 });

@@ -3,7 +3,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineCapability, KnowledgeEngineDescriptor, KnowledgeEngineDocument,
-    KnowledgeEngineDocumentList, KnowledgeEngineError, KnowledgeEngineListRequest,
+    KnowledgeEngineDocumentList, KnowledgeEngineDocumentSyncRequest,
+    KnowledgeEngineDocumentSyncResult, KnowledgeEngineError, KnowledgeEngineListRequest,
     KnowledgeEngineProviderErrorCategory, KnowledgeEngineProviderFailure,
     KnowledgeEngineProviderOperation, KnowledgeEngineReadRequest, KnowledgeEngineSearchRequest,
     KnowledgeEngineSearchResult,
@@ -154,6 +155,25 @@ impl KnowledgeEngineExecutionHandle {
             .engine_for_operation(&context, KnowledgeEngineProviderOperation::List)
             .await?;
         engine.list_documents(&context, request).await
+    }
+
+    /// Synchronizes a Drive-backed document into the active external Provider.
+    /// Capability gating requires the binding to have a tested `Ingest` snapshot.
+    pub async fn sync_document(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        request: KnowledgeEngineDocumentSyncRequest,
+    ) -> Result<KnowledgeEngineDocumentSyncResult, KnowledgeEngineError> {
+        let context = self.scoped_context(
+            context,
+            request.tenant_id,
+            request.space_id,
+            KnowledgeEngineProviderOperation::Ingest,
+        )?;
+        let engine = self
+            .engine_for_operation(&context, KnowledgeEngineProviderOperation::Ingest)
+            .await?;
+        engine.sync_document(&context, request).await
     }
 
     async fn engine_for_operation(

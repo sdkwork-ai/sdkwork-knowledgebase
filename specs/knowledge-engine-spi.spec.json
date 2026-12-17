@@ -145,6 +145,20 @@
     "application": "The persisted preference for new knowledge spaces and Provider bindings; the Provider admin workspace preselects the configured implementation and credential when creating a binding. External implementations still require a space-scoped binding that passes health/search tests and is activated; the default never bypasses binding lifecycle or credential scope.",
     "administrativeUi": "apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-admin-provider-ui (owned by sdkwork-knowledgebase, mounted by sdkwork-cloudrouter's storage center knowledge group)"
   },
+  "documentUploadAndSync": {
+    "rule": "Uploaded files are persisted to SDKWork Drive first, then imported into provider-neutral knowledge documents/versions/chunks. Only after that, an external space with an active Provider binding and a tested Ingest capability may synchronize the extracted document text to the Provider.",
+    "uploadFlow": [
+      "Drive upload (sdkwork-drive owns the authoritative binary and original node)",
+      "knowledge.driveImports.create (source/document/version/ingestion job persistence)",
+      "provider-neutral extraction and local chunks",
+      "KnowledgeEngine::sync_document when the active binding advertises Ingest"
+    ],
+    "syncMethod": "KnowledgeEngine::sync_document",
+    "syncCapability": "ingest",
+    "supportedProviders": ["dify"],
+    "unsupportedBehavior": "Adapters without a Provider-side document creation API keep Ingest disabled, expose only health/search/read, and uploads remain safe in Drive plus the local provider-neutral index.",
+    "databaseCompatibility": "Knowledge spaces, sources, documents, versions, chunks, and bindings stay provider-neutral. The source record stores the synchronized Provider implementation and remote document linkage in metadata only after a successful sync."
+  },
   "spiSurface": {
     "trait": "KnowledgeEngine",
     "module": "knowledge_engine",
@@ -183,10 +197,12 @@
     "externalExtensionTrait": "ExternalKnowledgeEngine",
     "externalExtensionMethods": [
       "connector_health",
-      "sync_sources"
+      "sync_sources",
+      "sync_document"
     ],
     "externalContextRequiredMethods": [
-      "sync_sources"
+      "sync_sources",
+      "sync_document"
     ]
   },
   "registry": {

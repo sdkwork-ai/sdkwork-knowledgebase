@@ -237,7 +237,22 @@ for (const entry of catalog.vendors ?? []) {
       `${vendorManifestRel}: adapter crate must be wired by knowledge_engine_adapters.rs`,
     );
 
-    if (adapterSource.includes("descriptor_for_external_search_read")) {
+    if (adapterSource.includes("descriptor_for_external_search_read_ingest")) {
+      const expectedMapping = {
+        search: true,
+        read: true,
+        list: false,
+        health: true,
+        ingest: true,
+        syncSources: false,
+      };
+      for (const [capability, expected] of Object.entries(expectedMapping)) {
+        assert(
+          vendor.spiMapping?.[capability] === expected,
+          `${vendorManifestRel}: spiMapping.${capability} must be ${expected} for the runtime descriptor`,
+        );
+      }
+    } else if (adapterSource.includes("descriptor_for_external_search_read")) {
       const expectedMapping = {
         search: true,
         read: true,

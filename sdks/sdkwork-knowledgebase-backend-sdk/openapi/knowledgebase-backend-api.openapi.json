@@ -8189,6 +8189,137 @@
         "x-sdkwork-rate-limit-tier": "auth-critical",
         "x-sdkwork-audit-event": "knowledge.backend.admin_operation"
       }
+    },
+    "/backend/v3/api/knowledge/provider_catalog": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "operationId": "providerCatalog.retrieve",
+        "summary": "Retrieve registered knowledge Provider implementations",
+        "description": "Return the Provider implementations registered in the current runtime with their knowledge mode, display name, and executable capability snapshot.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/KnowledgeEngineProviderCatalog"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-knowledgebase",
+        "x-sdkwork-api-authority": "sdkwork-knowledgebase-backend-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "backend-api",
+        "x-sdkwork-source-route-crate": "sdkwork-routes-knowledgebase-backend-api",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-permission": "knowledge.platform.manage",
+        "x-sdkwork-tenant-scope": "tenant",
+        "x-sdkwork-data-scope": "organization"
+      }
     }
   },
   "components": {
@@ -12287,6 +12418,64 @@
             "format": "uint64",
             "pattern": "^[0-9]+$",
             "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "KnowledgeEngineDescriptor": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Vendor-neutral descriptor of a registered knowledge engine implementation.",
+        "required": [
+          "implementationId",
+          "knowledgeMode",
+          "displayName",
+          "agentProviderId",
+          "native",
+          "capabilities"
+        ],
+        "properties": {
+          "implementationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "knowledgeMode": {
+            "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "agentProviderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "native": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineCapability"
+            }
+          }
+        }
+      },
+      "KnowledgeEngineProviderCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Registered knowledge Provider implementations in the current runtime.",
+        "required": [
+          "providers"
+        ],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineDescriptor"
+            }
           }
         }
       }
