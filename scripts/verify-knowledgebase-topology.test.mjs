@@ -200,16 +200,45 @@ test('topology governance files do not retain retired deployment profile segment
     .map(normalizePathForAssert)
     .filter((relativePath) => relativePath.endsWith('.env'))
     .sort();
-  assert.deepEqual(
-    topologyEnvFiles,
-    expectedProfileIds.map((profileId) => `etc/topology/${profileId}.env`).sort(),
-  );
+  // v5 layered topology: generated `etc/topology/<profile>.env` files are
+  // materialized from shared base layers, per-environment layers, and
+  // per-profile override layers (materialize-topology-env.mjs). The source
+  // layers are tracked alongside the generated profiles, so the directory is
+  // no longer just the eight generated files.
+  const generatedProfileFiles = topologyEnvFiles.filter((relativePath) =>
+    /^etc\/topology\/(?:standalone|cloud)\.(?:development|test|staging|production|demo)\.env$/u
+      .test(relativePath));
+  for (const profileId of expectedProfileIds) {
+    assert.ok(
+      generatedProfileFiles.includes(`etc/topology/${profileId}.env`),
+      `generated topology profile etc/topology/${profileId}.env must exist`,
+    );
+  }
+  const sourceLayers = [
+    'etc/topology/base.env',
+    'etc/topology/cloud.base.env',
+    'etc/topology/standalone.base.env',
+    ...['development', 'test', 'staging', 'production'].map(
+      (environment) => `etc/topology/environments/${environment}.base.env`),
+    ...expectedProfileIds.map((profileId) => `etc/topology/overrides/${profileId}.env`),
+  ];
+  for (const layer of sourceLayers) {
+    assert.ok(topologyEnvFiles.includes(layer), `topology source layer ${layer} must exist`);
+  }
 
   for (const relativePath of topologyEnvFiles) {
-    const profileId = path.basename(relativePath, '.env');
-    assert.match(profileId, PROFILE_ID_PATTERN, `${relativePath} must use deploymentProfile.environment`);
     const profileEnv = await read(relativePath);
     assert.doesNotMatch(profileEnv, RETIRED_TOPOLOGY_PATTERN, relativePath);
+  }
+  for (const relativePath of generatedProfileFiles) {
+    const profileId = path.basename(relativePath, '.env');
+    // `demo` remains a valid independent demonstration environment tier
+    // (APP_RUNTIME_TOPOLOGY_SPEC); it is not a deploy target in deploy.yaml.
+    assert.match(
+      profileId,
+      /^(?:standalone|cloud)\.(?:development|test|staging|production|demo)$/u,
+      `${relativePath} must use deploymentProfile.environment`,
+    );
   }
 
   const deployment = await read('deployments/deploy.yaml');

@@ -15,6 +15,11 @@ import {
   listKnowledgeBrowserNodesPage,
 } from './knowledgeBrowserListService';
 import { resolveDriveNodeId } from './knowledgeDriveDocumentMetadataService';
+import {
+  createKnowledgeDriveFolder,
+  resolveKnowledgeDriveSpaceId,
+} from './knowledgeDriveBrowserService';
+import { normalizeDriveNodePage } from './knowledgeDriveSdkResponse';
 
 function spaceIdFromKbId(kbId: string): string {
   return parseKnowledgeSpaceId(kbId);

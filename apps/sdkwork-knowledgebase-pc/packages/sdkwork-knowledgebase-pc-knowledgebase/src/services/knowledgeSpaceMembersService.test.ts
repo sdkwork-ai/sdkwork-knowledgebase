@@ -51,7 +51,7 @@ describe('buildPartialMemberSyncPayload', () => {
 
 describe('syncKnowledgeSpaceMembers', () => {
   it('keeps each authorized role when adding or changing a member', async () => {
-    const create = vi.fn(async () => ({}));
+    const create = vi.fn(async (_spaceId: string, _request: unknown) => ({}));
     const remove = vi.fn(async () => ({}));
     configureKnowledgebaseAppSdk({
       client: { knowledge: { spaces: { members: { create, delete: remove } } } } as never,

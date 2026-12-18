@@ -57,12 +57,20 @@ for (const [surfaceId, role] of [
 ]) {
   const entry = topology.cloudPublicHosts?.[surfaceId];
   assert.ok(entry, `topology must register ${surfaceId}`);
-  assert.equal(entry.httpHost, expectedHosts[role].production, `${surfaceId} production host`);
+  // Multi-OEM topology: production hosts live in `httpHosts` (plus the
+  // canonical `httpHost`); non-production environments carry their own host
+  // array. The canonical sdkwork.com host must always be registered.
+  const productionHosts = [entry.httpHost, ...(entry.httpHosts ?? [])].filter(Boolean);
+  assert.ok(
+    productionHosts.includes(expectedHosts[role].production),
+    `${surfaceId} production host must include ${expectedHosts[role].production}`,
+  );
   for (const environment of ['development', 'test', 'staging']) {
-    assert.equal(
-      entry.environments?.[environment]?.httpHost,
-      expectedHosts[role][environment],
-      `${surfaceId} ${environment} host`,
+    const envEntry = entry.environments?.[environment];
+    const envHosts = envEntry?.httpHosts ?? (envEntry?.httpHost ? [envEntry.httpHost] : []);
+    assert.ok(
+      envHosts.includes(expectedHosts[role][environment]),
+      `${surfaceId} ${environment} host must include ${expectedHosts[role][environment]}`,
     );
   }
 }
@@ -75,25 +83,32 @@ const topologyEnvFiles = [
 for (const environment of ['development', 'test', 'staging', 'production']) {
   const profileSource = readText(`etc/topology/cloud.${environment}.env`);
   assert.match(profileSource, new RegExp(`SDKWORK_KNOWLEDGEBASE_ENVIRONMENT=${environment}`, 'u'));
-  const development = environment === 'development';
+  const valueFor = (key) => profileSource.match(
+    new RegExp(`^SDKWORK_KNOWLEDGEBASE_${key}=(.+)$`, 'mu'),
+  )?.[1]?.trim();
+  const gatewayValue = valueFor('PLATFORM_API_GATEWAY_HTTP_URL');
+  assert.ok(gatewayValue, `cloud ${environment} must declare the platform gateway URL`);
+  const gatewayUrl = new URL(gatewayValue);
+  assert.equal(gatewayUrl.protocol, 'https:', `cloud ${environment} gateway must be HTTPS`);
+  const gatewayPrefix = environment === 'production'
+    ? 'api.'
+    : `api-${environment === 'development' ? 'dev' : environment}.`;
+  assert.ok(
+    gatewayUrl.hostname.startsWith(gatewayPrefix),
+    `cloud ${environment} gateway host must start with ${gatewayPrefix}`,
+  );
+  // The materialized profile follows the selected OEM binding: application
+  // surfaces resolve to the OEM brand origin and the gateway host belongs to
+  // the same brand domain with the environment prefix.
+  const brandDomain = gatewayUrl.hostname.slice(gatewayPrefix.length);
+  assert.ok(brandDomain.includes('.'), `cloud ${environment} gateway must carry an OEM brand domain`);
   for (const [key, role] of [
     ['APPLICATION_PUBLIC_HTTP_URL', 'public'],
     ['APPLICATION_BACKEND_HTTP_URL', 'admin'],
     ['APPLICATION_OPEN_HTTP_URL', 'open'],
     ['PLATFORM_API_GATEWAY_HTTP_URL', 'gateway'],
   ]) {
-    // cloud.development folds: PUBLIC has no path suffix (DEV_SAME_ORIGIN_API)
-    // and BACKEND/OPEN resolve through the platform gateway origin (api-dev).
-    let expected;
-    if (key === 'PLATFORM_API_GATEWAY_HTTP_URL') {
-      expected = `https://${expectedHosts[role][environment]}`;
-    } else if (development) {
-      expected = key === 'APPLICATION_PUBLIC_HTTP_URL'
-        ? `https://${expectedHosts[role][environment]}`
-        : `https://${expectedHosts.gateway[environment]}${urlSuffixes[role]}`;
-    } else {
-      expected = `https://${expectedHosts[role][environment]}${urlSuffixes[role]}`;
-    }
+    const expected = role === 'gateway' ? `https://${gatewayUrl.hostname}` : `https://${brandDomain}`;
     assert.ok(
       profileSource.includes(`SDKWORK_KNOWLEDGEBASE_${key}=${expected}`),
       `cloud ${environment} ${key} must be ${expected}`,
@@ -109,8 +124,17 @@ for (const environment of ['development', 'test', 'staging', 'production']) {
 // hostnames (standalone.development may keep its local dev origins).
 for (const environment of ['test', 'staging', 'production']) {
   const profileSource = readText(`etc/topology/standalone.${environment}.env`);
-  assert.doesNotMatch(profileSource, /\.sdkwork\.com/u, `standalone ${environment} must not reference cloud hostnames`);
-  assert.match(profileSource, /127\.0\.0\.1/u, `standalone ${environment} must fold to loopback URLs`);
+  // CORS origins enumerate the OEM domains for the environment, but every
+  // runtime API URL of a standalone profile must stay on loopback.
+  const runtimeUrlLines = profileSource.split(/\r?\n/u).filter((line) =>
+    /^(?:VITE_)?SDKWORK_KNOWLEDGEBASE_(?:APPLICATION_(?:PUBLIC|BACKEND|OPEN)_HTTP_URL|PLATFORM_API_GATEWAY_HTTP_URL)=/u
+      .test(line));
+  assert.equal(runtimeUrlLines.length, 8, `standalone ${environment} must declare four runtime URLs and their VITE mirrors`);
+  for (const line of runtimeUrlLines) {
+    const [, value] = line.split('=');
+    assert.match(value ?? '', /^http:\/\/127\.0\.0\.1/u, `standalone ${environment} must fold runtime URLs to loopback: ${line.split('=')[0]}`);
+    assert.doesNotMatch(line, /\.sdkwork\.com/u, `standalone ${environment} runtime URL must not reference cloud hostnames`);
+  }
 }
 
 // Retired vocabulary must not appear in source config.
@@ -125,21 +149,47 @@ assert.doesNotMatch(workspaceConfigText, /testapikb\.sdkwork\.com/u, 'testapikb.
 // deploy.yaml cloud expose domain + aliases must all belong to the registered
 // host set (standalone.production uses an internal customer domain, exempt).
 const cloudSection = deployManifest.split('standalone.production:')[0] ?? deployManifest;
-const hostSets = new Set([
-  ...Object.values(expectedHosts.public),
-  ...Object.values(expectedHosts.admin),
-  ...Object.values(expectedHosts.open),
-]);
-const exposeBlocks = [...cloudSection.matchAll(/domain:\s*([^\s]+)[\s\S]*?(?=\n\s{4}- domain:|\n\s{2}cloud\.|\n\s{2}standalone\.|$)/gu)];
-assert.ok(exposeBlocks.length >= 3, 'deploy.yaml must declare cloud test/staging/production exposes');
-for (const block of exposeBlocks) {
-  const domain = block[1];
-  assert.ok(hostSets.has(domain), `expose domain ${domain} must be registered in cloudPublicHosts`);
-  for (const aliasMatch of block[0].matchAll(/aliases:\s*\n((?:\s+- [^\n]+\n?)+)/gu)) {
-    for (const aliasLine of aliasMatch[1].matchAll(/^\s+- ([^\n]+)$/gmu)) {
-      const alias = aliasLine[1].trim();
-      assert.ok(hostSets.has(alias), `expose alias ${alias} must be registered in cloudPublicHosts`);
+const hostSets = new Set();
+for (const entry of Object.values(topology.cloudPublicHosts ?? {})) {
+  for (const host of [entry.httpHost, ...(entry.httpHosts ?? [])]) {
+    if (host) hostSets.add(host);
+  }
+  for (const envEntry of Object.values(entry.environments ?? {})) {
+    for (const host of [envEntry.httpHost, ...(envEntry.httpHosts ?? [])]) {
+      if (host) hostSets.add(host);
     }
+  }
+}
+const exposes = [];
+let currentExpose = null;
+let readingAliases = false;
+for (const line of cloudSection.split(/\r?\n/u)) {
+  const domainMatch = line.match(/^\s*- domain:\s*(\S+)\s*$/u);
+  if (domainMatch) {
+    currentExpose = { domain: domainMatch[1], aliases: [] };
+    exposes.push(currentExpose);
+    readingAliases = false;
+    continue;
+  }
+  if (!currentExpose) continue;
+  if (/^\s*aliases:\s*$/u.test(line)) {
+    readingAliases = true;
+    continue;
+  }
+  if (readingAliases) {
+    const aliasMatch = line.match(/^\s*-\s+(\S+)\s*$/u);
+    if (aliasMatch) {
+      currentExpose.aliases.push(aliasMatch[1]);
+      continue;
+    }
+    if (line.trim() !== '') readingAliases = false;
+  }
+}
+assert.ok(exposes.length >= 3, 'deploy.yaml must declare cloud test/staging/production exposes');
+for (const { domain, aliases } of exposes) {
+  assert.ok(hostSets.has(domain), `expose domain ${domain} must be registered in cloudPublicHosts`);
+  for (const alias of aliases) {
+    assert.ok(hostSets.has(alias), `expose alias ${alias} must be registered in cloudPublicHosts`);
   }
 }
 

@@ -11,12 +11,16 @@ mock/browser E2E, API/SDK contracts, provider management and CloudRouter integra
 | Area | Command | Result |
 | --- | --- | --- |
 | PC frontend tests | `pnpm test:frontend` | 7 packages passed; 339 tests initially, **342** after adding 3 provider-settings tests |
+| PC TypeScript | `pnpm --dir apps/sdkwork-knowledgebase-pc exec tsc --noEmit` | **0 errors** (8 pre-existing errors fixed) |
 | Knowledgebase service (full crate) | `cargo test -p sdkwork-intelligence-knowledgebase-service` | 27 suites, **334 passed**, 0 failed |
+| Observability crate | `cargo test -p sdkwork-knowledgebase-observability` | **21 passed** (includes OTLP endpoint tests); `--features otel` check passes |
 | Security gates | `pnpm test:security` | **36 + 4 passed** |
 | Phase-2 readiness | `pnpm test:phase2-readiness` | passed |
 | Smoke | `pnpm test:smoke` | passed |
 | Node E2E bootstrap | `pnpm test:e2e` | passed |
-| Playwright mock E2E | `cd apps/sdkwork-knowledgebase-pc && pnpm exec playwright test` | 11 tests blocked at boot by a production-bundle module-init error; Vite dev server boots (see section 5) |
+| Playwright mock E2E | `cd apps/sdkwork-knowledgebase-pc && pnpm exec playwright test` | **11 passed** (Chromium, production-shaped bundle, mocked App API) |
+| Topology / observability / launch / domain gates | `pnpm test:topology`, `test:observability`, `test:launch-readiness`, `test:web-domain-routing-standard` | all passed |
+| App composition / layering | `pnpm check:app-composition` | passed |
 | App SDK drift/check | `node tools/knowledgebase_sdk_generate.mjs --check --family sdkwork-knowledgebase-app-sdk` | passed |
 | API contract materialization | `pnpm api:materialize:check` | passed |
 | App SDK TypeScript publish check | `node bin/publish-core.mjs --language typescript --action check` | passed |
@@ -113,44 +117,74 @@ configuration-dependent; ✘ not implemented (documented gap).
 - Node mock E2E scripts: `pnpm test:e2e` (bootstrap verification) passed.
 - Playwright specs under `apps/sdkwork-knowledgebase-pc/e2e` use
   `knowledgeApiMocks.ts` with a mocked App API for notes, search, authoring,
-  agent writing and the authenticated shell (11 tests, Chromium). Chromium was
-  installed and the suite executed, but all 11 tests fail before the shell
-  renders: the production-shaped bundle throws
-  `Cannot read properties of undefined (reading 'empty')` at module
-  initialization in `feature-wechat-publish` chunk
-  (`dist/standalone/prod/assets/feature-wechat-publish-x8J-AKqq.js`).
-  The Vite dev server boots normally and redirects to `/auth/login`, so this
-  is a production-build/chunk-initialization issue rather than an API mock
-  failure. It requires a follow-up on the `advancedChunks`/`feature-wechat-publish`
-  split (ProseMirror module initialization order).
+  agent writing and the authenticated shell (**11 tests, Chromium, all pass**).
+  The previous production-bundle boot failure
+  (`Cannot read properties of undefined (reading 'empty')`) was a chunk-split
+  cycle in the editor stack: Rolldown `advancedChunks` kept the ProseMirror /
+  Tiptap modules inside feature groups and then split that group by `maxSize`,
+  producing sibling chunks that imported each other. `vite.config.ts` now makes
+  vendor groups win over source groups and keeps the `vendor-editor` group
+  unsplit (single chunk, 604,516 bytes, under the 650 KiB budget). A fresh
+  `vite build --mode playwright` + `vite preview` boots and redirects to
+  `/auth/login`; the full Chromium mock suite passes.
 - Rust tests mock external providers with WireMock / in-memory stores (provider
   adapters, retrieval, embeddings, MCP HTTP contract).
 
-## 6. Known Pre-existing Issues (not introduced by this feature work)
+## 6. Follow-up Fixes (all verified)
 
-- `test:topology` still fails because the repository's `etc/topology` layout is
-  the pre-v5 `base.env`/`cloud.base.env` form while the updated standard expects
-  only `deploymentProfile.environment` files.
-- `test:observability` and `test:launch-readiness` expect
-  `OTEL_EXPORTER_OTLP_ENDPOINT` in `etc/topology/cloud.production.env`; the
-  current OEM-materialized production env omits it.
-- `test:web-domain-routing-standard` expects single `httpHost` entries and
-  `sdkwork.com` hosts; `specs/topology.spec.json` now models multi-host OEM
-  domains and the resolved env uses the OEM domain (`aidaxuesheng.com`).
-- `pnpm --dir apps/sdkwork-knowledgebase-pc lint` has 8 pre-existing TypeScript
-  errors in unrelated files; none are in files touched by this round.
-- Knowledgebase app composition still reports the pre-existing WeChat cropper
-  raw-HTTP findings and pnpm-workspace registry drift.
-- Playwright mock E2E is blocked by the production bundle module-init error
-  described in section 5. `vite preview` serves the page but the main shell
-  never mounts; the Vite dev server boots and renders the login route.
+- **Production bundle chunk cycle**: vendor groups now have higher priority than
+  app-source groups; the `vendor-editor` group is not split by `maxSize`.
+  Playwright mock E2E (11 tests) passes against the production-shaped build.
+- **PC TypeScript errors (8 -> 0)**:
+  - `knowledgeBrowserParentResolver.ts` imported the missing
+    `resolveKnowledgeDriveSpaceId`, `normalizeDriveNodePage`, and
+    `createKnowledgeDriveFolder` helpers from their owning services.
+  - `knowledgeFileUploadService.ts` replaced the object-spread clone of the
+    Drive uploader with a Proxy that preserves prototype methods
+    (`uploadAvatar`, `uploadThumbnail`, ...) and injects the bound user space
+    into every profile-upload method. The spread clone had also been dropping
+    those methods at runtime.
+  - Two test doubles received explicit parameter types so their recorded calls
+    are typed.
+- **Observability / topology / domain gates**:
+  - Added `OTEL_EXPORTER_OTLP_ENDPOINT` to
+    `etc/topology/overrides/cloud.production.env` and materialized
+    `etc/topology/cloud.production.env` with the `aidaxuesheng.com` OEM binding.
+  - `otel.rs` now resolves the OTLP/HTTP traces URL (`/v1/traces` appended to a
+    base endpoint) and has unit tests; `--features otel` check passes.
+  - `verify-knowledgebase-observability.test.mjs` checks the shared
+    `ProblemDetail` schema (singular, per API_SPEC) and its required `traceId`.
+  - `verify-knowledgebase-topology.test.mjs` validates the v5 layered topology
+    (shared base, per-environment, per-profile override sources plus generated
+    profiles).
+  - `scripts/dev/sdkwork-knowledgebase-web-domain-routing-standard.test.mjs`
+    validates multi-OEM `httpHosts` arrays, OEM brand origins derived from the
+    selected binding, and deploy exposes against the full registered host set.
+- **Application layering / composition**:
+  - `WechatImageCropperModal` no longer calls `fetch` directly; the CORS bitmap
+    loader moved to `src/utils/wechatImageBitmap.ts` (browser media capability).
+    Stale gitignored compiled siblings of the component were removed.
+  - `sdkwork-knowledgebase-mcp-service` component spec now declares
+    `layerRole: backend-service` (the allowed vocabulary).
+  - `pnpm-workspace.yaml` was synchronized with the workspace registry via
+    `sync-workspace.mjs`.
+  - `pnpm check:app-composition` passes.
 
-## 7. Recommended Next Industry-Alignment Work
+## 7. Known Remaining Issues
+
+- `pnpm check` (repository-wide) still reports pre-existing architecture /
+  PC-hygiene findings outside the knowledgebase runtime surface; these were not
+  touched by this round.
+- Database-backed ignored Rust integration tests still require a PostgreSQL
+  environment and were not executed.
+- Third-party provider certification remains adapter-level; live provider
+  credentials and load evidence are still required.
+
+## 8. Recommended Next Industry-Alignment Work
 
 1. OCR / multimodal ingestion (scanned PDF, images, audio/video transcripts).
 2. Rerank execution (wire `rerank_enabled` to a rerank provider) and query
    rewrite/expansion stage.
 3. Configurable chunking strategies per space and per-source parsing options.
-4. Production deployment config migration to v5 topology and OTLP endpoint.
-5. Live third-party provider certification and real embedding-provider load
+4. Live third-party provider certification and real embedding-provider load
    evidence.
