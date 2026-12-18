@@ -16,7 +16,7 @@ mock/browser E2E, API/SDK contracts, provider management and CloudRouter integra
 | Phase-2 readiness | `pnpm test:phase2-readiness` | passed |
 | Smoke | `pnpm test:smoke` | passed |
 | Node E2E bootstrap | `pnpm test:e2e` | passed |
-| Playwright mock E2E | `cd apps/sdkwork-knowledgebase-pc && pnpm exec playwright test` | see section 5 (Chromium, 11 tests, mocked App API) |
+| Playwright mock E2E | `cd apps/sdkwork-knowledgebase-pc && pnpm exec playwright test` | 11 tests blocked at boot by a production-bundle module-init error; Vite dev server boots (see section 5) |
 | App SDK drift/check | `node tools/knowledgebase_sdk_generate.mjs --check --family sdkwork-knowledgebase-app-sdk` | passed |
 | API contract materialization | `pnpm api:materialize:check` | passed |
 | App SDK TypeScript publish check | `node bin/publish-core.mjs --language typescript --action check` | passed |
@@ -113,7 +113,16 @@ configuration-dependent; ✘ not implemented (documented gap).
 - Node mock E2E scripts: `pnpm test:e2e` (bootstrap verification) passed.
 - Playwright specs under `apps/sdkwork-knowledgebase-pc/e2e` use
   `knowledgeApiMocks.ts` with a mocked App API for notes, search, authoring,
-  agent writing and the authenticated shell (11 tests, Chromium).
+  agent writing and the authenticated shell (11 tests, Chromium). Chromium was
+  installed and the suite executed, but all 11 tests fail before the shell
+  renders: the production-shaped bundle throws
+  `Cannot read properties of undefined (reading 'empty')` at module
+  initialization in `feature-wechat-publish` chunk
+  (`dist/standalone/prod/assets/feature-wechat-publish-x8J-AKqq.js`).
+  The Vite dev server boots normally and redirects to `/auth/login`, so this
+  is a production-build/chunk-initialization issue rather than an API mock
+  failure. It requires a follow-up on the `advancedChunks`/`feature-wechat-publish`
+  split (ProseMirror module initialization order).
 - Rust tests mock external providers with WireMock / in-memory stores (provider
   adapters, retrieval, embeddings, MCP HTTP contract).
 
@@ -132,6 +141,9 @@ configuration-dependent; ✘ not implemented (documented gap).
   errors in unrelated files; none are in files touched by this round.
 - Knowledgebase app composition still reports the pre-existing WeChat cropper
   raw-HTTP findings and pnpm-workspace registry drift.
+- Playwright mock E2E is blocked by the production bundle module-init error
+  described in section 5. `vite preview` serves the page but the main shell
+  never mounts; the Vite dev server boots and renders the login route.
 
 ## 7. Recommended Next Industry-Alignment Work
 
