@@ -188,3 +188,44 @@ configuration-dependent; ✘ not implemented (documented gap).
 3. Configurable chunking strategies per space and per-source parsing options.
 4. Live third-party provider certification and real embedding-provider load
    evidence.
+
+## 9. Follow-up Audit: Retrieval Profile Semantics (open gap)
+
+Fresh verification this round:
+
+- `pnpm check:knowledge-engine-spi` -> 9 evaluation tests passed, SPI standard check passed.
+- `pnpm check:provider-certification` -> passed; the report records
+  `liveCertifiedCount: 0` (adapter-level certification only, no live third-party
+  evidence yet).
+
+Code audit finding (not fixed yet; needs a product decision on rerank provider):
+
+- `KnowledgeRetrievalProfile` carries `strategy`, `top_k`, `min_score`, and
+  `rerank_enabled` (contract `rag.rs`).
+- The Agent Kernel path applies the profile through
+  `RuntimeRetrievalPlanResolver` (`agent_chat_runtime.rs`): it resolves
+  `strategy` to retrieval methods and forwards `top_k` / `min_score` into the
+  retrieval plan.
+- The plain `retrievals.create` service (`retrieval.rs`) accepts
+  `retrieval_profile_id` only as trace metadata; `KnowledgeRetrievalService`
+  has no retrieval-profile store port and never reads the profile, so a profile
+  attached to a direct retrieval request does not change `top_k`, `methods`,
+  `min_score`, or the context budget.
+- `rerank_enabled` is persisted and returned by admin CRUD but is not consumed
+  by either the retrieval plan resolver or the retrieval service: no reranker is
+  executed today.
+
+Recommended next iteration:
+
+1. Introduce a retrieval-profile resolver port in the service (or resolve it in
+   the hosted layer) and apply profile defaults consistently to
+   `retrievals.create` and Agent Kernel retrieval; keep explicit request fields
+   as overrides and record the applied profile id in the trace.
+2. Define a `KnowledgeReranker` port with a provider-backed implementation
+   (cross-encoder via an authorized model route) plus a lexically-scored
+   fallback, then honor `rerank_enabled`; otherwise reject it at profile
+   creation with a typed validation error so the admin surface does not claim
+   an unavailable capability.
+3. Add mock tests: profile defaults applied, request overrides win, rerank
+   reorders within the top-k window without dropping cited sources, and the
+   profile-tenant mismatch fails closed.
