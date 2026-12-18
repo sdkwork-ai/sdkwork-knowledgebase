@@ -272,6 +272,19 @@ hits survive the cut. The explicit context-pack budget always wins. Covered by
 (`tests/retrieval_service.rs`); retrieval_service suite 7 passed, app-api
 `cargo check` passed.
 
+Full-crate regression after these changes:
+`cargo test -p sdkwork-intelligence-knowledgebase-service` -> **27 suites, 338 passed,
+0 failed** (includes the new profile-defaults unit tests and the new context-pack
+integration test).
+
+Agent Kernel coverage: `SdkworkKnowledgebaseProvider::to_retrieval_request`
+propagates `sdkwork.knowledge.retrieval_profile_id` metadata into
+`KnowledgeRetrievalRequest.retrieval_profile_id`, and `KnowledgeAccessGateway`
+forwards `KnowledgeAccessRequest.retrieval_profile_id`. Those Agent Kernel
+retrievals therefore now receive the same hosted profile defaults and lexical
+rerank when the profile id is present. Requests without a profile id are
+unchanged.
+
 Known limits: the rerank is lexical (no model-provider-backed cross-encoder),
 and persisted retrieval-trace hit order is written during retrieval, before the
 post-retrieval rerank reorders the returned hits. The hosted profile-loading
