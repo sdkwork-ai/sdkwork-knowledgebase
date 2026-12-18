@@ -172,27 +172,63 @@ impl<'a> KnowledgeRetrievalService<'a> {
         &self,
         request: KnowledgeContextPackRequest,
     ) -> Result<KnowledgeContextPack, KnowledgeRetrievalServiceError> {
+        self.create_context_pack_with_profile(request, None).await
+    }
+
+    /// Builds a context pack with an already-resolved retrieval profile.
+    ///
+    /// The profile fills only omitted knobs: its strategy selects the retrieval
+    /// methods, its `top_k` bounds retrieval, and its `min_score` fills bindings
+    /// that do not set one. The context-pack budget is always the explicit
+    /// request value. When `rerank_enabled` is set, the lexical rerank runs
+    /// before fragments are truncated to the token budget, so the better hits
+    /// survive the cut.
+    pub async fn create_context_pack_with_profile(
+        &self,
+        request: KnowledgeContextPackRequest,
+        profile: Option<&sdkwork_knowledgebase_contract::rag::KnowledgeRetrievalProfile>,
+    ) -> Result<KnowledgeContextPack, KnowledgeRetrievalServiceError> {
         if request.context_budget_tokens == 0 {
             return Err(KnowledgeRetrievalServiceError::InvalidRequest(
                 "context_budget_tokens must be greater than zero".to_string(),
             ));
         }
 
-        let retrieval = self
+        let methods = match profile {
+            Some(profile) => {
+                sdkwork_knowledgebase_agent_provider::retrieval_methods_for_strategy(
+                    &profile.strategy,
+                )
+            }
+            None => vec![KnowledgeRetrievalMethod::Hybrid],
+        };
+        let mut bindings = request.bindings.clone();
+        if let Some(min_score) = profile.and_then(|profile| profile.min_score) {
+            for binding in &mut bindings {
+                if binding.min_score.is_none() {
+                    binding.min_score = Some(min_score);
+                }
+            }
+        }
+
+        let mut retrieval = self
             .retrieve(KnowledgeRetrievalRequest {
                 tenant_id: request.tenant_id,
                 actor_id: request.actor_id,
                 query: request.query.clone(),
                 retrieval_profile_id: request.retrieval_profile_id,
-                bindings: request.bindings.clone(),
-                methods: vec![KnowledgeRetrievalMethod::Hybrid],
-                top_k: None,
+                bindings,
+                methods,
+                top_k: profile.map(|profile| profile.top_k),
                 include_citations: request.include_citations,
                 include_trace: true,
                 context_budget_tokens: Some(request.context_budget_tokens),
                 metadata: vec![],
             })
             .await?;
+        if profile.is_some_and(|profile| profile.rerank_enabled) {
+            rerank_context_fragments_by_query_overlap(&request.query, &mut retrieval.hits);
+        }
 
         let mut estimated_tokens = 0_u32;
         let mut truncated = false;

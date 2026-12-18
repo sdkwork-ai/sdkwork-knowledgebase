@@ -2437,10 +2437,16 @@ impl KnowledgeRetrievalAppService for HostedRetrievalService {
         request = request
             .with_tenant_id(context.tenant_id)
             .with_actor_id(context.actor_id);
+        let profile = match request.retrieval_profile_id {
+            Some(profile_id) => {
+                Some(self.resolve_retrieval_profile(profile_id, context.tenant_id).await?)
+            }
+            None => None,
+        };
         self.service()
-            .create_context_pack(request)
+            .create_context_pack_with_profile(request, profile.as_ref())
             .await
-            .map_err(Into::into)
+            .map_err(ApiError::from)
     }
 }
 

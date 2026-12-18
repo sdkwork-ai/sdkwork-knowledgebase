@@ -263,6 +263,18 @@ round: `crates/sdkwork-routes-knowledgebase-app-api/src/lib.rs` was missing
 though `hosted_provider.rs` and the port existed and were referenced by the
 runtime/open API wrappers.
 
-Known limits: the `create_context_pack` path does not yet apply profile defaults
-or the rerank stage, and the rerank is lexical (no model-provider-backed
-cross-encoder). Those remain follow-up work.
+Follow-up (same day): `create_context_pack` now also applies the resolved
+profile through `KnowledgeRetrievalService::create_context_pack_with_profile`
+(strategy-derived methods, `top_k`, per-binding `min_score`) and runs the
+lexical rerank **before** the token budget truncates fragments, so the better
+hits survive the cut. The explicit context-pack budget always wins. Covered by
+`context_pack_applies_profile_defaults_and_reranks_before_budgeting`
+(`tests/retrieval_service.rs`); retrieval_service suite 7 passed, app-api
+`cargo check` passed.
+
+Known limits: the rerank is lexical (no model-provider-backed cross-encoder),
+and persisted retrieval-trace hit order is written during retrieval, before the
+post-retrieval rerank reorders the returned hits. The hosted profile-loading
+integration itself (Postgres profile store) is covered only by compile checks
+and route tests that inject the service; no live Postgres integration test was
+run.

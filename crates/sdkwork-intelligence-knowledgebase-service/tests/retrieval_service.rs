@@ -16,7 +16,8 @@ use sdkwork_intelligence_knowledgebase_service::public_web_search::INCLUDE_PUBLI
 use sdkwork_intelligence_knowledgebase_service::retrieval::KnowledgeRetrievalService;
 use sdkwork_knowledgebase_contract::rag::{
     KnowledgeContextPackRequest, KnowledgeFilter, KnowledgeMemoryContextFragment,
-    KnowledgeRetrievalBinding, KnowledgeRetrievalMethod, KnowledgeRetrievalRequest,
+    KnowledgeRetrievalBinding, KnowledgeRetrievalMethod, KnowledgeRetrievalProfile,
+    KnowledgeRetrievalRequest,
 };
 use std::sync::Mutex;
 
@@ -613,4 +614,67 @@ fn hit(
         retrieval_method: KnowledgeRetrievalMethod::Hybrid,
         match_reason: Some("hybrid".to_string()),
     }
+}
+
+#[tokio::test]
+async fn context_pack_applies_profile_defaults_and_reranks_before_budgeting() {
+    let backend = RecordingRetrievalBackend::new(vec![
+        hit(61, 7, 401, "noise", "holiday calendar and lunch menu", 0.95, 4),
+        hit(
+            62,
+            7,
+            402,
+            "refund",
+            "refund policy refund policy explained",
+            0.60,
+            4,
+        ),
+    ]);
+    let traces = RecordingTraceStore::new(901);
+    let service = KnowledgeRetrievalService::new(&backend, &traces);
+    let profile = KnowledgeRetrievalProfile {
+        retrieval_profile_id: 55,
+        tenant_id: 100001,
+        name: "support".to_string(),
+        strategy: "keyword".to_string(),
+        top_k: 5,
+        min_score: Some(0.2),
+        rerank_enabled: true,
+        context_budget_tokens: 4000,
+        status: "active".to_string(),
+    };
+
+    let pack = service
+        .create_context_pack_with_profile(
+            KnowledgeContextPackRequest {
+                tenant_id: 100001,
+                actor_id: Some(30001),
+                query: "refund policy".to_string(),
+                retrieval_profile_id: Some(55),
+                bindings: vec![binding(7, 0, None, None)],
+                context_budget_tokens: 8,
+                include_citations: true,
+                memory_policy_ref: None,
+            },
+            Some(&profile),
+        )
+        .await
+        .unwrap();
+
+    let requests = backend.requests();
+    assert!(!requests.is_empty());
+    assert!(requests
+        .iter()
+        .all(|request| request.method == KnowledgeRetrievalMethod::Keyword));
+    assert!(requests.iter().all(|request| request.top_k == 5));
+    assert!(requests
+        .iter()
+        .all(|request| request.min_score == Some(0.2)));
+    // Rerank runs before the budget cut: the refund fragment now leads.
+    assert_eq!(pack.fragments.len(), 2);
+    assert_eq!(pack.fragments[0].chunk_id, 62);
+    assert_eq!(pack.fragments[0].rank, 1);
+    assert_eq!(pack.fragments[1].chunk_id, 61);
+    // The explicit context-pack budget wins over the profile's budget.
+    assert_eq!(pack.estimated_tokens, 8);
 }
