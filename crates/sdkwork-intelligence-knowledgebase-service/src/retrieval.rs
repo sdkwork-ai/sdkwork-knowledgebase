@@ -102,6 +102,28 @@ impl<'a> KnowledgeRetrievalService<'a> {
         &self,
         request: KnowledgeRetrievalRequest,
     ) -> Result<KnowledgeRetrievalResult, KnowledgeRetrievalServiceError> {
+        self.retrieve_internal(request, false).await
+    }
+
+    /// Applies an already-resolved retrieval profile (defaults + optional
+    /// lexical rerank) and persists the trace in the final returned order.
+    pub async fn retrieve_with_profile(
+        &self,
+        mut request: KnowledgeRetrievalRequest,
+        profile: Option<&sdkwork_knowledgebase_contract::rag::KnowledgeRetrievalProfile>,
+    ) -> Result<KnowledgeRetrievalResult, KnowledgeRetrievalServiceError> {
+        if let Some(profile) = profile {
+            apply_retrieval_profile_defaults(&mut request, profile);
+        }
+        let rerank = profile.is_some_and(|profile| profile.rerank_enabled);
+        self.retrieve_internal(request, rerank).await
+    }
+
+    async fn retrieve_internal(
+        &self,
+        request: KnowledgeRetrievalRequest,
+        rerank: bool,
+    ) -> Result<KnowledgeRetrievalResult, KnowledgeRetrievalServiceError> {
         validate_request(&request)?;
 
         let started_at = Instant::now();
@@ -147,6 +169,10 @@ impl<'a> KnowledgeRetrievalService<'a> {
                     tracing::warn!(error = %error, "public web search skipped");
                 }
             }
+        }
+
+        if rerank {
+            rerank_context_fragments_by_query_overlap(&normalized_query, &mut fragments);
         }
 
         let latency_ms = u64::try_from(started_at.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -211,8 +237,8 @@ impl<'a> KnowledgeRetrievalService<'a> {
             }
         }
 
-        let mut retrieval = self
-            .retrieve(KnowledgeRetrievalRequest {
+        let retrieval = self
+            .retrieve_with_profile(KnowledgeRetrievalRequest {
                 tenant_id: request.tenant_id,
                 actor_id: request.actor_id,
                 query: request.query.clone(),
@@ -224,11 +250,8 @@ impl<'a> KnowledgeRetrievalService<'a> {
                 include_trace: true,
                 context_budget_tokens: Some(request.context_budget_tokens),
                 metadata: vec![],
-            })
+            }, profile)
             .await?;
-        if profile.is_some_and(|profile| profile.rerank_enabled) {
-            rerank_context_fragments_by_query_overlap(&request.query, &mut retrieval.hits);
-        }
 
         let mut estimated_tokens = 0_u32;
         let mut truncated = false;

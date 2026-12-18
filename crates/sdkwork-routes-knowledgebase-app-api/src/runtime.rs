@@ -2378,26 +2378,10 @@ impl KnowledgeRetrievalAppService for HostedRetrievalService {
             }
             None => None,
         };
-        if let Some(profile) = &profile {
-            sdkwork_intelligence_knowledgebase_service::retrieval::apply_retrieval_profile_defaults(
-                &mut request,
-                profile,
-            );
-        }
-        let rerank_enabled = profile.as_ref().is_some_and(|profile| profile.rerank_enabled);
-        let query = request.query.clone();
-        let mut result = self
-            .service()
-            .retrieve(request)
+        self.service()
+            .retrieve_with_profile(request, profile.as_ref())
             .await
-            .map_err(ApiError::from)?;
-        if rerank_enabled {
-            sdkwork_intelligence_knowledgebase_service::retrieval::rerank_context_fragments_by_query_overlap(
-                &query,
-                &mut result.hits,
-            );
-        }
-        Ok(result)
+            .map_err(ApiError::from)
     }
 
     async fn retrieve_retrieval(

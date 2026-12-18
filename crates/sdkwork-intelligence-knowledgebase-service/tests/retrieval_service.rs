@@ -678,3 +678,67 @@ async fn context_pack_applies_profile_defaults_and_reranks_before_budgeting() {
     // The explicit context-pack budget wins over the profile's budget.
     assert_eq!(pack.estimated_tokens, 8);
 }
+
+#[tokio::test]
+async fn retrieve_with_profile_persists_reranked_order_in_the_trace() {
+    let backend = RecordingRetrievalBackend::new(vec![
+        hit(71, 7, 501, "noise", "holiday calendar and lunch menu", 0.95, 4),
+        hit(
+            72,
+            7,
+            502,
+            "refund",
+            "refund policy refund policy explained",
+            0.60,
+            4,
+        ),
+    ]);
+    let traces = RecordingTraceStore::new(911);
+    let service = KnowledgeRetrievalService::new(&backend, &traces);
+    let profile = KnowledgeRetrievalProfile {
+        retrieval_profile_id: 56,
+        tenant_id: 100001,
+        name: "support".to_string(),
+        strategy: "keyword".to_string(),
+        top_k: 5,
+        min_score: Some(0.2),
+        rerank_enabled: true,
+        context_budget_tokens: 4000,
+        status: "active".to_string(),
+    };
+
+    let result = service
+        .retrieve_with_profile(
+            KnowledgeRetrievalRequest {
+                tenant_id: 100001,
+                actor_id: Some(30001),
+                query: "refund policy".to_string(),
+                retrieval_profile_id: Some(56),
+                bindings: vec![binding(7, 0, None, None)],
+                methods: vec![],
+                top_k: None,
+                include_citations: true,
+                include_trace: true,
+                context_budget_tokens: None,
+                metadata: vec![],
+            },
+            Some(&profile),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        result.hits.iter().map(|hit| hit.chunk_id).collect::<Vec<_>>(),
+        vec![72, 71]
+    );
+    let persisted = traces.created_hits();
+    assert_eq!(
+        persisted.iter().map(|hit| hit.chunk_id).collect::<Vec<_>>(),
+        vec![72, 71],
+        "the persisted trace hits must follow the returned reranked order"
+    );
+    assert_eq!(
+        persisted.iter().map(|hit| hit.result_rank).collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+}

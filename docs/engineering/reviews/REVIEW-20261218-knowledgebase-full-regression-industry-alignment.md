@@ -285,9 +285,17 @@ retrievals therefore now receive the same hosted profile defaults and lexical
 rerank when the profile id is present. Requests without a profile id are
 unchanged.
 
-Known limits: the rerank is lexical (no model-provider-backed cross-encoder),
-and persisted retrieval-trace hit order is written during retrieval, before the
-post-retrieval rerank reorders the returned hits. The hosted profile-loading
-integration itself (Postgres profile store) is covered only by compile checks
-and route tests that inject the service; no live Postgres integration test was
-run.
+Trace consistency follow-up: rerank now runs inside the service before trace
+persistence (`retrieve_with_profile` -> `retrieve_internal`), so the persisted
+trace hits and the returned ranks agree. Hosted `retrieve` calls
+`retrieve_with_profile` directly and `create_context_pack_with_profile` uses it
+as well, so both paths share one pipeline: profile defaults -> retrieval ->
+lexical rerank -> persist trace (final order) -> context-budget truncation.
+Covered by `retrieve_with_profile_persists_reranked_order_in_the_trace`
+(`tests/retrieval_service.rs`); the retrieval_service suite is now 8 passed and
+`cargo check -p sdkwork-routes-knowledgebase-app-api` passed.
+
+Known limits: the rerank is lexical (no model-provider-backed cross-encoder).
+The hosted profile-loading integration itself (Postgres profile store) is
+covered only by compile checks and route tests that inject the service; no live
+Postgres integration test was run.
