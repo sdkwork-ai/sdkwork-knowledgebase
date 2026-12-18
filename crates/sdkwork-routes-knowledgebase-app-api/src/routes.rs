@@ -9,6 +9,9 @@ use axum::{
 use sdkwork_intelligence_knowledgebase_service::wechat::{
     WechatCallbackReceiptRequest, WechatCallbackVerificationRequest,
 };
+use sdkwork_knowledgebase_contract::provider_binding::{
+    KnowledgeEngineProviderBindingState, UpdateKnowledgeSpaceProviderRequest,
+};
 use sdkwork_knowledgebase_contract::{
     context_binding::{
         CreateKnowledgeSpaceContextBindingRequest, UpdateKnowledgeSpaceContextBindingRequest,
@@ -147,6 +150,7 @@ pub fn build_router_with_full_app_api(
         context_binding,
         wechat,
         commerce,
+        Arc::new(crate::adapters::UnavailableProviderAppService),
     )))
 }
 
@@ -174,6 +178,12 @@ fn build_business_router(api: Arc<dyn KnowledgeAppApi>) -> Router {
             paths::SPACE,
             get(retrieve_space).patch(update_space).delete(delete_space),
         )
+        .route(paths::PROVIDER_CATALOG, get(retrieve_provider_catalog))
+        .route(
+            paths::SPACE_PROVIDER_BINDINGS,
+            get(list_space_provider_bindings),
+        )
+        .route(paths::SPACE_PROVIDER, put(switch_space_provider))
         .route(paths::WIKI_PUBLICATION, get(retrieve_wiki_publication))
         .route(
             paths::WIKI_PUBLICATION_ACTIVATE,
@@ -325,6 +335,15 @@ struct ListDocumentsQuery {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListProviderBindingsQuery {
+    lifecycle_state: Option<KnowledgeEngineProviderBindingState>,
+    cursor: Option<String>,
+    #[serde(rename = "page_size")]
+    page_size: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ListDocumentVersionsQuery {
     cursor: Option<String>,
@@ -421,6 +440,50 @@ async fn delete_space(
         .await
         .map_err(ApiProblem::from)?;
     Ok(sdkwork_knowledgebase_observability::request_correlation::no_content_response())
+}
+
+async fn retrieve_provider_catalog(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    ok_json(state.api.retrieve_provider_catalog(context).await)
+}
+
+async fn list_space_provider_bindings(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    Path(space_id): Path<u64>,
+    CheckedQuery(query): CheckedQuery<ListProviderBindingsQuery>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    ok_list_json(
+        state
+            .api
+            .list_space_provider_bindings(
+                context,
+                space_id,
+                query.lifecycle_state,
+                query.cursor,
+                query.page_size,
+            )
+            .await,
+    )
+}
+
+async fn switch_space_provider(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    Path(space_id): Path<u64>,
+    Json(request): Json<UpdateKnowledgeSpaceProviderRequest>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    ok_json(
+        state
+            .api
+            .switch_space_provider(context, space_id, request)
+            .await,
+    )
 }
 
 async fn retrieve_wiki_publication(

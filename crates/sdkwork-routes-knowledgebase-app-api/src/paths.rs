@@ -5,6 +5,10 @@ pub const HEALTHZ: &str = "/healthz";
 pub const SPACES: &str = "/app/v3/api/knowledge/spaces";
 pub const GROUP_LAUNCHES_CONSUME: &str = "/app/v3/api/knowledge/group_launches/consume";
 pub const SPACE: &str = "/app/v3/api/knowledge/spaces/{space_id}";
+pub const PROVIDER_CATALOG: &str = "/app/v3/api/knowledge/provider_catalog";
+pub const SPACE_PROVIDER: &str = "/app/v3/api/knowledge/spaces/{space_id}/provider";
+pub const SPACE_PROVIDER_BINDINGS: &str =
+    "/app/v3/api/knowledge/spaces/{space_id}/provider_bindings";
 pub const WIKI_PUBLICATION: &str = "/app/v3/api/knowledge/spaces/{space_id}/wiki_publication";
 pub const WIKI_PUBLICATION_ACTIVATE: &str =
     "/app/v3/api/knowledge/spaces/{space_id}/wiki_publication/activate";

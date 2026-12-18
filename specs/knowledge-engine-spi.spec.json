@@ -143,7 +143,25 @@
     ],
     "validation": "The implementation must resolve in the registered engine registry. A default credential must belong to the same implementation and must not be revoked. Version is optimistic; version 0 represents the unconfigured fallback.",
     "application": "The persisted preference for new knowledge spaces and Provider bindings; the Provider admin workspace preselects the configured implementation and credential when creating a binding. External implementations still require a space-scoped binding that passes health/search tests and is activated; the default never bypasses binding lifecycle or credential scope.",
+    "spaceCreation": "When a create-space request omits knowledgeMode, the app and backend hosted creation paths read the tenant/organization default Provider and use its knowledgeMode as the initial space mode. An explicit knowledgeMode overrides the default. Native OKF initialization and the external binding lifecycle still apply.",
     "administrativeUi": "apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-admin-provider-ui (owned by sdkwork-knowledgebase, mounted by sdkwork-cloudrouter's storage center knowledge group)"
+  },
+  "providerSwitchingApi": {
+    "appApi": [
+      "GET /app/v3/api/knowledge/provider_catalog (providerCatalog.retrieve)",
+      "GET /app/v3/api/knowledge/spaces/{spaceId}/provider_bindings (spaces.providerBindings.list)",
+      "PUT /app/v3/api/knowledge/spaces/{spaceId}/provider (spaces.provider.update)"
+    ],
+    "openApi": [
+      "GET /knowledge/v3/api/provider_catalog (providerCatalog.retrieve)",
+      "GET /knowledge/v3/api/spaces/{spaceId}/provider_bindings (spaces.providerBindings.list)",
+      "PUT /knowledge/v3/api/spaces/{spaceId}/provider (spaces.provider.update)"
+    ],
+    "appAuthorization": "Space Reader for catalog and binding list; space Owner for switching, using the existing Drive-backed space ACL. No platform-wide permission.",
+    "openAuthorization": "Exact knowledge.platform.manage scope on the route manifest and an attributable actor. Domain wildcards are not accepted.",
+    "request": "implementationId selects a registered implementation; optional bindingId disambiguates tested external bindings; optional expectedBindingVersion is an optimistic fence.",
+    "behavior": "External targets activate a tested health/search binding and set the space knowledge mode to external. Native OKF initializes the standard bundle when missing. Native RAG switches directly. Credential creation, rotation, revocation, and raw binding administration remain on backend-api.",
+    "response": "KnowledgeSpaceProviderSelection carries the space id, effective knowledge mode, implementation identity, display name, capability snapshot, and the active external binding's safe read model."
   },
   "documentUploadAndSync": {
     "rule": "Uploaded files are persisted to SDKWork Drive first, then imported into provider-neutral knowledge documents/versions/chunks. Only after that, an external space with an active Provider binding and a tested Ingest capability may synchronize the extracted document text to the Provider.",

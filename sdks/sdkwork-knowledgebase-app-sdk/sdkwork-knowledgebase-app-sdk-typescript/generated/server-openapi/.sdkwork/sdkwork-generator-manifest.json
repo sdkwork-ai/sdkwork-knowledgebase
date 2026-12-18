@@ -44,7 +44,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "0e70ec5477d77691e2a3b96ce41a13f01a56f8e0db4070ba6c6d67d956eb20cf"
+      "sha256": "e3c79354230c4c3ac5bde3d2fb2d9408c3f74adfb1862038999672f1f4fc0464"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "a39ed434be129a8013cc3619aa20a2ef197906d3dda99f6bd67c3848b50a842c"
+      "sha256": "74c2e413c893eb22a78056cd5ab98a07b498ead826fd69862a9def777da00fc9"
     },
     {
       "path": "src/api/paths.ts",
@@ -156,7 +156,7 @@
     },
     {
       "path": "src/types/create-knowledge-space-request.ts",
-      "sha256": "c01b6e0f300dddb89f09f5476da0723deb36849f2a3a04cc55e51d100ba31979"
+      "sha256": "353204bc7a2e4861f0ac3ca937320c48ce599c7e513579069bfa0732560ca137"
     },
     {
       "path": "src/types/documents-content-list-response.ts",
@@ -220,7 +220,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "efe90297c6f1e441036cc0af4d526c8a93af361f6baaf3aebe17dc0884141b15"
+      "sha256": "8370d341ec26b53173d471b6749de642ed4574d21478476b3f8421a0b10793a7"
     },
     {
       "path": "src/types/ingestion-job-state.ts",
@@ -363,6 +363,34 @@
       "sha256": "35c606e9dbc35fe49c0712f60fd30b957b319e9fe3fdaf9673dab62d9a39dd39"
     },
     {
+      "path": "src/types/knowledge-engine-capability.ts",
+      "sha256": "8e66180fb678d2b06d8c2fee4857d5c04a3df1cf79d1e5ec427745ebd90ae3db"
+    },
+    {
+      "path": "src/types/knowledge-engine-descriptor.ts",
+      "sha256": "134124f0be4500417a604ec0a0226921c1352cde8b7b7a5a41f1698910bb2efc"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-binding-page.ts",
+      "sha256": "3214b132b3e1a7d789afc864d67c1768ea695c73a9e931a9f5fc569269f5ac55"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-binding-state.ts",
+      "sha256": "8dfb67a143537b23ce6562161228cc80c553efcfe3f196d44ce7b20cf3c294a3"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-binding.ts",
+      "sha256": "32e24545b76ab1ee4b0343810590f0caa8782b5d4996a8c1e62371ba182924de"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-catalog.ts",
+      "sha256": "c1d9188a1ab70eae2510e1268d88a34162ef4e1e7895bcd13c535d7077381d87"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-error-category.ts",
+      "sha256": "fa580bf4b22a1c9ce613d97df5528476037741d229a1c3400a1a87d621d2dba6"
+    },
+    {
       "path": "src/types/knowledge-filter.ts",
       "sha256": "06c1324ded60c0d0a2b292dcdef610329340caa7a8cc18acbee0bd394c8f90b6"
     },
@@ -469,6 +497,10 @@
     {
       "path": "src/types/knowledge-space-member.ts",
       "sha256": "1e71d8f2c89d8419c2b41dc800838fb46e742a912b45c539124c8be579b9b629"
+    },
+    {
+      "path": "src/types/knowledge-space-provider-selection.ts",
+      "sha256": "5743a181a7dc30e173e9da612b28677bb9b472ba86d5bf7fbff006035baa6a25"
     },
     {
       "path": "src/types/knowledge-space-scope.ts",
@@ -727,6 +759,10 @@
       "sha256": "deca621176487754cbfa2012aa3eab046131ced5829ddf7cff64de692f8bcb0e"
     },
     {
+      "path": "src/types/provider-catalog-retrieve-response.ts",
+      "sha256": "78d010455e1f52384a1d97168b0308e2caca890882f5c8e9343d967c6b48c22f"
+    },
+    {
       "path": "src/types/publish-knowledge-wiki-source-file-request.ts",
       "sha256": "8e5a537ffe90816996295bef711a058af25f6cf2db9df9928ee9d6731e1158d2"
     },
@@ -779,6 +815,14 @@
       "sha256": "41ed51078a9eef087625513746921fb872781db593bd831e2220f2b178d47671"
     },
     {
+      "path": "src/types/spaces-provider-bindings-list-response.ts",
+      "sha256": "40ecf950c07f3575c495fd99b70a717ba550695a18458a0d5d0eeb88c98db691"
+    },
+    {
+      "path": "src/types/spaces-provider-update-response.ts",
+      "sha256": "077e0b8c5e9061fc644ab9648eb5db8218f509c0f09ef49a091abacb209714b4"
+    },
+    {
       "path": "src/types/spaces-retrieve-response.ts",
       "sha256": "dc20b0dca600a608eb7def55ba276f62418bebf6cc88420662af79210bfdb71f"
     },
@@ -789,6 +833,10 @@
     {
       "path": "src/types/update-knowledge-space-context-binding-request.ts",
       "sha256": "c4db55f65e5ba395c878a1b31d1e29d5a4fd81ce7604bf58158d6d8fa023ff75"
+    },
+    {
+      "path": "src/types/update-knowledge-space-provider-request.ts",
+      "sha256": "b8aa5bc8cf3f3a49153b3c23516542770f065cb085204f02e6d621846965e27b"
     },
     {
       "path": "src/types/update-knowledge-space-request.ts",

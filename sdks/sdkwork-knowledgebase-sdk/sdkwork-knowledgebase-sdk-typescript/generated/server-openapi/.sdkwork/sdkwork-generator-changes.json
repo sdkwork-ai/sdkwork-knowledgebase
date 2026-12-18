@@ -9,13 +9,19 @@
     "protocol": "http",
     "packageName": "@sdkwork/knowledgebase-sdk"
   },
-  "changeFingerprint": "7523497b012a4bc122a4b168bbee06b1433b94b5a7dc1286b86146ace2a02d2f",
+  "changeFingerprint": "a2bbb065b1753bb8fb3f80eba5348cbbf807ed96691bfa14270d7a9d8b9110e1",
   "changes": {
-    "createdGeneratedFiles": [],
+    "createdGeneratedFiles": [
+      "src/types/documents-versions-list-response.ts",
+      "src/types/knowledge-document-version.ts",
+      "src/types/spaces-retrieve-response.ts"
+    ],
     "updatedGeneratedFiles": [
-      "bin/publish-core.mjs"
+      "src/api/knowledge.ts",
+      "src/types/index.ts"
     ],
     "unchangedGeneratedFiles": [
+      "bin/publish-core.mjs",
       "bin/publish.ps1",
       "bin/publish.sh",
       "bin/sdk-gen.bat",
@@ -27,7 +33,6 @@
       "sdkwork-sdk.json",
       "src/api/base.ts",
       "src/api/index.ts",
-      "src/api/knowledge.ts",
       "src/api/paths.ts",
       "src/auth/index.ts",
       "src/http/client.ts",
@@ -36,14 +41,15 @@
       "src/sdk.ts",
       "src/types/common.ts",
       "src/types/context-packs-create-response201.ts",
+      "src/types/documents-content-list-response.ts",
       "src/types/documents-list-response.ts",
       "src/types/documents-retrieve-response.ts",
       "src/types/field-error.ts",
-      "src/types/index.ts",
       "src/types/ingestion-job-state.ts",
       "src/types/ingestion-job.ts",
       "src/types/ingests-create-response201.ts",
       "src/types/ingests-retrieve-response.ts",
+      "src/types/knowledge-agent-knowledge-mode.ts",
       "src/types/knowledge-browser-list-data.ts",
       "src/types/knowledge-browser-node-permissions.ts",
       "src/types/knowledge-browser-node-type.ts",
@@ -53,10 +59,18 @@
       "src/types/knowledge-context-fragment.ts",
       "src/types/knowledge-context-pack-request.ts",
       "src/types/knowledge-context-pack.ts",
+      "src/types/knowledge-document-content.ts",
       "src/types/knowledge-document-state.ts",
       "src/types/knowledge-document-version-state.ts",
       "src/types/knowledge-document-visibility.ts",
       "src/types/knowledge-document.ts",
+      "src/types/knowledge-engine-capability.ts",
+      "src/types/knowledge-engine-descriptor.ts",
+      "src/types/knowledge-engine-provider-binding-page.ts",
+      "src/types/knowledge-engine-provider-binding-state.ts",
+      "src/types/knowledge-engine-provider-binding.ts",
+      "src/types/knowledge-engine-provider-catalog.ts",
+      "src/types/knowledge-engine-provider-error-category.ts",
       "src/types/knowledge-filter.ts",
       "src/types/knowledge-ingest-request.ts",
       "src/types/knowledge-memory-context-fragment.ts",
@@ -65,13 +79,22 @@
       "src/types/knowledge-retrieval-request.ts",
       "src/types/knowledge-retrieval-result.ts",
       "src/types/knowledge-retrieval-trace.ts",
+      "src/types/knowledge-space-provider-selection.ts",
+      "src/types/knowledge-space-scope.ts",
+      "src/types/knowledge-space-status.ts",
+      "src/types/knowledge-space.ts",
       "src/types/page-info.ts",
       "src/types/problem-detail.ts",
+      "src/types/provider-catalog-retrieve-response.ts",
       "src/types/retrievals-create-response201.ts",
       "src/types/retrievals-retrieve-response.ts",
       "src/types/sdk-work-api-response.ts",
       "src/types/sdk-work-platform-error-code.ts",
       "src/types/spaces-browser-list-response.ts",
+      "src/types/spaces-list-response.ts",
+      "src/types/spaces-provider-bindings-list-response.ts",
+      "src/types/spaces-provider-update-response.ts",
+      "src/types/update-knowledge-space-provider-request.ts",
       "tsconfig.json"
     ],
     "deletedGeneratedFiles": [],
@@ -85,29 +108,39 @@
   "impact": {
     "schemaVersion": 1,
     "areas": [
-      "publish-workflow"
+      "api-surface",
+      "models"
     ],
     "details": [
       {
-        "area": "publish-workflow",
+        "area": "api-surface",
         "paths": [
-          "bin/publish-core.mjs"
+          "src/api/knowledge.ts"
+        ]
+      },
+      {
+        "area": "models",
+        "paths": [
+          "src/types/documents-versions-list-response.ts",
+          "src/types/index.ts",
+          "src/types/knowledge-document-version.ts",
+          "src/types/spaces-retrieve-response.ts"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: publish-workflow. Verification is required."
+    "summary": "Detected impact areas: api-surface, models. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: publish-workflow. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: publish-workflow.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-sdk\\sdkwork-knowledgebase-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -125,7 +158,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: publish-workflow.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-sdk\\sdkwork-knowledgebase-sdk-typescript\\generated\\server-openapi",
         "command": "node",
         "args": [

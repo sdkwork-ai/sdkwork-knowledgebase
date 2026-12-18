@@ -153,7 +153,7 @@ impl PostgresKnowledgeSpaceStore {
                       AND group_binding.organization_id = kb_space.organization_id
                       AND group_binding.space_id = kb_space.id
               )
-            ORDER BY id DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT $4
             "#,
         )
@@ -275,7 +275,16 @@ impl PostgresKnowledgeSpaceStore {
                 r#"
                 SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
                 FROM kb_space
-                WHERE tenant_id = $1 AND organization_id = $2 AND status = $3 AND id > $4
+                WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
+                  AND (
+                    (created_at, id) < (
+                      SELECT cursor_space.created_at, cursor_space.id
+                      FROM kb_space cursor_space
+                      WHERE cursor_space.tenant_id = $1
+                        AND cursor_space.organization_id = $2
+                        AND cursor_space.id = $4
+                    )
+                  )
                   AND ($6 = '' OR scope = $6)
                   AND ($7 = 0 OR created_by = $7)
                   AND NOT EXISTS (
@@ -285,7 +294,7 @@ impl PostgresKnowledgeSpaceStore {
                           AND group_binding.organization_id = kb_space.organization_id
                           AND group_binding.space_id = kb_space.id
                   )
-                ORDER BY id ASC
+                ORDER BY created_at DESC, id DESC
                 LIMIT $5
                 "#,
             )
@@ -314,7 +323,7 @@ impl PostgresKnowledgeSpaceStore {
                           AND group_binding.organization_id = kb_space.organization_id
                           AND group_binding.space_id = kb_space.id
                   )
-                ORDER BY id ASC
+                ORDER BY created_at DESC, id DESC
                 LIMIT $4
                 "#,
             )
@@ -610,6 +619,7 @@ impl PostgresKnowledgeSpaceStore {
             UPDATE kb_space
             SET name = COALESCE($1, name), description = COALESCE($2, description),
                 scope = COALESCE($8, scope),
+                knowledge_mode = COALESCE($9, knowledge_mode),
                 updated_at = {updated_at_expr}, version = version + 1
             WHERE tenant_id = $4 AND organization_id = $5 AND id = $6 AND status = $7
             RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
@@ -624,6 +634,7 @@ impl PostgresKnowledgeSpaceStore {
             .bind(space_id_i64)
             .bind(ACTIVE_STATUS)
             .bind(record.scope.map(space_scope_code))
+            .bind(record.knowledge_mode.map(space_knowledge_mode_code))
             .fetch_one(executor)
             .await
             .map_err(|error| space_fetch_error(space_id, error))?;
@@ -1477,7 +1488,7 @@ impl PostgresKnowledgeOkfBundleFileStore {
                 checksum_sha256_hex
             FROM kb_okf_bundle_file
             WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
-            ORDER BY id ASC
+            ORDER BY created_at DESC, id DESC
             LIMIT 200
             "#,
         )
@@ -1508,8 +1519,18 @@ impl PostgresKnowledgeOkfBundleFileStore {
             SELECT id, space_id, logical_path, file_kind, artifact_role,
                    drive_bucket, drive_object_key, checksum_sha256_hex
             FROM kb_okf_bundle_file
-            WHERE tenant_id = $1 AND organization_id = $2 AND status = $3 AND ($4 IS NULL OR id > $4)
-            ORDER BY id ASC
+            WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
+              AND (
+                $4 IS NULL
+                OR (created_at, id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_okf_bundle_file cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $4
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT $5
             "#,
         )

@@ -192,14 +192,18 @@ describe('knowledgebase security standard alignment', () => {
     }
   });
 
-  it('enforces fail-closed tenant and organization guards in hosted access', () => {
+  it('enforces fail-closed tenant guards and organization-lane scoping in hosted access', () => {
     const hostedAccess = readRepoFile(
       'crates/sdkwork-routes-knowledgebase-app-api/src/hosted_access.rs',
     );
     assert.match(hostedAccess, /tenant_id_mismatch/);
-    assert.match(hostedAccess, /organization_id_mismatch/);
     assert.match(hostedAccess, /StatusCode::FORBIDDEN/);
     assert.match(hostedAccess, /ensure_runtime_tenant/);
+    // The verified session organization selects the enterprise lane; it is
+    // not compared against the deployment runtime organization. Every
+    // lane-scoped store call must receive that resolved organization.
+    assert.match(hostedAccess, /effective_organization_id/);
+    assert.match(hostedAccess, /with_organization_id\(effective_organization_id\(/);
   });
 
   it('routes runtime authentication through sdkwork-iam without product bypass flags', () => {
@@ -394,12 +398,20 @@ describe('knowledgebase security standard alignment', () => {
     assert.doesNotMatch(ingress, /path: \/metrics/);
   });
 
-  it('declares knowledge.platform.manage on backend OpenAPI operations', () => {
+  it('declares backend OpenAPI permission tiers', () => {
     const backendOpenApi = JSON.parse(
       readRepoFile(
         'sdks/sdkwork-knowledgebase-backend-sdk/openapi/knowledgebase-backend-api.openapi.json',
       ),
     );
+    // Organization-scoped space reads and creation carry the fine-grained
+    // read/write tiers; every other backend operation requires platform
+    // management. The server scopes rows to the caller's organization lane.
+    const operationTiers = new Map([
+      ['spaces.list', 'knowledge.spaces.read'],
+      ['spaces.members.list', 'knowledge.spaces.read'],
+      ['spaces.create', 'knowledge.spaces.write'],
+    ]);
     const httpMethods = new Set(['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace']);
     for (const pathItem of Object.values(backendOpenApi.paths ?? {})) {
       for (const [method, operation] of Object.entries(pathItem)) {
@@ -407,9 +419,11 @@ describe('knowledgebase security standard alignment', () => {
           continue;
         }
         const permission = operation['x-sdkwork-permission'];
-        assert.ok(
-          permission === 'knowledge.platform.manage',
-          `backend operation ${operation.operationId ?? method} must declare knowledge.platform.manage (got ${permission ?? 'missing'})`,
+        const expected = operationTiers.get(operation.operationId) ?? 'knowledge.platform.manage';
+        assert.equal(
+          permission,
+          expected,
+          `backend operation ${operation.operationId ?? method} must declare ${expected} (got ${permission ?? 'missing'})`,
         );
       }
     }

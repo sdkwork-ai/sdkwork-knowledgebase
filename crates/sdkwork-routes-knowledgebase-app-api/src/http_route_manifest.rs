@@ -75,6 +75,22 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "/app/v3/api/knowledge/spaces/{spaceId}",
         "spaces.retrieve",
     ),
+    knowledge_read_route(
+        HttpMethod::Get,
+        "/app/v3/api/knowledge/provider_catalog",
+        "providerCatalog.retrieve",
+    ),
+    knowledge_read_route(
+        HttpMethod::Get,
+        "/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings",
+        "spaces.providerBindings.list",
+    ),
+    knowledge_route(
+        HttpMethod::Put,
+        "/app/v3/api/knowledge/spaces/{spaceId}/provider",
+        "spaces.provider.update",
+    )
+    .with_idempotent(true),
     knowledge_route(
         HttpMethod::Patch,
         "/app/v3/api/knowledge/spaces/{spaceId}",

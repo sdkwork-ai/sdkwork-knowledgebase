@@ -9,8 +9,11 @@ pub struct CreateKnowledgeSpaceRequest {
     pub description: Option<String>,
     pub owner_subject_type: Option<String>,
     pub owner_subject_id: Option<String>,
+    /// When omitted, the tenant/organization default Provider decides the
+    /// space's initial knowledge mode. `Some(OkfBundle)` explicitly requests
+    /// OKF even when another Provider is configured as the default.
     #[serde(default)]
-    pub knowledge_mode: KnowledgeAgentKnowledgeMode,
+    pub knowledge_mode: Option<KnowledgeAgentKnowledgeMode>,
     /// Ownership/publishing scope of the new space. Defaults to `personal`
     /// when the caller does not declare one.
     #[serde(default)]

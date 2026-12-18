@@ -1,6 +1,24 @@
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::{KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus};
 
+#[test]
+fn create_space_omitted_knowledge_mode_defers_to_the_configured_default_provider() {
+    let omitted: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest =
+        serde_json::from_value(serde_json::json!({"name": "Defaulted space"}))
+            .expect("create-space request without knowledgeMode");
+    assert_eq!(omitted.knowledge_mode, None);
+
+    let explicit: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest =
+        serde_json::from_value(
+            serde_json::json!({"name": "Explicit space", "knowledgeMode": "okf_bundle"}),
+        )
+        .expect("create-space request with knowledgeMode");
+    assert_eq!(
+        explicit.knowledge_mode,
+        Some(KnowledgeAgentKnowledgeMode::OkfBundle)
+    );
+}
+
 fn snowflake_space() -> KnowledgeSpace {
     KnowledgeSpace {
         id: 332_473_351_878_475_800,
@@ -44,7 +62,10 @@ fn knowledge_space_scope_defaults_to_personal_when_absent() {
     let space: KnowledgeSpace =
         serde_json::from_value(json).expect("deserialize knowledge space without scope");
     assert_eq!(space.scope, KnowledgeSpaceScope::Personal);
-    assert_eq!(KnowledgeSpaceScope::parse("team"), Some(KnowledgeSpaceScope::Team));
+    assert_eq!(
+        KnowledgeSpaceScope::parse("team"),
+        Some(KnowledgeSpaceScope::Team)
+    );
     assert_eq!(KnowledgeSpaceScope::parse("bogus"), None);
 }
 

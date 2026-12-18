@@ -19,6 +19,7 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
 };
 use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionContext;
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
+use sdkwork_utils_rust::is_blank;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
@@ -128,7 +129,7 @@ fn parse_secret_pair(
                 .to_string(),
         )
     })?;
-    if secret_id.trim().is_empty() || secret_key.trim().is_empty() {
+    if is_blank(Some(secret_id)) || is_blank(Some(secret_key)) {
         return Err(KnowledgeEngineError::Validation(
             "Tencent Cloud credential must contain both SecretId and SecretKey".to_string(),
         ));
@@ -167,7 +168,7 @@ impl KnowledgeEngine for TencentcloudKnowledgeEngine {
         let (secret_id, secret_key) = parse_secret_pair(credential.into_secret().as_str())?;
         config.secret_id = secret_id;
         config.secret_key = secret_key;
-        if binding.remote_resource_id.trim().is_empty() {
+        if is_blank(Some(binding.remote_resource_id.as_str())) {
             return Err(KnowledgeEngineError::Validation(
                 "Tencent Cloud LKEAP binding requires a knowledge base id as the remote resource"
                     .to_string(),

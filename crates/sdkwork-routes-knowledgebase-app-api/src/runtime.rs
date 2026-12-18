@@ -1208,6 +1208,9 @@ impl KnowledgebaseRuntime {
                 Arc::new(HostedContextBindingService::new(self.clone())),
                 Arc::new(HostedWechatService::new(self.clone())),
                 Arc::new(HostedCommerceService::new(self.clone())),
+                Arc::new(crate::hosted_provider::HostedProviderService::new(
+                    self.clone(),
+                )),
             )),
             Some(self.readiness_check_adapter()),
         )

@@ -169,6 +169,7 @@ pub struct CreateKnowledgeSpaceRecord {
 pub struct UpdateKnowledgeSpaceRecord {
     pub name: Option<String>,
     pub description: Option<String>,
+    pub knowledge_mode: Option<KnowledgeAgentKnowledgeMode>,
     pub scope: Option<KnowledgeSpaceScope>,
 }
 

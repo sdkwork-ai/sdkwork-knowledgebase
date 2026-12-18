@@ -62,8 +62,10 @@ pub trait KnowledgeEngineProviderBindingStore: Send + Sync {
     async fn get_provider_default(
         &self,
         _scope: KnowledgeEngineProviderScope,
-    ) -> Result<Option<StoredKnowledgeEngineProviderDefault>, KnowledgeEngineProviderBindingStoreError>
-    {
+    ) -> Result<
+        Option<StoredKnowledgeEngineProviderDefault>,
+        KnowledgeEngineProviderBindingStoreError,
+    > {
         Ok(None)
     }
 
@@ -72,9 +74,10 @@ pub trait KnowledgeEngineProviderBindingStore: Send + Sync {
         _scope: KnowledgeEngineProviderScope,
         _actor_id: &str,
         _request: UpdateKnowledgeEngineProviderDefaultRequest,
-    ) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError> {
+    ) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError>
+    {
         Err(KnowledgeEngineProviderBindingStoreError::Internal(
-            "provider default persistence is not implemented by this store".to_string(),
+            "provider default persistence is unavailable in this store".to_string(),
         ))
     }
 

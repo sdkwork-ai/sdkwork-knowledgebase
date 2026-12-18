@@ -245,6 +245,31 @@ The approved scope, compatibility decision, rollback, and verification commands 
 - Release gates require quality/load/outage/migration/rollback evidence and human architecture,
   security/privacy, data, SDK, and release review.
 
+## 2026-12-18 App And Open API Provider Switching Addendum
+
+The product requirement to expose Provider switching on the public application
+surfaces extends decision 10 without moving credential management out of the
+backend-admin authority:
+
+- App API adds `providerCatalog.retrieve`, `spaces.providerBindings.list`, and
+  `spaces.provider.update`. The catalog and binding list require a verified
+  space Reader, and switching requires the space Owner role through the existing
+  Drive-backed ACL. No platform permission is required and no credential
+  reference can be created, rotated, revoked, or supplied by the request.
+- Open API projects the same three operations under
+  `/knowledge/v3/api`, guarded by the exact `knowledge.platform.manage` scope
+  plus an attributable actor. The open route explicitly rejects missing scope
+  before the handler and again in the hosted adapter.
+- Switching changes the space `knowledgeMode` and, for external
+  implementations, finds an already-tested binding with `health` and `search`
+  capabilities, activates it through the Provider binding lifecycle, and marks
+  the space external. `bindingId` disambiguates multiple bindings and
+  `expectedBindingVersion` is an optimistic fence. Switching to native OKF
+  initializes the standard bundle when missing; native RAG switches directly.
+- Provider discovery, binding listing, and switching never expose a credential
+  locator. The returned selection carries provider descriptors, capabilities,
+  lifecycle metadata, and the active binding's safe read model only.
+
 ## Human Review
 
 - [x] Provider/source ownership and `kb_provider_binding` aggregate accepted.

@@ -302,7 +302,12 @@ test('default PostgreSQL development path is not blocked by SQLite-only runtime 
   assert.match(gatewayAssembly, /build_backend_business_router\(\)/);
   assert.match(gatewayAssembly, /build_open_business_router\(\)/);
   assert.match(gatewayAssembly, /ApiAssemblyContribution::from_manifest/);
-  assert.doesNotMatch(gatewayAssembly, /_with_web_framework/);
+  // The gateway contribution router stays unwrapped, while the separate
+  // in-process `served_router_with_pool` entry point applies the Knowledgebase
+  // Web Framework explicitly so direct dispatch (Agents grounding) still
+  // authenticates and projects the caller context.
+  assert.match(gatewayAssembly, /served_router_with_pool/);
+  assert.match(gatewayAssembly, /wrap_router_with_web_framework_from_env/);
   assert.match(gatewayMain, /composed\.into_hosted\(framework\)/);
 });
 

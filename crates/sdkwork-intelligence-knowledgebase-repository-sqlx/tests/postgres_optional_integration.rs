@@ -623,6 +623,7 @@ async fn postgres_organization_lane_isolates_spaces_when_database_url_configured
             sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::UpdateKnowledgeSpaceRecord {
                 name: Some("organization lane fixture renamed".to_string()),
                 description: None,
+                knowledge_mode: None,
                 scope: None,
             },
         )

@@ -96,7 +96,14 @@ const families = [
         openOperation("get", "/app/v3/api/knowledge/ingests/{ingestId}", "/knowledge/v3/api/ingests/{ingestId}"),
         openOperation("get", "/app/v3/api/knowledge/documents", "/knowledge/v3/api/documents"),
         openOperation("get", "/app/v3/api/knowledge/documents/{documentId}", "/knowledge/v3/api/documents/{documentId}"),
+        openOperation("get", "/app/v3/api/knowledge/documents/{documentId}/content", "/knowledge/v3/api/documents/{documentId}/content"),
+        openOperation("get", "/app/v3/api/knowledge/documents/{documentId}/versions", "/knowledge/v3/api/documents/{documentId}/versions"),
+        openOperation("get", "/app/v3/api/knowledge/spaces", "/knowledge/v3/api/spaces"),
+        openOperation("get", "/app/v3/api/knowledge/spaces/{spaceId}", "/knowledge/v3/api/spaces/{spaceId}"),
         openOperation("get", "/app/v3/api/knowledge/spaces/{spaceId}/browser", "/knowledge/v3/api/spaces/{spaceId}/browser"),
+        openOperation("get", "/app/v3/api/knowledge/provider_catalog", "/knowledge/v3/api/provider_catalog"),
+        openOperation("get", "/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings", "/knowledge/v3/api/spaces/{spaceId}/provider_bindings"),
+        openOperation("put", "/app/v3/api/knowledge/spaces/{spaceId}/provider", "/knowledge/v3/api/spaces/{spaceId}/provider"),
       ],
     },
     forbiddenPathPrefixes: [
@@ -523,6 +530,9 @@ const openApiPermissionByOperation = new Map([
   ["retrievals.create", "knowledge.retrievals.write"],
   ["contextPacks.create", "knowledge.context_packs.write"],
   ["ingests.create", "knowledge.ingests.write"],
+  ["providerCatalog.retrieve", "knowledge.platform.manage"],
+  ["spaces.providerBindings.list", "knowledge.platform.manage"],
+  ["spaces.provider.update", "knowledge.platform.manage"],
 ]);
 
 async function materializeFamilyOpenApi(family) {

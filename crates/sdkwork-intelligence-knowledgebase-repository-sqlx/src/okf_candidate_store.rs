@@ -126,7 +126,7 @@ impl KnowledgeOkfCandidateStore for PostgresKnowledgeOkfCandidateStore {
                   AND c.space_id = $4
                   AND c.status = $2
                   AND k.state IN ('candidate_ready', 'needs_review')
-                ORDER BY c.id ASC
+                ORDER BY k.created_at DESC, c.id DESC
                 LIMIT $5
                 "#,
             )
@@ -153,7 +153,7 @@ impl KnowledgeOkfCandidateStore for PostgresKnowledgeOkfCandidateStore {
                   AND c.organization_id = $3
                   AND c.status = $2
                   AND k.state IN ('candidate_ready', 'needs_review')
-                ORDER BY c.id ASC
+                ORDER BY k.created_at DESC, c.id DESC
                 LIMIT $4
                 "#,
             )
@@ -207,8 +207,25 @@ impl KnowledgeOkfCandidateStore for PostgresKnowledgeOkfCandidateStore {
               AND c.status = $2
               AND k.state IN ('candidate_ready', 'needs_review')
               AND ($4 IS NULL OR c.space_id = $4)
-              AND ($5 IS NULL OR c.id > $5)
-            ORDER BY c.id ASC
+              AND (
+                $5 IS NULL
+                OR (k.created_at, c.id) < (
+                  SELECT k2.created_at, c2.id
+                  FROM kb_okf_candidate k2
+                  INNER JOIN kb_okf_concept c2
+                    ON c2.tenant_id = k2.tenant_id
+                   AND c2.organization_id = k2.organization_id
+                   AND c2.space_id = k2.space_id
+                   AND c2.concept_id = k2.concept_id
+                   AND c2.status = $2
+                  WHERE k2.tenant_id = $1
+                    AND k2.organization_id = $3
+                    AND k2.status = $2
+                    AND c2.id = $5
+                  LIMIT 1
+                )
+              )
+            ORDER BY k.created_at DESC, c.id DESC
             LIMIT $6
             "#,
         )

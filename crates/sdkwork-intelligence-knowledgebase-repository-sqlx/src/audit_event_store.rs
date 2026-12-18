@@ -621,26 +621,35 @@ impl PostgresKnowledgeAuditEventStore {
         }
         let tenant_id = audit_scope_i64("tenant_id", self.tenant_id)?;
         let organization_id = audit_scope_i64("organization_id", self.organization_id)?;
-        let after_id = cursor
+        let cursor = cursor
             .map(|value| audit_scope_i64("cursor", value))
-            .transpose()?
-            .unwrap_or(0);
+            .transpose()?;
         let rows = sqlx::query(
             r#"
-            SELECT id, uuid, tenant_id, organization_id, subject_type, subject_id,
-                   reason, case_reference, status, created_by, released_by,
-                   TO_CHAR(released_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS released_at,
-                   TO_CHAR(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
-            FROM kb_audit_legal_hold
-            WHERE tenant_id = $1 AND organization_id = $2 AND status = $3 AND id > $4
-            ORDER BY id ASC
+            SELECT hold.id, hold.uuid, hold.tenant_id, hold.organization_id, hold.subject_type, hold.subject_id,
+                   hold.reason, hold.case_reference, hold.status, hold.created_by, hold.released_by,
+                   TO_CHAR(hold.released_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS released_at,
+                   TO_CHAR(hold.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+            FROM kb_audit_legal_hold hold
+            WHERE hold.tenant_id = $1 AND hold.organization_id = $2 AND hold.status = $3
+              AND (
+                $4 IS NULL
+                OR (hold.created_at, hold.id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_audit_legal_hold cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $4
+                )
+              )
+            ORDER BY hold.created_at DESC, hold.id DESC
             LIMIT $5
             "#,
         )
         .bind(tenant_id)
         .bind(organization_id)
         .bind(AUDIT_LEGAL_HOLD_ACTIVE_STATUS)
-        .bind(after_id)
+        .bind(cursor)
         .bind(i64::from(page_size) + 1)
         .fetch_all(&self.pool)
         .await?;

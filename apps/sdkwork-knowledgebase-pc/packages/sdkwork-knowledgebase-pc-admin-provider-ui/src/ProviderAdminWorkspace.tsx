@@ -8,7 +8,7 @@ import type {
   KnowledgeEngineProviderCredentialReference,
   KnowledgeEngineProviderDefault,
   KnowledgeEngineProviderMigrationOperation,
-} from '@sdkwork/knowledgebase-backend-sdk';
+} from './providerAdminModel';
 import { AdminDialog } from './components/AdminDialog';
 import { CursorPagination } from './components/CursorPagination';
 import { registerProviderAdminI18n } from './providerAdminI18n';
@@ -315,7 +315,10 @@ export function ProviderAdminWorkspace({
           definition={providerDefault}
           implementationId={defaultImplementationId}
           onCredentialChange={setDefaultCredentialReferenceId}
-          onImplementationChange={setDefaultImplementationId}
+          onImplementationChange={(implementationId) => {
+            setDefaultImplementationId(implementationId);
+            setDefaultCredentialReferenceId('');
+          }}
           onSave={() => {
             const external = defaultImplementationId.startsWith('engine.knowledge.external.');
             void mutate(() => service.updateProviderDefault({

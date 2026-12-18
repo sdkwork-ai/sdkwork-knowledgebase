@@ -28,8 +28,7 @@
     "publicExports": ["."],
     "providedPorts": [{ "name": "knowledgebaseProviderAdminWorkspace", "export": "." }],
     "requiredPorts": [
-      { "name": "knowledgebaseProviderAdminTransport", "description": "Host-injected ProviderAdminServicePort." },
-      { "name": "knowledgebaseBackendSdkTypes", "package": "@sdkwork/knowledgebase-backend-sdk", "export": "." }
+      { "name": "knowledgebaseProviderAdminTransport", "package": "sdkwork-knowledgebase-pc-admin-provider-commons", "export": "." }
     ],
     "runtimeEntrypoints": [],
     "sdkClients": [],

@@ -4,12 +4,16 @@ use axum::{
     http::{request::Parts, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, post, post_service},
+    routing::{get, post, post_service, put},
     Json, Router,
+};
+use sdkwork_knowledgebase_contract::provider_binding::{
+    KnowledgeEngineProviderBindingState, UpdateKnowledgeSpaceProviderRequest,
 };
 use sdkwork_knowledgebase_contract::{
     KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPackRequest,
-    KnowledgeIngestRequest, KnowledgeRetrievalRequest, ListKnowledgeBrowserRequest,
+    KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeSpaceScope,
+    ListKnowledgeBrowserRequest,
 };
 use sdkwork_knowledgebase_mcp_service::{
     knowledge_mcp_http_config_from_env, knowledge_mcp_http_service, KnowledgeMcpRequestContext,
@@ -60,7 +64,17 @@ pub fn build_business_router_with_shared_open_api(api: Arc<dyn KnowledgeOpenApi>
         .route(paths::INGEST, get(retrieve_ingest))
         .route(paths::DOCUMENTS, get(list_documents))
         .route(paths::DOCUMENT, get(retrieve_document))
-        .route(paths::SPACE_BROWSER, get(list_browser));
+        .route(paths::DOCUMENT_CONTENT, get(retrieve_document_content))
+        .route(paths::DOCUMENT_VERSIONS, get(list_document_versions))
+        .route(paths::SPACES, get(list_spaces))
+        .route(paths::SPACE, get(retrieve_space))
+        .route(paths::SPACE_BROWSER, get(list_browser))
+        .route(paths::PROVIDER_CATALOG, get(retrieve_provider_catalog))
+        .route(
+            paths::SPACE_PROVIDER_BINDINGS,
+            get(list_space_provider_bindings),
+        )
+        .route(paths::SPACE_PROVIDER, put(switch_space_provider));
     let business = if let Some(backend) = mcp_backend {
         let mcp_service = knowledge_mcp_http_service(backend, knowledge_mcp_http_config_from_env());
         let mcp_router = Router::new()
@@ -200,6 +214,58 @@ async fn retrieve_document(
     ok_json(state.api.retrieve_document(context, document_id).await)
 }
 
+async fn retrieve_document_content(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+    Path(document_id): Path<u64>,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_json(
+        state
+            .api
+            .retrieve_document_content(context, document_id)
+            .await,
+    )
+}
+
+async fn list_document_versions(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+    Path(document_id): Path<u64>,
+    CheckedQuery(query): CheckedQuery<ListDocumentVersionsQuery>,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_list_json(
+        state
+            .api
+            .list_document_versions(context, document_id, query.cursor, query.page_size)
+            .await,
+    )
+}
+
+async fn list_spaces(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+    CheckedQuery(query): CheckedQuery<ListSpacesQuery>,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_list_json(
+        state
+            .api
+            .list_spaces(context, query.cursor, query.page_size, query.scope)
+            .await,
+    )
+}
+
+async fn retrieve_space(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+    Path(space_id): Path<u64>,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_json(state.api.retrieve_space(context, space_id).await)
+}
+
 async fn list_browser(
     State(state): State<OpenState>,
     context: RequiredOpenContext,
@@ -221,6 +287,50 @@ async fn list_browser(
                     page_size: query.page_size,
                 },
             )
+            .await,
+    )
+}
+
+async fn retrieve_provider_catalog(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_json(state.api.retrieve_provider_catalog(context).await)
+}
+
+async fn list_space_provider_bindings(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+    Path(space_id): Path<u64>,
+    CheckedQuery(query): CheckedQuery<ListProviderBindingsQuery>,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_list_json(
+        state
+            .api
+            .list_space_provider_bindings(
+                context,
+                space_id,
+                query.lifecycle_state,
+                query.cursor,
+                query.page_size,
+            )
+            .await,
+    )
+}
+
+async fn switch_space_provider(
+    State(state): State<OpenState>,
+    context: RequiredOpenContext,
+    Path(space_id): Path<u64>,
+    Json(request): Json<UpdateKnowledgeSpaceProviderRequest>,
+) -> Result<Response, ApiProblem> {
+    let context = require_context(context)?;
+    ok_json(
+        state
+            .api
+            .switch_space_provider(context, space_id, request)
             .await,
     )
 }
@@ -294,9 +404,35 @@ struct ListDocumentsQuery {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ListSpacesQuery {
+    scope: Option<KnowledgeSpaceScope>,
+    cursor: Option<String>,
+    #[serde(rename = "page_size")]
+    page_size: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListDocumentVersionsQuery {
+    cursor: Option<String>,
+    #[serde(rename = "page_size")]
+    page_size: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ListBrowserQuery {
     view: Option<String>,
     parent_id: Option<String>,
+    cursor: Option<String>,
+    #[serde(rename = "page_size")]
+    page_size: Option<u32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListProviderBindingsQuery {
+    lifecycle_state: Option<KnowledgeEngineProviderBindingState>,
     cursor: Option<String>,
     #[serde(rename = "page_size")]
     page_size: Option<u32>,

@@ -121,8 +121,10 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
     async fn get_provider_default(
         &self,
         scope: KnowledgeEngineProviderScope,
-    ) -> Result<Option<StoredKnowledgeEngineProviderDefault>, KnowledgeEngineProviderBindingStoreError>
-    {
+    ) -> Result<
+        Option<StoredKnowledgeEngineProviderDefault>,
+        KnowledgeEngineProviderBindingStoreError,
+    > {
         validate_scope(scope)?;
         let query = format!(
             "SELECT {PROVIDER_DEFAULT_COLUMNS} FROM kb_provider_default WHERE tenant_id = $1 AND organization_id = $2 AND status = 1",
@@ -133,7 +135,9 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
             .fetch_optional(&self.pool)
             .await
             .map_err(sql_error)?;
-        row.as_ref().map(stored_provider_default_from_row).transpose()
+        row.as_ref()
+            .map(stored_provider_default_from_row)
+            .transpose()
     }
 
     async fn update_provider_default(
@@ -141,7 +145,8 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
         scope: KnowledgeEngineProviderScope,
         actor_id: &str,
         request: UpdateKnowledgeEngineProviderDefaultRequest,
-    ) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError> {
+    ) -> Result<StoredKnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingStoreError>
+    {
         validate_scope(scope)?;
         require_text("actor_id", actor_id, 128)?;
         require_text("implementation_id", &request.implementation_id, 128)?;
@@ -153,8 +158,8 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
             ));
         }
 
-        let unexpected_clear = request.clear_credential_reference
-            && request.credential_reference_id.is_some();
+        let unexpected_clear =
+            request.clear_credential_reference && request.credential_reference_id.is_some();
         if unexpected_clear {
             return Err(KnowledgeEngineProviderBindingStoreError::InvalidRequest(
                 "credentialReferenceId and clearCredentialReference cannot be combined".to_string(),
@@ -387,8 +392,17 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
             WHERE tenant_id = $1 AND organization_id = $2 AND status = 1
               AND ($3 IS NULL OR implementation_id = $3)
               AND ($4 IS NULL OR rotation_state = $4)
-              AND ($5 IS NULL OR id < $5)
-            ORDER BY id DESC
+              AND (
+                $5 IS NULL
+                OR (created_at, id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_provider_credential_reference cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $5
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT $6
             "#,
         );
@@ -630,8 +644,17 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
             WHERE tenant_id = $1 AND organization_id = $2 AND status = 1
               AND ($3 IS NULL OR space_id = $3)
               AND ($4 IS NULL OR lifecycle_state = $4)
-              AND ($5 IS NULL OR id < $5)
-            ORDER BY id DESC
+              AND (
+                $5 IS NULL
+                OR (created_at, id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_provider_binding cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $5
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT $6
             "#,
         );
@@ -919,16 +942,11 @@ fn stored_provider_default_from_row(
         .map(|value| from_i64("credential_reference_id", value))
         .transpose()?;
     Ok(StoredKnowledgeEngineProviderDefault {
-        implementation_id: row
-            .try_get("implementation_id")
-            .map_err(sqlx_row_error)?,
+        implementation_id: row.try_get("implementation_id").map_err(sqlx_row_error)?,
         credential_reference_id,
         updated_by: row.try_get("updated_by").map_err(sqlx_row_error)?,
         updated_at: row.try_get("updated_at").map_err(sqlx_row_error)?,
-        version: from_i64(
-            "version",
-            row.try_get("version").map_err(sqlx_row_error)?,
-        )?,
+        version: from_i64("version", row.try_get("version").map_err(sqlx_row_error)?)?,
     })
 }
 

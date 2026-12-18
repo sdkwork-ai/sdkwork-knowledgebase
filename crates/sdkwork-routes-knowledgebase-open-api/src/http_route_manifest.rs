@@ -63,9 +63,54 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     HttpRoute::api_key(
         HttpMethod::Get,
+        "/knowledge/v3/api/documents/{documentId}/content",
+        "knowledge",
+        "documents.content.list",
+    ),
+    HttpRoute::api_key(
+        HttpMethod::Get,
+        "/knowledge/v3/api/documents/{documentId}/versions",
+        "knowledge",
+        "documents.versions.list",
+    ),
+    HttpRoute::api_key(
+        HttpMethod::Get,
+        "/knowledge/v3/api/spaces",
+        "knowledge",
+        "spaces.list",
+    ),
+    HttpRoute::api_key(
+        HttpMethod::Get,
+        "/knowledge/v3/api/spaces/{spaceId}",
+        "knowledge",
+        "spaces.retrieve",
+    ),
+    HttpRoute::api_key(
+        HttpMethod::Get,
         "/knowledge/v3/api/spaces/{spaceId}/browser",
         "knowledge",
         "spaces.browser.list",
+    ),
+    abuse_sensitive_open_route(
+        HttpMethod::Get,
+        "/knowledge/v3/api/provider_catalog",
+        "knowledge",
+        "providerCatalog.retrieve",
+        "knowledge.platform.manage",
+    ),
+    abuse_sensitive_open_route(
+        HttpMethod::Get,
+        "/knowledge/v3/api/spaces/{spaceId}/provider_bindings",
+        "knowledge",
+        "spaces.providerBindings.list",
+        "knowledge.platform.manage",
+    ),
+    abuse_sensitive_open_route(
+        HttpMethod::Put,
+        "/knowledge/v3/api/spaces/{spaceId}/provider",
+        "knowledge",
+        "spaces.provider.update",
+        "knowledge.platform.manage",
     ),
 ];
 

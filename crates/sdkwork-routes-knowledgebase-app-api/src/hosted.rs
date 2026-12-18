@@ -91,6 +91,18 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         context: KnowledgeAppRequestContext,
         mut request: CreateKnowledgeSpaceRequest,
     ) -> ApiResult<KnowledgeSpace> {
+        if request.knowledge_mode.is_none() {
+            let execution_context = self
+                .runtime
+                .knowledge_engine_execution_context(&context, Vec::new())?;
+            let provider_default = self
+                .runtime
+                .knowledge_engine_provider_binding_service()
+                .get_provider_default_for_actor(&execution_context)
+                .await
+                .map_err(ApiError::from)?;
+            request.knowledge_mode = Some(provider_default.knowledge_mode);
+        }
         if request.owner_subject_id.is_none() {
             if let Some(actor_id) = context.actor_id {
                 request.owner_subject_id = Some(actor_id.to_string());
@@ -327,7 +339,7 @@ impl HostedDriveImportService {
             }
         };
         let content = chunks.join("\n\n");
-        if content.trim().is_empty() {
+        if is_blank(Some(content.as_str())) {
             return;
         }
         let engine_context = match self

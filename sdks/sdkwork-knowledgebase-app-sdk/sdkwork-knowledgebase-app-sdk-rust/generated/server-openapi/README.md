@@ -12,7 +12,6 @@ cargo add sdkwork-knowledgebase-app-sdk-generated-rust
 
 ```rust
 use sdkwork_knowledgebase_app_sdk_generated_rust::{SdkworkAppClient, SdkworkConfig};
-use std::collections::HashMap;
 
 
 #[tokio::main]
@@ -21,10 +20,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     client.set_auth_token("your-auth-token");
 client.set_access_token("your-access-token");
 
-    let mut query = HashMap::new();
-    query.insert("cursor".to_string(), serde_json::json!("cursor"));
-    query.insert("page_size".to_string(), serde_json::json!(2));
-    let result = client.knowledge().wechat_official_accounts_list(Some(&query)).await?;
+    let result = client.knowledge().provider_catalog_retrieve().await?;
     println!("{result:?}");
     Ok(())
 }
@@ -54,12 +50,8 @@ client.set_header("X-Custom-Header", "value");
 ### knowledge
 
 ```rust
-use std::collections::HashMap;
-// List WeChat official accounts
-let mut query = HashMap::new();
-query.insert("cursor".to_string(), serde_json::json!("cursor"));
-query.insert("page_size".to_string(), serde_json::json!(2));
-let result = client.knowledge().wechat_official_accounts_list(Some(&query)).await?;
+// List registered Provider implementations for space owners
+let result = client.knowledge().provider_catalog_retrieve().await?;
 println!("{result:?}");
 ```
 
@@ -67,16 +59,12 @@ println!("{result:?}");
 
 ```rust
 use sdkwork_knowledgebase_app_sdk_generated_rust::{SdkworkAppClient, SdkworkConfig};
-use std::collections::HashMap;
 
 
 let client = SdkworkAppClient::new(SdkworkConfig::new("/app/v3/api"))?;
 
 let outcome: Result<(), _> = async {
-    let mut query = HashMap::new();
-    query.insert("cursor".to_string(), serde_json::json!("cursor"));
-    query.insert("page_size".to_string(), serde_json::json!(2));
-    client.knowledge().wechat_official_accounts_list(Some(&query)).await?;
+    client.knowledge().provider_catalog_retrieve().await?;
     Ok(())
 }.await;
 

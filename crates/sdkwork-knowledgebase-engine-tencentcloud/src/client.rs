@@ -11,6 +11,7 @@ use sdkwork_knowledgebase_provider_runtime::{
     engine_provider_error, ProviderErrorCategory, ProviderExecutionContext, ProviderHttpRequest,
     ProviderOperation, ProviderRuntime,
 };
+use sdkwork_utils_rust::is_blank;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
@@ -56,7 +57,8 @@ impl TencentcloudApiClient {
     }
 
     fn has_credentials(&self) -> bool {
-        !self.config.secret_id.trim().is_empty() && !self.config.secret_key.trim().is_empty()
+        !is_blank(Some(self.config.secret_id.as_str()))
+            && !is_blank(Some(self.config.secret_key.as_str()))
     }
 
     pub async fn connector_health(
@@ -131,7 +133,7 @@ impl TencentcloudApiClient {
         let record_title = record
             .get("Title")
             .and_then(Value::as_str)
-            .filter(|value| !value.trim().is_empty())
+            .filter(|value| !is_blank(Some(*value)))
             .unwrap_or(title);
         Ok(KnowledgeEngineDocument {
             document_id: document_id.to_string(),

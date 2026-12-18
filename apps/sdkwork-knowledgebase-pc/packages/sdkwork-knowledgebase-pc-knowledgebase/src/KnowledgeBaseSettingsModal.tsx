@@ -1,10 +1,19 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { isBlank } from '@sdkwork/utils';
 import { useTranslation } from 'react-i18next';
-import { X, Shield, Settings, Sliders, UserPlus, Globe, Check, AlertCircle, BookOpen, Code2 } from 'lucide-react';
+import { X, Shield, Settings, Sliders, UserPlus, Globe, Check, AlertCircle, BookOpen, Code2, Cpu } from 'lucide-react';
 import { isKnowledgebaseApiAvailable } from 'sdkwork-knowledgebase-pc-core';
+import type {
+  KnowledgeEngineDescriptor,
+  KnowledgeEngineProviderBinding,
+} from 'sdkwork-knowledgebase-pc-core';
 import { KnowledgeBase, DocumentService } from './services/document';
 import type { KnowledgeSpaceMemberUi } from './services/knowledgeSpaceMembersService';
+import {
+  loadKnowledgeSpaceProviderOptions,
+  selectableKnowledgeProviderBindings,
+  switchKnowledgeSpaceProvider,
+} from './services/knowledgeSpaceProviderService';
 import { WikiManagePanel } from './WikiManagePanel';
 import { OpenApiDeveloperPanel } from './OpenApiDeveloperPanel';
 import { toastKnowledgebaseError } from './components/ui/toastKnowledgebaseError';
@@ -31,7 +40,7 @@ export function KnowledgeBaseSettingsModal({ kb, onClose, onSave }: KnowledgeBas
   const spaceId = kb.id.trim();
   const hasValidSpaceId = /^\d+$/u.test(spaceId) && spaceId !== '0';
   const wikiTabAvailable = hasValidSpaceId;
-  const [activeTab, setActiveTab] = useState<'basic' | 'permissions' | 'model' | 'wikiPublication' | 'developer'>('basic');
+  const [activeTab, setActiveTab] = useState<'basic' | 'permissions' | 'model' | 'engine' | 'wikiPublication' | 'developer'>('basic');
   
   // Basic Settings States
   const [title, setTitle] = useState(kb.title);
@@ -92,6 +101,112 @@ export function KnowledgeBaseSettingsModal({ kb, onClose, onSave }: KnowledgeBas
   const [temperature, setTemperature] = useState(kb.temperature !== undefined ? kb.temperature : 0.7);
   const [maxTokens, setMaxTokens] = useState(kb.maxTokens || 2048);
   const [systemPrompt, setSystemPrompt] = useState(kb.systemPrompt || '你是一个资深的知识库智脑助手。请基于已知文档回答用户的问题。如果问题不在文档中，请友好地指出。');
+
+  // Knowledge engine (Provider) settings. The App API exposes the catalog and
+  // this space's bindings; switching requires space ownership and, for
+  // external engines, an already-tested health/search binding.
+  const [engineProviders, setEngineProviders] = useState<KnowledgeEngineDescriptor[]>([]);
+  const [engineBindings, setEngineBindings] = useState<KnowledgeEngineProviderBinding[]>([]);
+  const [engineImplementationId, setEngineImplementationId] = useState('');
+  const [engineBindingId, setEngineBindingId] = useState('');
+  const [engineLoading, setEngineLoading] = useState(false);
+  const [engineSaving, setEngineSaving] = useState(false);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [engineNotice, setEngineNotice] = useState<string | null>(null);
+  const engineLoadedRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      activeTab !== 'engine' ||
+      engineLoadedRef.current ||
+      !hasValidSpaceId ||
+      !isKnowledgebaseApiAvailable()
+    ) {
+      return;
+    }
+    let cancelled = false;
+    setEngineLoading(true);
+    setEngineError(null);
+    loadKnowledgeSpaceProviderOptions(spaceId)
+      .then(({ providers, bindings }) => {
+        if (cancelled) {
+          return;
+        }
+        setEngineProviders(providers);
+        setEngineBindings(bindings);
+        const active = bindings.find((binding) => binding.lifecycleState === 'active');
+        const initialImplementation =
+          active?.implementationId
+          ?? providers.find((provider) => provider.knowledgeMode !== 'external')?.implementationId
+          ?? providers[0]?.implementationId
+          ?? '';
+        setEngineImplementationId(initialImplementation);
+        setEngineBindingId(
+          active && active.implementationId === initialImplementation ? active.id : '',
+        );
+        engineLoadedRef.current = true;
+      })
+      .catch(() => {
+        if (!cancelled) {
+          // Mark the attempt complete so a re-render does not spin on a
+          // failing request; reopening the modal retries the load.
+          engineLoadedRef.current = true;
+          setEngineError(t('engineLoadFailed'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setEngineLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, hasValidSpaceId, spaceId, t]);
+
+  const selectedEngineProvider = engineProviders.find(
+    (provider) => provider.implementationId === engineImplementationId,
+  );
+  const isExternalEngine = selectedEngineProvider?.knowledgeMode === 'external';
+  const selectableEngineBindings = selectableKnowledgeProviderBindings(
+    engineBindings,
+    engineImplementationId,
+  );
+  const selectedEngineBinding = selectableEngineBindings.find(
+    (binding) => binding.id === engineBindingId,
+  );
+
+  const refreshEngineOptions = async () => {
+    const { providers, bindings } = await loadKnowledgeSpaceProviderOptions(spaceId);
+    setEngineProviders(providers);
+    setEngineBindings(bindings);
+  };
+
+  const handleSwitchEngine = async () => {
+    if (!hasValidSpaceId || !engineImplementationId || engineSaving) {
+      return;
+    }
+    if (isExternalEngine && !engineBindingId) {
+      setEngineError(t('engineBindingRequired'));
+      return;
+    }
+    setEngineSaving(true);
+    setEngineError(null);
+    setEngineNotice(null);
+    try {
+      const selection = await switchKnowledgeSpaceProvider(spaceId, {
+        implementationId: engineImplementationId,
+        bindingId: isExternalEngine ? engineBindingId : null,
+        expectedBindingVersion: isExternalEngine ? (selectedEngineBinding?.version ?? null) : null,
+      });
+      await refreshEngineOptions();
+      setEngineNotice(t('engineSwitched', { name: selection.displayName }));
+    } catch {
+      setEngineError(t('engineSwitchFailed'));
+    } finally {
+      setEngineSaving(false);
+    }
+  };
 
   const handleAddMember = (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,6 +322,13 @@ export function KnowledgeBaseSettingsModal({ kb, onClose, onSave }: KnowledgeBas
               <Sliders size={15} />
               <span>智脑模型设置</span>
             </button>
+            <button
+              onClick={() => setActiveTab('engine')}
+              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${activeTab === 'engine' ? 'bg-zinc-900 text-white dark:bg-[var(--color-kb-accent)] shadow-md' : 'text-zinc-500 hover:text-zinc-900 dark:text-[var(--color-kb-text)] hover:bg-black/5 dark:hover:bg-[var(--color-kb-panel-hover)]'}`}
+            >
+              <Cpu size={15} />
+              <span>{t('engineTab')}</span>
+            </button>
             {wikiTabAvailable && (
               <button
                 onClick={() => setActiveTab('wikiPublication')}
@@ -235,6 +357,7 @@ export function KnowledgeBaseSettingsModal({ kb, onClose, onSave }: KnowledgeBas
                 {activeTab === 'basic' && t('basicSettings')}
                 {activeTab === 'permissions' && t('permissionsSettingsDesc')}
                 {activeTab === 'model' && t('modelSettingsDesc')}
+                {activeTab === 'engine' && t('engineSettings')}
                 {activeTab === 'wikiPublication' && t('wikiPanelTitle', { defaultValue: 'Wiki 站点发布管理' })}
                 {activeTab === 'developer' && t('openApiPanelTitle', { defaultValue: 'Open API 接入' })}
               </h3>
@@ -242,6 +365,7 @@ export function KnowledgeBaseSettingsModal({ kb, onClose, onSave }: KnowledgeBas
                 {activeTab === 'basic' && t('basicSettingsDesc')}
                 {activeTab === 'permissions' && t('permissionsSettingsDesc2')}
                 {activeTab === 'model' && t('modelSettingsDesc2')}
+                {activeTab === 'engine' && t('engineSettingsDesc')}
                 {activeTab === 'wikiPublication' && t('wikiPanelDesc', { defaultValue: '管理 Wiki 站点的发布状态与页面可见性' })}
                 {activeTab === 'developer' && t('openApiPanelDesc', { defaultValue: '面向组织开发者的程序化接入接口' })}
               </p>
@@ -559,6 +683,114 @@ export function KnowledgeBaseSettingsModal({ kb, onClose, onSave }: KnowledgeBas
                     placeholder={t('systemPromptPlaceholder')}
                     className="w-full bg-[#fafafa] dark:bg-[var(--color-kb-input-bg)] border-2 border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] rounded-2xl p-4 text-[13px] text-zinc-800 dark:text-[var(--color-kb-text)] focus:outline-none focus:border-zinc-900 font-mono resize-none shadow-inner leading-relaxed text-opacity-90"
                   />
+                </div>
+              </div>
+            )}
+            {/* TAB: KNOWLEDGE ENGINE (PROVIDER) */}
+            {activeTab === 'engine' && (
+              <div className="space-y-6 animate-in fade-in duration-300">
+                <div className="rounded-2xl border border-zinc-200/80 dark:border-[var(--color-kb-panel-border)] bg-white dark:bg-[var(--color-kb-panel)] p-5 space-y-4 shadow-sm">
+                  <div className="space-y-2">
+                    <label className="text-[13px] font-extrabold text-zinc-900 dark:text-[var(--color-kb-text-heading)]">
+                      {t('engineProvider')}
+                    </label>
+                    {!hasValidSpaceId ? (
+                      <p className="text-[12px] text-zinc-500 dark:text-[var(--color-kb-text-muted)]">
+                        {t('engineUnavailable')}
+                      </p>
+                    ) : !isKnowledgebaseApiAvailable() ? (
+                      <p className="text-[12px] text-zinc-500 dark:text-[var(--color-kb-text-muted)]">
+                        {t('engineUnavailable')}
+                      </p>
+                    ) : engineLoading ? (
+                      <p className="text-[12px] text-zinc-500 dark:text-[var(--color-kb-text-muted)]">
+                        {t('engineLoading')}
+                      </p>
+                    ) : (
+                      <>
+                        <select
+                          aria-label={t('engineProvider')}
+                          value={engineImplementationId}
+                          onChange={(event) => {
+                            setEngineImplementationId(event.target.value);
+                            setEngineBindingId('');
+                            setEngineError(null);
+                            setEngineNotice(null);
+                          }}
+                          disabled={engineSaving || engineProviders.length === 0}
+                          className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-[13px] font-semibold text-zinc-900 dark:border-[var(--color-kb-panel-border)] dark:bg-[var(--color-kb-input-bg)] dark:text-[var(--color-kb-text)]"
+                        >
+                          {engineProviders.map((item) => (
+                            <option key={item.implementationId} value={item.implementationId}>
+                              {item.displayName} · {item.knowledgeMode}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-[var(--color-kb-text-muted)]">
+                          {isExternalEngine ? t('engineExternalHint') : t('engineNativeHint')}
+                        </p>
+                      </>
+                    )}
+                  </div>
+
+                  {isExternalEngine && !engineLoading && (
+                    <div className="space-y-2">
+                      <label className="text-[13px] font-extrabold text-zinc-900 dark:text-[var(--color-kb-text-heading)]">
+                        {t('engineBinding')}
+                      </label>
+                      <select
+                        aria-label={t('engineBinding')}
+                        value={engineBindingId}
+                        onChange={(event) => {
+                          setEngineBindingId(event.target.value);
+                          setEngineError(null);
+                          setEngineNotice(null);
+                        }}
+                        disabled={engineSaving || selectableEngineBindings.length === 0}
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-[13px] font-semibold text-zinc-900 dark:border-[var(--color-kb-panel-border)] dark:bg-[var(--color-kb-input-bg)] dark:text-[var(--color-kb-text)]"
+                      >
+                        <option value="">{t('engineBindingPlaceholder')}</option>
+                        {selectableEngineBindings.map((binding) => (
+                          <option key={binding.id} value={binding.id}>
+                            #{binding.id} · {binding.lifecycleState} · {binding.capabilitySnapshot.join(', ')}
+                          </option>
+                        ))}
+                      </select>
+                      {selectableEngineBindings.length === 0 && (
+                        <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-[var(--color-kb-text-muted)]">
+                          {t('engineBindingHint')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {engineError && (
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-semibold text-red-700">
+                    {engineError}
+                  </p>
+                )}
+                {engineNotice && (
+                  <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12px] font-semibold text-emerald-700">
+                    {engineNotice}
+                  </p>
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void handleSwitchEngine()}
+                    disabled={
+                      engineLoading ||
+                      engineSaving ||
+                      !hasValidSpaceId ||
+                      !engineImplementationId ||
+                      (isExternalEngine && !engineBindingId)
+                    }
+                    className="rounded-xl bg-zinc-900 px-5 py-2.5 text-[13px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[var(--color-kb-accent)]"
+                  >
+                    {engineSaving ? t('engineApplying') : t('engineApply')}
+                  </button>
                 </div>
               </div>
             )}

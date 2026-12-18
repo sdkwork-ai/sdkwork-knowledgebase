@@ -11019,6 +11019,453 @@
         "x-sdkwork-tenant-scope": "tenant",
         "x-sdkwork-data-scope": "organization"
       }
+    },
+    "/app/v3/api/knowledge/provider_catalog": {
+      "get": {
+        "operationId": "providerCatalog.retrieve",
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "List registered Provider implementations for space owners",
+        "description": "List registered Provider implementations for space owners",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/KnowledgeEngineProviderCatalog"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-knowledgebase",
+        "x-sdkwork-api-authority": "sdkwork-knowledgebase-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-source-route-crate": "sdkwork-routes-knowledgebase-app-api",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-rate-limit-tier": "standard",
+        "x-sdkwork-tenant-scope": "tenant",
+        "x-sdkwork-data-scope": "organization"
+      }
+    },
+    "/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings": {
+      "get": {
+        "operationId": "spaces.providerBindings.list",
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "List configured Provider bindings for a knowledge space",
+        "description": "List configured Provider bindings for a knowledge space",
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uint64",
+              "pattern": "^[0-9]+$",
+              "x-sdkwork-int64-string": true
+            }
+          },
+          {
+            "name": "lifecycle_state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/KnowledgeEngineProviderBindingState"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/KnowledgeEngineProviderBindingPage"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-knowledgebase",
+        "x-sdkwork-api-authority": "sdkwork-knowledgebase-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-source-route-crate": "sdkwork-routes-knowledgebase-app-api",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-rate-limit-tier": "standard",
+        "x-sdkwork-tenant-scope": "tenant",
+        "x-sdkwork-data-scope": "organization"
+      }
+    },
+    "/app/v3/api/knowledge/spaces/{spaceId}/provider": {
+      "put": {
+        "operationId": "spaces.provider.update",
+        "tags": [
+          "knowledge"
+        ],
+        "summary": "Switch the Provider implementation of a knowledge space",
+        "description": "Switch the Provider implementation of a knowledge space",
+        "parameters": [
+          {
+            "name": "spaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uint64",
+              "pattern": "^[0-9]+$",
+              "x-sdkwork-int64-string": true
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKnowledgeSpaceProviderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SdkWorkApiResponse"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "data"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "required": [
+                            "item"
+                          ],
+                          "properties": {
+                            "item": {
+                              "$ref": "#/components/schemas/KnowledgeSpaceProviderSelection"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AuthToken": [],
+            "AccessToken": []
+          }
+        ],
+        "x-sdkwork-owner": "sdkwork-knowledgebase",
+        "x-sdkwork-api-authority": "sdkwork-knowledgebase-app-api",
+        "x-sdkwork-request-context": "WebRequestContext",
+        "x-sdkwork-api-surface": "app-api",
+        "x-sdkwork-source-route-crate": "sdkwork-routes-knowledgebase-app-api",
+        "x-sdkwork-auth-mode": "dual-token",
+        "x-sdkwork-rate-limit-tier": "auth-critical",
+        "x-sdkwork-tenant-scope": "tenant",
+        "x-sdkwork-data-scope": "organization"
+      }
     }
   },
   "components": {
@@ -11054,7 +11501,8 @@
             ]
           },
           "knowledgeMode": {
-            "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode"
+            "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode",
+            "description": "When omitted, the tenant/organization default Provider selects the initial knowledge mode. Provide a value to override it explicitly."
           },
           "scope": {
             "$ref": "#/components/schemas/KnowledgeSpaceScope"
@@ -15981,6 +16429,887 @@
           },
           "sourceFile": {
             "$ref": "#/components/schemas/KnowledgeWikiSourceFile"
+          }
+        }
+      },
+      "KnowledgeEngineProviderBindingState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "testing",
+          "active",
+          "degraded",
+          "disabled",
+          "failed"
+        ]
+      },
+      "KnowledgeEngineProviderMigrationState": {
+        "type": "string",
+        "enum": [
+          "dry_run",
+          "preparing",
+          "validating",
+          "cutover",
+          "observing",
+          "completed",
+          "rolling_back",
+          "rolled_back",
+          "failed"
+        ]
+      },
+      "KnowledgeEngineProviderCredentialRotationState": {
+        "type": "string",
+        "enum": [
+          "current",
+          "rotation_due",
+          "revoked"
+        ]
+      },
+      "KnowledgeEngineCapability": {
+        "type": "string",
+        "enum": [
+          "health",
+          "search",
+          "read_document",
+          "list_documents",
+          "ingest",
+          "sync_sources"
+        ]
+      },
+      "KnowledgeEngineProviderErrorCategory": {
+        "type": "string",
+        "enum": [
+          "authentication",
+          "permission_denied",
+          "rate_limited",
+          "timeout",
+          "unavailable",
+          "circuit_open",
+          "bulkhead_saturated",
+          "invalid_response",
+          "response_too_large",
+          "invalid_target",
+          "not_found",
+          "validation",
+          "unsupported",
+          "internal"
+        ]
+      },
+      "KnowledgeEngineProviderCredentialReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "uuid",
+          "tenantId",
+          "organizationId",
+          "implementationId",
+          "displayName",
+          "rotationState",
+          "createdBy",
+          "updatedBy",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "implementationId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "rotationState": {
+            "$ref": "#/components/schemas/KnowledgeEngineProviderCredentialRotationState"
+          },
+          "lastRotatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "updatedBy": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "CreateKnowledgeEngineProviderCredentialReferenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "implementationId",
+          "displayName",
+          "referenceLocator"
+        ],
+        "properties": {
+          "implementationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "referenceLocator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "writeOnly": true
+          }
+        }
+      },
+      "RotateKnowledgeEngineProviderCredentialReferenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "referenceLocator",
+          "expectedVersion"
+        ],
+        "properties": {
+          "referenceLocator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "writeOnly": true
+          },
+          "expectedVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "RevokeKnowledgeEngineProviderCredentialReferenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "CreateKnowledgeEngineProviderBindingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "implementationId",
+          "remoteResourceType",
+          "remoteResourceId"
+        ],
+        "properties": {
+          "implementationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "remoteResourceType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "remoteResourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "credentialReferenceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$",
+                "x-sdkwork-int64-string": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UpdateKnowledgeEngineProviderBindingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clearCredentialReference",
+          "expectedVersion"
+        ],
+        "properties": {
+          "remoteResourceType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remoteResourceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credentialReferenceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$",
+                "x-sdkwork-int64-string": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clearCredentialReference": {
+            "type": "boolean"
+          },
+          "expectedVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "ProviderBindingVersionCommandRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "ProviderMigrationVersionCommandRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "CreateKnowledgeEngineProviderMigrationOperationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceBindingId",
+          "targetBindingId",
+          "idempotencyKey",
+          "expectedSourceVersion",
+          "expectedTargetVersion",
+          "observationSeconds"
+        ],
+        "properties": {
+          "sourceBindingId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "targetBindingId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedSourceVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "expectedTargetVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "observationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 60,
+            "maximum": 604800
+          }
+        }
+      },
+      "KnowledgeEngineProviderBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "uuid",
+          "tenantId",
+          "organizationId",
+          "spaceId",
+          "implementationId",
+          "remoteResourceType",
+          "remoteResourceId",
+          "lifecycleState",
+          "capabilitySnapshot",
+          "capabilitySnapshotVersion",
+          "createdBy",
+          "updatedBy",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "spaceId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "implementationId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "remoteResourceType": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "remoteResourceId": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "credentialReferenceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$",
+                "x-sdkwork-int64-string": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycleState": {
+            "$ref": "#/components/schemas/KnowledgeEngineProviderBindingState"
+          },
+          "capabilitySnapshot": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineCapability"
+            }
+          },
+          "capabilitySnapshotVersion": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "lastTestedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "activatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disabledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastErrorCategory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeEngineProviderErrorCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "updatedBy": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "KnowledgeEngineProviderMigrationOperation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "uuid",
+          "tenantId",
+          "organizationId",
+          "spaceId",
+          "sourceBindingId",
+          "targetBindingId",
+          "operationState",
+          "requestedBy",
+          "attemptCount",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "spaceId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "sourceBindingId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "targetBindingId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "operationState": {
+            "$ref": "#/components/schemas/KnowledgeEngineProviderMigrationState"
+          },
+          "requestedBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "attemptCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cutoverAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observationUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastErrorCategory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeEngineProviderErrorCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          }
+        }
+      },
+      "KnowledgeEngineProviderCredentialReferencePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One bounded cursor page of Provider credential references.",
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineProviderCredentialReference"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "KnowledgeEngineProviderBindingPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One bounded cursor page of Provider bindings.",
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineProviderBinding"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "KnowledgeEngineProviderMigrationOperationPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One bounded cursor page of Provider migration operations.",
+        "required": [
+          "items",
+          "pageInfo"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineProviderMigrationOperation"
+            }
+          },
+          "pageInfo": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "UpdateKnowledgeSpaceProviderRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "implementationId"
+        ],
+        "properties": {
+          "implementationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "bindingId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$",
+                "x-sdkwork-int64-string": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expectedBindingVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$",
+                "x-sdkwork-int64-string": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "KnowledgeSpaceProviderSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Effective Provider selection for one knowledge space after a switch.",
+        "required": [
+          "spaceId",
+          "knowledgeMode",
+          "implementationId",
+          "displayName",
+          "binding",
+          "capabilities"
+        ],
+        "properties": {
+          "spaceId": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true
+          },
+          "knowledgeMode": {
+            "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode"
+          },
+          "implementationId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "displayName": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "binding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeEngineProviderBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineCapability"
+            }
+          }
+        }
+      },
+      "KnowledgeEngineDescriptor": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Vendor-neutral descriptor of a registered knowledge engine implementation.",
+        "required": [
+          "implementationId",
+          "knowledgeMode",
+          "displayName",
+          "agentProviderId",
+          "native",
+          "capabilities"
+        ],
+        "properties": {
+          "implementationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "knowledgeMode": {
+            "$ref": "#/components/schemas/KnowledgeAgentKnowledgeMode"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "agentProviderId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "native": {
+            "type": "boolean"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineCapability"
+            }
+          }
+        }
+      },
+      "KnowledgeEngineProviderCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Registered knowledge Provider implementations in the current runtime.",
+        "required": [
+          "providers"
+        ],
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeEngineDescriptor"
+            }
           }
         }
       }

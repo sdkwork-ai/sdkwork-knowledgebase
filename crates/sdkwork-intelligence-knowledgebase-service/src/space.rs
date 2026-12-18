@@ -152,22 +152,32 @@ impl<'a> KnowledgeSpaceService<'a> {
             ));
         }
 
-        let owner_subject_id = if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
-            self.organization_owner_id
-                .map(|id| id.to_string())
-                .ok_or_else(|| KnowledgeSpaceServiceError::InvalidRequest(
-                    "creating a team space requires a verified organization".to_string(),
-                ))?
-        } else if self.creator_id.is_some() {
-            request.owner_subject_id.unwrap_or_else(|| self.creator_id.unwrap_or_default().to_string())
-        } else {
-            request.owner_subject_id.unwrap_or_else(|| "unknown".to_string())
-        };
-        let owner_subject_type = if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
-            "organization".to_string()
-        } else {
-            request.owner_subject_type.unwrap_or_else(|| "user".to_string())
-        };
+        let owner_subject_id =
+            if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
+                self.organization_owner_id
+                    .map(|id| id.to_string())
+                    .ok_or_else(|| {
+                        KnowledgeSpaceServiceError::InvalidRequest(
+                            "creating a team space requires a verified organization".to_string(),
+                        )
+                    })?
+            } else if self.creator_id.is_some() {
+                request
+                    .owner_subject_id
+                    .unwrap_or_else(|| self.creator_id.unwrap_or_default().to_string())
+            } else {
+                request
+                    .owner_subject_id
+                    .unwrap_or_else(|| "unknown".to_string())
+            };
+        let owner_subject_type =
+            if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
+                "organization".to_string()
+            } else {
+                request
+                    .owner_subject_type
+                    .unwrap_or_else(|| "user".to_string())
+            };
 
         let drive_context = if self.drive_space_provisioner.is_some() {
             Some(self.require_drive_context()?.clone())
@@ -187,7 +197,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                     name: request.name,
                     description: request.description,
                     okf_bundle_initialized: false,
-                    knowledge_mode: request.knowledge_mode,
+                    knowledge_mode: request.knowledge_mode.unwrap_or_default(),
                     created_by: self.creator_id.unwrap_or_default(),
                     scope: request.scope,
                 },
@@ -298,6 +308,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                 UpdateKnowledgeSpaceRecord {
                     name: request.name,
                     description: request.description,
+                    knowledge_mode: None,
                     scope: request.scope,
                 },
                 self.organization_id,
@@ -356,7 +367,8 @@ impl<'a> KnowledgeSpaceService<'a> {
             .get_space_in_organization(space_id, self.organization_id)
             .await
             .map_err(KnowledgeSpaceServiceError::Store)?;
-        self.authorize_space_access(&space, tenant_id, actor_id, required_role).await?;
+        self.authorize_space_access(&space, tenant_id, actor_id, required_role)
+            .await?;
         Ok(space)
     }
 
@@ -397,7 +409,11 @@ impl<'a> KnowledgeSpaceService<'a> {
             .map_err(KnowledgeSpaceServiceError::AccessControl)?;
         // The Drive ACL is the authority for the shared identity. Creation
         // provisions the creator's grant; later calls never self-promote or rewrite it.
-        if grant.allowed && grant.effective_role.is_some_and(|role| role.satisfies(&required_role)) {
+        if grant.allowed
+            && grant
+                .effective_role
+                .is_some_and(|role| role.satisfies(&required_role))
+        {
             return Ok(());
         }
 
@@ -417,13 +433,20 @@ impl<'a> KnowledgeSpaceService<'a> {
     ) -> Result<(), KnowledgeSpaceServiceError> {
         let access = self.require_access_control()?;
         let Some(drive_space_id) = space.drive_space_id.as_deref() else {
-            return Err(KnowledgeSpaceServiceError::InvalidRequest("space is not bound to a drive space".to_string()));
+            return Err(KnowledgeSpaceServiceError::InvalidRequest(
+                "space is not bound to a drive space".to_string(),
+            ));
         };
         if space.created_by == 0
             || (self.creator_id.is_some() && self.creator_id != Some(space.created_by))
-            || !matches!(required_role, KnowledgeAccessRole::Reader | KnowledgeAccessRole::Writer)
+            || !matches!(
+                required_role,
+                KnowledgeAccessRole::Reader | KnowledgeAccessRole::Writer
+            )
         {
-            return Err(KnowledgeSpaceServiceError::AccessDenied("unsupported creator reconciliation".to_string()));
+            return Err(KnowledgeSpaceServiceError::AccessDenied(
+                "unsupported creator reconciliation".to_string(),
+            ));
         }
         let creator_id = space.created_by.to_string();
         let drive_context = self.require_drive_context()?.clone();
@@ -432,11 +455,18 @@ impl<'a> KnowledgeSpaceService<'a> {
             KnowledgeAccessRole::Writer => KnowledgeAccessRole::Writer,
             KnowledgeAccessRole::Owner => KnowledgeAccessRole::Owner,
         };
-        access.grant_space_access(GrantKnowledgeSpaceAccessRequest {
-            tenant_id: drive_context.tenant_id.clone(), drive_space_id: drive_space_id.to_string(), drive_node_id: None,
-            subject_type: KnowledgeSubjectType::User, subject_id: creator_id.clone(),
-            role, operator_id: drive_context.operator_id.clone(),
-        }).await.map_err(KnowledgeSpaceServiceError::AccessControl)?;
+        access
+            .grant_space_access(GrantKnowledgeSpaceAccessRequest {
+                tenant_id: drive_context.tenant_id.clone(),
+                drive_space_id: drive_space_id.to_string(),
+                drive_node_id: None,
+                subject_type: KnowledgeSubjectType::User,
+                subject_id: creator_id.clone(),
+                role,
+                operator_id: drive_context.operator_id.clone(),
+            })
+            .await
+            .map_err(KnowledgeSpaceServiceError::AccessControl)?;
         Ok(())
     }
 
@@ -677,10 +707,18 @@ impl<'a> KnowledgeSpaceService<'a> {
 
         if let Some(drive_context) = drive_context {
             if space.drive_space_id.is_some() {
-                if let Err(error) = self.grant_created_space_owner_access(
-                    &space, Some(drive_context), owner_subject_type, owner_subject_id,
-                ).await {
-                    let error = self.cleanup_created_drive_space(drive_cleanup.as_ref(), error).await;
+                if let Err(error) = self
+                    .grant_created_space_owner_access(
+                        &space,
+                        Some(drive_context),
+                        owner_subject_type,
+                        owner_subject_id,
+                    )
+                    .await
+                {
+                    let error = self
+                        .cleanup_created_drive_space(drive_cleanup.as_ref(), error)
+                        .await;
                     return Err(self.cleanup_created_space(space.id, error).await);
                 }
             }
@@ -715,7 +753,8 @@ impl<'a> KnowledgeSpaceService<'a> {
             if let Err(error) = self
                 .okf_bundle_initializer
                 .ensure_drive_permission_anchor_for_creator(
-                    space.drive_space_id.as_deref().unwrap_or(""), space.created_by,
+                    space.drive_space_id.as_deref().unwrap_or(""),
+                    space.created_by,
                 )
                 .await
                 .map_err(KnowledgeSpaceServiceError::OkfBundleInitializer)
@@ -765,17 +804,27 @@ impl<'a> KnowledgeSpaceService<'a> {
         owner_subject_id: &str,
     ) -> Result<(), KnowledgeSpaceServiceError> {
         let drive_context = drive_context.ok_or_else(|| {
-            KnowledgeSpaceServiceError::InvalidRequest("Drive context is required for owner provisioning".to_string())
+            KnowledgeSpaceServiceError::InvalidRequest(
+                "Drive context is required for owner provisioning".to_string(),
+            )
         })?;
         let Some(access) = self.access_control else {
             return Ok(());
         };
         let Some(drive_space_id) = space.drive_space_id.as_deref() else {
-            return Err(KnowledgeSpaceServiceError::InvalidRequest("Drive space binding is required for owner provisioning".to_string()));
+            return Err(KnowledgeSpaceServiceError::InvalidRequest(
+                "Drive space binding is required for owner provisioning".to_string(),
+            ));
         };
         let _ = (owner_subject_type, owner_subject_id);
-        let subject_id = (space.created_by != 0).then(|| space.created_by.to_string()).or(self.creator_id.map(|id| id.to_string()))
-            .ok_or_else(|| KnowledgeSpaceServiceError::InvalidRequest("verified creator is required for owner provisioning".to_string()))?;
+        let subject_id = (space.created_by != 0)
+            .then(|| space.created_by.to_string())
+            .or(self.creator_id.map(|id| id.to_string()))
+            .ok_or_else(|| {
+                KnowledgeSpaceServiceError::InvalidRequest(
+                    "verified creator is required for owner provisioning".to_string(),
+                )
+            })?;
         access
             .grant_space_access(
                 crate::ports::knowledge_access_control::GrantKnowledgeSpaceAccessRequest {
