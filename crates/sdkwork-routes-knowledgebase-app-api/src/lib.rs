@@ -20,7 +20,6 @@ mod hosted_context_binding;
 mod hosted_group_launch;
 mod hosted_mcp;
 mod hosted_open;
-mod hosted_provider;
 mod hosted_support;
 mod hosted_wechat;
 mod hosted_wiki;
@@ -43,7 +42,6 @@ pub use ports::{
     KnowledgeBrowserApi, KnowledgeCommerceAppService, KnowledgeContextBindingAppService,
     KnowledgeDocumentAppService, KnowledgeDriveImportAppService, KnowledgeGitImportAppService,
     KnowledgeGroupLaunchAppService, KnowledgeIngestAppService, KnowledgeOkfAppService,
-    KnowledgeProviderAppService,
     KnowledgeRetrievalAppService, KnowledgeSpaceAppService, KnowledgeWechatAppService,
     KnowledgeWikiPublicationAppService,
 };
