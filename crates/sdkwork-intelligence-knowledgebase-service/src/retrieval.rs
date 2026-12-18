@@ -662,3 +662,206 @@ mod tests {
         );
     }
 }
+
+/// Applies retrieval-profile defaults to fields the caller did not specify.
+///
+/// Explicit request fields always win: `methods` is only derived from the
+/// profile strategy when the request leaves it empty, `top_k` and
+/// `context_budget_tokens` only when absent, and each binding keeps its own
+/// `min_score` unless it is `None`.
+pub fn apply_retrieval_profile_defaults(
+    request: &mut sdkwork_knowledgebase_contract::rag::KnowledgeRetrievalRequest,
+    profile: &sdkwork_knowledgebase_contract::rag::KnowledgeRetrievalProfile,
+) {
+    if request.methods.is_empty() {
+        request.methods = sdkwork_knowledgebase_agent_provider::retrieval_methods_for_strategy(
+            &profile.strategy,
+        );
+    }
+    if request.top_k.is_none() {
+        request.top_k = Some(profile.top_k);
+    }
+    if request.context_budget_tokens.is_none() {
+        request.context_budget_tokens = Some(profile.context_budget_tokens);
+    }
+    if let Some(min_score) = profile.min_score {
+        for binding in &mut request.bindings {
+            if binding.min_score.is_none() {
+                binding.min_score = Some(min_score);
+            }
+        }
+    }
+}
+
+fn lexical_tokens(text: &str) -> Vec<String> {
+    let lower = text.to_lowercase();
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let push_current = |current: &mut String, tokens: &mut Vec<String>| {
+        if current.is_empty() {
+            return;
+        }
+        let chars: Vec<char> = current.chars().collect();
+        if chars.iter().any(|ch| !ch.is_ascii()) && chars.len() > 1 {
+            // CJK runs have no word separators: use character bigrams.
+            for window in chars.windows(2) {
+                tokens.push(window.iter().collect());
+            }
+        } else {
+            tokens.push(current.clone());
+        }
+        current.clear();
+    };
+    for ch in lower.chars() {
+        if ch.is_alphanumeric() {
+            current.push(ch);
+        } else {
+            push_current(&mut current, &mut tokens);
+        }
+    }
+    push_current(&mut current, &mut tokens);
+    tokens
+}
+
+/// Deterministic lexical rerank over already retrieved fragments.
+///
+/// Orders candidates by the fraction of distinct query terms that appear in
+/// each fragment's content. It never drops a hit and keeps the backend order
+/// for equal overlap (stable sort). `rank` is renumbered from 1.
+pub fn rerank_context_fragments_by_query_overlap(
+    query: &str,
+    hits: &mut [sdkwork_knowledgebase_contract::rag::KnowledgeContextFragment],
+) {
+    use std::collections::BTreeSet;
+    let query_tokens: BTreeSet<String> = lexical_tokens(query).into_iter().collect();
+    if query_tokens.is_empty() || hits.is_empty() {
+        return;
+    }
+    let mut scored: Vec<(usize, f64)> = hits
+        .iter()
+        .enumerate()
+        .map(|(index, hit)| {
+            let content_tokens: BTreeSet<String> = lexical_tokens(&hit.content).into_iter().collect();
+            let overlap = query_tokens.intersection(&content_tokens).count() as f64
+                / query_tokens.len() as f64;
+            (index, overlap)
+        })
+        .collect();
+    scored.sort_by(|left, right| {
+        right
+            .1
+            .partial_cmp(&left.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(left.0.cmp(&right.0))
+    });
+    let original = hits.to_vec();
+    for (position, (source_index, _)) in scored.into_iter().enumerate() {
+        let mut hit = original[source_index].clone();
+        hit.rank = (position + 1) as u32;
+        hits[position] = hit;
+    }
+}
+
+#[cfg(test)]
+mod retrieval_profile_defaults_tests {
+    use sdkwork_knowledgebase_contract::rag::{
+        KnowledgeContextFragment, KnowledgeRetrievalBinding, KnowledgeRetrievalMethod,
+        KnowledgeRetrievalProfile, KnowledgeRetrievalRequest,
+    };
+
+    fn profile() -> KnowledgeRetrievalProfile {
+        KnowledgeRetrievalProfile {
+            retrieval_profile_id: 7,
+            tenant_id: 11,
+            name: "hybrid support".to_owned(),
+            strategy: "hybrid".to_owned(),
+            top_k: 5,
+            min_score: Some(0.4),
+            rerank_enabled: true,
+            context_budget_tokens: 1500,
+            status: "active".to_owned(),
+        }
+    }
+
+    fn binding() -> KnowledgeRetrievalBinding {
+        KnowledgeRetrievalBinding {
+            space_id: 42,
+            source_filter: None,
+            document_filter: None,
+            priority: 1,
+            top_k: None,
+            min_score: None,
+        }
+    }
+
+    fn fragment(index: u64, content: &str) -> KnowledgeContextFragment {
+        KnowledgeContextFragment {
+            chunk_id: index,
+            document_id: index,
+            document_version_id: None,
+            space_id: 42,
+            title: format!("doc {index}"),
+            content: content.to_owned(),
+            score: Some(0.5),
+            rank: index as u32,
+            token_count: None,
+            retrieval_method: KnowledgeRetrievalMethod::Keyword,
+            citation: None,
+        }
+    }
+
+    #[test]
+    fn profile_defaults_fill_only_omitted_request_fields() {
+        let mut request = KnowledgeRetrievalRequest {
+            tenant_id: 11,
+            actor_id: None,
+            query: "refund policy".to_owned(),
+            retrieval_profile_id: Some(7),
+            bindings: vec![binding()],
+            methods: vec![],
+            top_k: None,
+            include_citations: true,
+            include_trace: true,
+            context_budget_tokens: None,
+            metadata: vec![],
+        };
+        super::apply_retrieval_profile_defaults(&mut request, &profile());
+        assert!(!request.methods.is_empty());
+        assert_eq!(request.top_k, Some(5));
+        assert_eq!(request.context_budget_tokens, Some(1500));
+        assert_eq!(request.bindings[0].min_score, Some(0.4));
+
+        let mut explicit = request.clone();
+        explicit.methods = vec![KnowledgeRetrievalMethod::Keyword];
+        explicit.top_k = Some(2);
+        explicit.context_budget_tokens = Some(300);
+        explicit.bindings[0].min_score = Some(0.9);
+        super::apply_retrieval_profile_defaults(&mut explicit, &profile());
+        assert_eq!(explicit.methods, vec![KnowledgeRetrievalMethod::Keyword]);
+        assert_eq!(explicit.top_k, Some(2));
+        assert_eq!(explicit.context_budget_tokens, Some(300));
+        assert_eq!(explicit.bindings[0].min_score, Some(0.9));
+    }
+
+    #[test]
+    fn lexical_rerank_orders_by_query_overlap_without_dropping_hits() {
+        let mut hits = vec![
+            fragment(1, "holiday calendar for the office"),
+            fragment(2, "refund policy: refunds are processed in seven days"),
+            fragment(3, "refund policy overview"),
+        ];
+        super::rerank_context_fragments_by_query_overlap("refund policy", &mut hits);
+        assert_eq!(hits.len(), 3);
+        assert_eq!(hits[0].chunk_id, 2);
+        assert_eq!(hits[1].chunk_id, 3);
+        assert_eq!(hits[2].chunk_id, 1);
+        assert_eq!(hits.iter().map(|hit| hit.rank).collect::<Vec<_>>(), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn lexical_rerank_keeps_backend_order_when_query_has_no_tokens() {
+        let mut hits = vec![fragment(1, "alpha"), fragment(2, "beta")];
+        super::rerank_context_fragments_by_query_overlap("   ", &mut hits);
+        assert_eq!(hits.iter().map(|hit| hit.chunk_id).collect::<Vec<_>>(), vec![1, 2]);
+    }
+}

@@ -229,3 +229,40 @@ Recommended next iteration:
 3. Add mock tests: profile defaults applied, request overrides win, rerank
    reorders within the top-k window without dropping cited sources, and the
    profile-tenant mismatch fails closed.
+
+## 10. Implemented Retrieval Enhancement
+
+`HostedRetrievalService::retrieve` (`crates/sdkwork-routes-knowledgebase-app-api/src/runtime.rs`)
+now resolves `retrieval_profile_id` before retrieval:
+
+- Profile defaults fill only omitted request fields: an empty `methods` list is
+  derived from `profile.strategy` via `retrieval_methods_for_strategy`; absent
+  `top_k` and `context_budget_tokens` take the profile values; each binding's
+  `min_score` is filled only when `None`. Explicit request values always win.
+- A missing profile maps to `404 retrieval_profile_not_found`; a profile from
+  another tenant fails closed with `403 retrieval_profile_tenant_mismatch`.
+- When `rerank_enabled` is true, the returned hits are re-ranked by a
+  deterministic lexical reranker (`rerank_context_fragments_by_query_overlap`):
+  query-term overlap over fragment content (CJK character bigrams for
+  non-ASCII tokens), stable ordering for equal overlap, no hit dropped, `rank`
+  renumbered from 1. This is a deterministic fallback, not a learned
+  cross-encoder.
+- Helpers live in `crates/sdkwork-intelligence-knowledgebase-service/src/retrieval.rs`
+  with three unit tests (profile defaults + explicit overrides, rerank order and
+  no dropped hits, empty-query no-op).
+
+Verification:
+
+- `cargo test -p sdkwork-intelligence-knowledgebase-service --lib retrieval_profile_defaults_tests` -> 3 passed
+- `cargo check -p sdkwork-routes-knowledgebase-app-api` -> passed
+- `cargo test -p sdkwork-routes-knowledgebase-app-api --test retrieval_routes` -> 5 passed
+
+Also repaired a pre-existing app-api compile blocker introduced before this
+round: `crates/sdkwork-routes-knowledgebase-app-api/src/lib.rs` was missing
+`mod hosted_provider;` and the `KnowledgeProviderAppService` re-export even
+though `hosted_provider.rs` and the port existed and were referenced by the
+runtime/open API wrappers.
+
+Known limits: the `create_context_pack` path does not yet apply profile defaults
+or the rerank stage, and the rerank is lexical (no model-provider-backed
+cross-encoder). Those remain follow-up work.
