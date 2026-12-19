@@ -1,8 +1,22 @@
 import { appApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { ChangeKnowledgeWikiSourceFileVisibilityRequest, ConsumeGroupKnowledgebaseLaunchTicketRequest, CreateKnowledgeDocumentRequest, CreateKnowledgeDocumentVersionRequest, CreateKnowledgeSpaceContextBindingRequest, CreateKnowledgeSpaceRequest, GrantKnowledgeSpaceMemberRequest, GroupKnowledgebaseLaunchTarget, IngestionJob, KnowledgeAgentBinding, KnowledgeAgentBindingRequest, KnowledgeAgentChatRequest, KnowledgeAgentChatResponse, KnowledgeAgentProfile, KnowledgeAgentProfileRequest, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeDriveImportRequest, KnowledgeDriveImportResult, KnowledgeGitImportRequest, KnowledgeGitImportResult, KnowledgeGitSyncRequest, KnowledgeGitSyncResult, KnowledgeIngestRequest, KnowledgeMarketCatalogItem, KnowledgeMarketSubscriptionRequest, KnowledgeMarketSubscriptionResult, KnowledgeMediaTaskRequest, KnowledgeMediaTaskResult, KnowledgeOkfBundleFile, KnowledgeOkfConceptRevisionList, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceContextBinding, KnowledgeSpaceMember, KnowledgeSpaceMemberSubjectType, KnowledgeSpaceScope, KnowledgeWechatApplet, KnowledgeWechatAppletList, KnowledgeWechatArticlesPreviewRequest, KnowledgeWechatArticlesPublishRequest, KnowledgeWechatFanTag, KnowledgeWechatOfficialAccount, KnowledgeWechatOfficialAccountList, KnowledgeWechatOperationResult, KnowledgeWechatReplaceAppletsRequest, KnowledgeWechatReplaceOfficialAccountsRequest, KnowledgeWikiPublication, KnowledgeWikiPublicationVersionCommandRequest, KnowledgeWikiSourceFile, KnowledgeWikiSourceFileCommandResult, KnowledgeWikiSourceFileVersionCommandRequest, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfConceptSummary, OkfConceptSummaryList, OkfConceptUpsertRequest, OkfContextPackRequest, OkfFileAnswerRequest, OkfIndexDocument, OkfLogDocument, OkfProfileDocument, OkfQualityRun, OkfQualityRunRequest, OkfQueryRequest, OkfQueryResult, PageInfo, PublishKnowledgeWikiSourceFileRequest, SdkWorkCommandData, UpdateKnowledgeSpaceContextBindingRequest, UpdateKnowledgeSpaceRequest } from '../types';
+import type { ChangeKnowledgeWikiSourceFileVisibilityRequest, ConsumeGroupKnowledgebaseLaunchTicketRequest, CreateKnowledgeDocumentRequest, CreateKnowledgeDocumentVersionRequest, CreateKnowledgeSpaceContextBindingRequest, CreateKnowledgeSpaceRequest, GrantKnowledgeSpaceMemberRequest, GroupKnowledgebaseLaunchTarget, IngestionJob, KnowledgeAgentBinding, KnowledgeAgentBindingRequest, KnowledgeAgentChatRequest, KnowledgeAgentChatResponse, KnowledgeAgentProfile, KnowledgeAgentProfileRequest, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeDriveImportRequest, KnowledgeDriveImportResult, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog, KnowledgeGitImportRequest, KnowledgeGitImportResult, KnowledgeGitSyncRequest, KnowledgeGitSyncResult, KnowledgeIngestRequest, KnowledgeMarketCatalogItem, KnowledgeMarketSubscriptionRequest, KnowledgeMarketSubscriptionResult, KnowledgeMediaTaskRequest, KnowledgeMediaTaskResult, KnowledgeOkfBundleFile, KnowledgeOkfConceptRevisionList, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceContextBinding, KnowledgeSpaceMember, KnowledgeSpaceMemberSubjectType, KnowledgeSpaceProviderSelection, KnowledgeSpaceScope, KnowledgeWechatApplet, KnowledgeWechatAppletList, KnowledgeWechatArticlesPreviewRequest, KnowledgeWechatArticlesPublishRequest, KnowledgeWechatFanTag, KnowledgeWechatOfficialAccount, KnowledgeWechatOfficialAccountList, KnowledgeWechatOperationResult, KnowledgeWechatReplaceAppletsRequest, KnowledgeWechatReplaceOfficialAccountsRequest, KnowledgeWikiPublication, KnowledgeWikiPublicationVersionCommandRequest, KnowledgeWikiSourceFile, KnowledgeWikiSourceFileCommandResult, KnowledgeWikiSourceFileVersionCommandRequest, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfConceptSummary, OkfConceptSummaryList, OkfConceptUpsertRequest, OkfContextPackRequest, OkfFileAnswerRequest, OkfIndexDocument, OkfLogDocument, OkfProfileDocument, OkfQualityRun, OkfQualityRunRequest, OkfQueryRequest, OkfQueryResult, PageInfo, PublishKnowledgeWikiSourceFileRequest, SdkWorkCommandData, UpdateKnowledgeSpaceContextBindingRequest, UpdateKnowledgeSpaceProviderRequest, UpdateKnowledgeSpaceRequest } from '../types';
 
+
+export class KnowledgeProviderCatalogApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List registered Provider implementations for space owners */
+  async retrieve(requestOptions?: ApiRequestOptions): Promise<KnowledgeEngineProviderCatalog> {
+    return this.client.request<KnowledgeEngineProviderCatalog>(appApiPath(`/knowledge/provider_catalog`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+}
 
 export interface KnowledgeWikiSourceFilesVisibilityUpdateParams {
   idempotencyKey: string;
@@ -859,6 +873,45 @@ export class KnowledgeDriveImportsApi {
   }
 }
 
+export class KnowledgeSpacesProviderApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Switch the Provider implementation of a knowledge space */
+  async update(spaceId: string, body: UpdateKnowledgeSpaceProviderRequest, requestOptions?: ApiRequestOptions): Promise<KnowledgeSpaceProviderSelection> {
+    return this.client.request<KnowledgeSpaceProviderSelection>(appApiPath(`/knowledge/spaces/${serializePathParameter(spaceId, { name: 'spaceId', style: 'simple', explode: false })}/provider`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export interface KnowledgeSpacesProviderBindingsListParams {
+  lifecycleState?: KnowledgeEngineProviderBindingState;
+  cursor?: string;
+  pageSize?: number;
+}
+
+export class KnowledgeSpacesProviderBindingsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List configured Provider bindings for a knowledge space */
+  async list(spaceId: string, params?: KnowledgeSpacesProviderBindingsListParams, requestOptions?: ApiRequestOptions): Promise<KnowledgeEngineProviderBindingPage> {
+    const query = buildQueryString([
+      { name: 'lifecycle_state', value: params?.lifecycleState, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<KnowledgeEngineProviderBindingPage>(appendQueryString(appApiPath(`/knowledge/spaces/${serializePathParameter(spaceId, { name: 'spaceId', style: 'simple', explode: false })}/provider_bindings`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+}
+
 export interface KnowledgeSpacesMembersListParams {
   cursor?: string;
   pageSize?: number;
@@ -967,12 +1020,16 @@ export class KnowledgeSpacesApi {
   public readonly browser: KnowledgeSpacesBrowserApi;
   public readonly contextBindings: KnowledgeSpacesContextBindingsApi;
   public readonly members: KnowledgeSpacesMembersApi;
+  public readonly providerBindings: KnowledgeSpacesProviderBindingsApi;
+  public readonly provider: KnowledgeSpacesProviderApi;
 
   constructor(client: HttpClient) {
     this.client = client;
     this.browser = new KnowledgeSpacesBrowserApi(client);
     this.contextBindings = new KnowledgeSpacesContextBindingsApi(client);
     this.members = new KnowledgeSpacesMembersApi(client);
+    this.providerBindings = new KnowledgeSpacesProviderBindingsApi(client);
+    this.provider = new KnowledgeSpacesProviderApi(client);
   }
 
 
@@ -1049,6 +1106,7 @@ export class KnowledgeApi {
   public readonly mediaTasks: KnowledgeMediaTasksApi;
   public readonly wikiPublications: KnowledgeWikiPublicationsApi;
   public readonly wikiSourceFiles: KnowledgeWikiSourceFilesApi;
+  public readonly providerCatalog: KnowledgeProviderCatalogApi;
 
   constructor(client: HttpClient) {
     this.groupLaunches = new KnowledgeGroupLaunchesApi(client);
@@ -1068,6 +1126,7 @@ export class KnowledgeApi {
     this.mediaTasks = new KnowledgeMediaTasksApi(client);
     this.wikiPublications = new KnowledgeWikiPublicationsApi(client);
     this.wikiSourceFiles = new KnowledgeWikiSourceFilesApi(client);
+    this.providerCatalog = new KnowledgeProviderCatalogApi(client);
   }
 
 }

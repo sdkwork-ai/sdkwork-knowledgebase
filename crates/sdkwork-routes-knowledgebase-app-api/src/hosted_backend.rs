@@ -1628,6 +1628,16 @@ impl KnowledgeBackendApi for HostedBackendApi {
         context: &KnowledgeBackendRequestContext,
         mut request: CreateKnowledgeSpaceRequest,
     ) -> BackendApiResult<KnowledgeSpace> {
+        if request.knowledge_mode.is_none() {
+            let execution_context = self.provider_execution_context(context, None)?;
+            let provider_default = self
+                .runtime
+                .knowledge_engine_provider_binding_service()
+                .get_provider_default(&execution_context)
+                .await
+                .map_err(|error| map_api_error(error.into()))?;
+            request.knowledge_mode = Some(provider_default.knowledge_mode);
+        }
         // The authenticated backend operator is the creator and owner of
         // the new space; a body-supplied owner subject is never trusted
         // on the administration surface.

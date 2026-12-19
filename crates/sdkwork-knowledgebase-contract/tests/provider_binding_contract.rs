@@ -2,12 +2,12 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineCapability, KnowledgeEngineDescriptor,
 };
 use sdkwork_knowledgebase_contract::provider_binding::{
-    KnowledgeEngineDataScope, KnowledgeEngineExecutionContext, KnowledgeEngineProviderBindingState,
-    KnowledgeEngineProviderBinding, KnowledgeEngineProviderCatalog,
-    KnowledgeEngineProviderCredentialReference,
-    KnowledgeEngineProviderCredentialRotationState, KnowledgeEngineProviderDefault,
-    KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationState,
-    UpdateKnowledgeEngineProviderDefaultRequest,
+    KnowledgeEngineDataScope, KnowledgeEngineExecutionContext, KnowledgeEngineProviderBinding,
+    KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog,
+    KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialRotationState,
+    KnowledgeEngineProviderDefault, KnowledgeEngineProviderMigrationOperation,
+    KnowledgeEngineProviderMigrationState, KnowledgeSpaceProviderSelection,
+    UpdateKnowledgeEngineProviderDefaultRequest, UpdateKnowledgeSpaceProviderRequest,
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 
@@ -113,6 +113,32 @@ fn provider_migration_read_model_uses_string_int64_and_hides_worker_state() {
     for internal_field in ["checkpoint", "claimOwner", "claimToken", "leaseExpiresAt"] {
         assert!(value.get(internal_field).is_none());
     }
+}
+
+#[test]
+fn space_provider_switch_request_and_selection_use_string_ids_and_stable_modes() {
+    let request: UpdateKnowledgeSpaceProviderRequest = serde_json::from_value(serde_json::json!({
+        "implementationId": "engine.knowledge.external.ragflow",
+        "bindingId": "7",
+        "expectedBindingVersion": "3"
+    }))
+    .expect("space provider switch request");
+    assert_eq!(request.binding_id, Some(7));
+    assert_eq!(request.expected_binding_version, Some(3));
+
+    let selection = KnowledgeSpaceProviderSelection {
+        space_id: 42,
+        knowledge_mode: KnowledgeAgentKnowledgeMode::External,
+        implementation_id: "engine.knowledge.external.ragflow".to_string(),
+        display_name: "RAGFlow".to_string(),
+        binding: None,
+        capabilities: vec![KnowledgeEngineCapability::Search],
+    };
+    let value = serde_json::to_value(&selection).expect("space provider selection JSON");
+    assert_eq!(value["spaceId"], "42");
+    assert_eq!(value["knowledgeMode"], "external");
+    assert_eq!(value["binding"], serde_json::Value::Null);
+    assert_eq!(value["capabilities"], serde_json::json!(["search"]));
 }
 
 #[test]

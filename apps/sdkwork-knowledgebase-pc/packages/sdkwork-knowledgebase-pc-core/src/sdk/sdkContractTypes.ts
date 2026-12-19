@@ -12,7 +12,13 @@ export type {
   KnowledgeBrowserNode,
   KnowledgeBrowserView,
   KnowledgeDocumentContent,
+  KnowledgeEngineCapability,
+  KnowledgeEngineDescriptor,
+  KnowledgeEngineProviderBinding,
+  KnowledgeEngineProviderBindingState,
+  KnowledgeEngineProviderCatalog,
   KnowledgeSpaceContextBinding,
+  KnowledgeSpaceProviderSelection,
   KnowledgeSpaceMember,
   KnowledgeSpaceMemberRole,
   KnowledgeWechatApplet,
@@ -30,6 +36,7 @@ export type {
   KnowledgeWikiUpdatePolicy,
   KnowledgeWikiVisibility,
   SdkworkKnowledgebaseAppClient,
+  UpdateKnowledgeSpaceProviderRequest,
 } from '@sdkwork/knowledgebase-app-sdk';
 
 export type {

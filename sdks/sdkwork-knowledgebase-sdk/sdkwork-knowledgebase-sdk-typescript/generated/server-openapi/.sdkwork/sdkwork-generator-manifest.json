@@ -44,7 +44,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "ba84e1ae94118098550e49f72985883625bfb9a8f4f81d7108436832149a3e3f"
+      "sha256": "46822728aec4d8a8b58381abadb69f39025966e01da697631e30cb54695fa8a4"
     },
     {
       "path": "sdkwork-sdk.json",
@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "aae0224c64633c1434d28eab34afb3afbe284a3a322c464ff44e58fde79e3dba"
+      "sha256": "c30aa20aec6b61e0b323416bf114a913cad00d1f60503da5d9f07952a0ce5aca"
     },
     {
       "path": "src/api/paths.ts",
@@ -95,6 +95,10 @@
       "sha256": "3dab9f701ff2ab14e5f2d3feb17833649056b43029ceb2da7c912bb0c746d177"
     },
     {
+      "path": "src/types/documents-content-list-response.ts",
+      "sha256": "0554eca43336921f33e4bc7489e72755bf43b620c3cc66f40d990c85d1e5f2f0"
+    },
+    {
       "path": "src/types/documents-list-response.ts",
       "sha256": "ac17df094b863bd1a123646a4b169dd2df9d12ce28615e88b5a6f5699c9f7a50"
     },
@@ -103,12 +107,16 @@
       "sha256": "44b2d40900b3509057bf3097f3b2a91da751bf245e967e20e0daa4b68a83b362"
     },
     {
+      "path": "src/types/documents-versions-list-response.ts",
+      "sha256": "f896f821f7e683cef40c7947c31dd225aa8a869e95380aafe410cd2a39005e65"
+    },
+    {
       "path": "src/types/field-error.ts",
       "sha256": "df70e331e6bff0817bc35428286fa8de5d7274ab83a6c60d7184759bf680a088"
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "c875ed4f35bf8ef800d970e57d731995ac9153ce6c7b461876a7523b8eaeac23"
+      "sha256": "c2277ad4eb38ce5d270b15b1422b49f4ec3845e007c7988837f03f08c2262922"
     },
     {
       "path": "src/types/ingestion-job-state.ts",
@@ -125,6 +133,10 @@
     {
       "path": "src/types/ingests-retrieve-response.ts",
       "sha256": "ed0667c3d0ac53f0db2dfd805449bf5084ccd3b740db5550c2a6f7857088fd78"
+    },
+    {
+      "path": "src/types/knowledge-agent-knowledge-mode.ts",
+      "sha256": "e65026acfad866e5865c1d74690b9d00cb3cf4cdb72d40ee66199123a971399d"
     },
     {
       "path": "src/types/knowledge-browser-list-data.ts",
@@ -163,6 +175,10 @@
       "sha256": "2ce9c7948a6cdcf5811f3a99a45f909354f9ab23dc08caad122cacaffb06cdd5"
     },
     {
+      "path": "src/types/knowledge-document-content.ts",
+      "sha256": "842f0f7811106dfa2e694a1e776147ced688d240a87bb22de36b047f0477db31"
+    },
+    {
       "path": "src/types/knowledge-document-state.ts",
       "sha256": "02239f70ad755205f2a343b45d606e7c28167f189045acdf1fedbb5406fa09f7"
     },
@@ -171,12 +187,44 @@
       "sha256": "a8228b88cebc028e1c3dc23290e9068b7c1a6612a443db3f4dedb27088d83575"
     },
     {
+      "path": "src/types/knowledge-document-version.ts",
+      "sha256": "8957e60ac0c87d04d40367a4d7106a3bb418e7cf5a7c13c45213fb81e133a8ba"
+    },
+    {
       "path": "src/types/knowledge-document-visibility.ts",
       "sha256": "f46ab2ee8ff055f34da5ca02a2fa8fd42c765dc1fbbc4080ba71b293bcb9dee4"
     },
     {
       "path": "src/types/knowledge-document.ts",
       "sha256": "a9bce88f97c3a1fda3ea6d9b0abba941ac4f697ca33e2cd743d2438c6ad26ebf"
+    },
+    {
+      "path": "src/types/knowledge-engine-capability.ts",
+      "sha256": "8e66180fb678d2b06d8c2fee4857d5c04a3df1cf79d1e5ec427745ebd90ae3db"
+    },
+    {
+      "path": "src/types/knowledge-engine-descriptor.ts",
+      "sha256": "134124f0be4500417a604ec0a0226921c1352cde8b7b7a5a41f1698910bb2efc"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-binding-page.ts",
+      "sha256": "3214b132b3e1a7d789afc864d67c1768ea695c73a9e931a9f5fc569269f5ac55"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-binding-state.ts",
+      "sha256": "8dfb67a143537b23ce6562161228cc80c553efcfe3f196d44ce7b20cf3c294a3"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-binding.ts",
+      "sha256": "32e24545b76ab1ee4b0343810590f0caa8782b5d4996a8c1e62371ba182924de"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-catalog.ts",
+      "sha256": "c1d9188a1ab70eae2510e1268d88a34162ef4e1e7895bcd13c535d7077381d87"
+    },
+    {
+      "path": "src/types/knowledge-engine-provider-error-category.ts",
+      "sha256": "fa580bf4b22a1c9ce613d97df5528476037741d229a1c3400a1a87d621d2dba6"
     },
     {
       "path": "src/types/knowledge-filter.ts",
@@ -211,12 +259,32 @@
       "sha256": "56cd366ec7c15688fbb4fc20a4e526ce018c761428fa30190af469a8b303c4f5"
     },
     {
+      "path": "src/types/knowledge-space-provider-selection.ts",
+      "sha256": "5743a181a7dc30e173e9da612b28677bb9b472ba86d5bf7fbff006035baa6a25"
+    },
+    {
+      "path": "src/types/knowledge-space-scope.ts",
+      "sha256": "eeacca0db72a90912c497d396e919160eff845f2de3ce3d88efce92e6a0f6d61"
+    },
+    {
+      "path": "src/types/knowledge-space-status.ts",
+      "sha256": "dcf47705695bba86adf920d1ab9382356068492321b14062e97d0a014d276e32"
+    },
+    {
+      "path": "src/types/knowledge-space.ts",
+      "sha256": "10ae9fb0d1da516b79f4925a3fa9e5f408dbec1a9ed8a68ee9d67674ca3853eb"
+    },
+    {
       "path": "src/types/page-info.ts",
       "sha256": "0bf2b44313bc24851eb9ffb6063c1b9eb043e1e5721c8ace8882a3cfa21c932a"
     },
     {
       "path": "src/types/problem-detail.ts",
       "sha256": "deca621176487754cbfa2012aa3eab046131ced5829ddf7cff64de692f8bcb0e"
+    },
+    {
+      "path": "src/types/provider-catalog-retrieve-response.ts",
+      "sha256": "78d010455e1f52384a1d97168b0308e2caca890882f5c8e9343d967c6b48c22f"
     },
     {
       "path": "src/types/retrievals-create-response201.ts",
@@ -237,6 +305,26 @@
     {
       "path": "src/types/spaces-browser-list-response.ts",
       "sha256": "61a130d384ab11700c6e45c26901380a85aea17657e92f1dca46355488bae6c5"
+    },
+    {
+      "path": "src/types/spaces-list-response.ts",
+      "sha256": "1be88145bbcb291f408346424ac08445245969e0fa24af15525fe09c76d84556"
+    },
+    {
+      "path": "src/types/spaces-provider-bindings-list-response.ts",
+      "sha256": "40ecf950c07f3575c495fd99b70a717ba550695a18458a0d5d0eeb88c98db691"
+    },
+    {
+      "path": "src/types/spaces-provider-update-response.ts",
+      "sha256": "077e0b8c5e9061fc644ab9648eb5db8218f509c0f09ef49a091abacb209714b4"
+    },
+    {
+      "path": "src/types/spaces-retrieve-response.ts",
+      "sha256": "dc20b0dca600a608eb7def55ba276f62418bebf6cc88420662af79210bfdb71f"
+    },
+    {
+      "path": "src/types/update-knowledge-space-provider-request.ts",
+      "sha256": "b8aa5bc8cf3f3a49153b3c23516542770f065cb085204f02e6d621846965e27b"
     },
     {
       "path": "tsconfig.json",

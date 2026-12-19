@@ -1,8 +1,14 @@
 use async_trait::async_trait;
+use sdkwork_knowledgebase_contract::provider_binding::{
+    KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingState,
+    KnowledgeEngineProviderCatalog, KnowledgeSpaceProviderSelection,
+    UpdateKnowledgeSpaceProviderRequest,
+};
 use sdkwork_knowledgebase_contract::{
     IngestionJob, KnowledgeBrowserListData, KnowledgeContextPack, KnowledgeContextPackRequest,
-    KnowledgeDocument, KnowledgeDocumentContent, KnowledgeIngestRequest, KnowledgeRetrievalRequest,
-    KnowledgeRetrievalResult, KnowledgeSpace, ListKnowledgeBrowserRequest,
+    KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeIngestRequest,
+    KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceScope,
+    ListKnowledgeBrowserRequest,
 };
 use sdkwork_knowledgebase_mcp_service::KnowledgeMcpBackend;
 use sdkwork_utils_rust::SdkWorkPageData;
@@ -35,8 +41,27 @@ pub trait KnowledgeOpenApi: Send + Sync + 'static {
         _context: KnowledgeOpenApiRequestContext,
         _cursor: Option<String>,
         _page_size: Option<u32>,
+        _scope: Option<KnowledgeSpaceScope>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(ApiError::unsupported_operation("spaces.list"))
+    }
+
+    async fn retrieve_space(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+        _space_id: u64,
+    ) -> ApiResult<KnowledgeSpace> {
+        Err(ApiError::unsupported_operation("spaces.retrieve"))
+    }
+
+    async fn list_document_versions(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+        _document_id: u64,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeDocumentVersion>> {
+        Err(ApiError::unsupported_operation("documents.versions.list"))
     }
 
     async fn retrieve_document_content(
@@ -44,9 +69,36 @@ pub trait KnowledgeOpenApi: Send + Sync + 'static {
         _context: KnowledgeOpenApiRequestContext,
         _document_id: u64,
     ) -> ApiResult<KnowledgeDocumentContent> {
+        Err(ApiError::unsupported_operation("documents.content.list"))
+    }
+
+    async fn retrieve_provider_catalog(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+    ) -> ApiResult<KnowledgeEngineProviderCatalog> {
+        Err(ApiError::unsupported_operation("providerCatalog.retrieve"))
+    }
+
+    async fn list_space_provider_bindings(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+        _space_id: u64,
+        _lifecycle_state: Option<KnowledgeEngineProviderBindingState>,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeEngineProviderBinding>> {
         Err(ApiError::unsupported_operation(
-            "documents.content.retrieve",
+            "spaces.providerBindings.list",
         ))
+    }
+
+    async fn switch_space_provider(
+        &self,
+        _context: KnowledgeOpenApiRequestContext,
+        _space_id: u64,
+        _request: UpdateKnowledgeSpaceProviderRequest,
+    ) -> ApiResult<KnowledgeSpaceProviderSelection> {
+        Err(ApiError::unsupported_operation("spaces.provider.update"))
     }
 
     async fn create_retrieval(

@@ -220,6 +220,52 @@ pub struct UpdateKnowledgeEngineProviderDefaultRequest {
     pub expected_version: u64,
 }
 
+/// Switches one knowledge space to another registered Provider implementation.
+///
+/// The caller selects a Provider implementation; for an external Provider it
+/// may also name one already-tested binding of that implementation. This
+/// operation only switches between configured implementations and never
+/// creates or reveals credentials.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateKnowledgeSpaceProviderRequest {
+    pub implementation_id: String,
+    #[serde(
+        default,
+        serialize_with = "serialize_option_u64_as_string",
+        deserialize_with = "deserialize_option_u64_from_string_or_number"
+    )]
+    pub binding_id: Option<u64>,
+    #[serde(
+        default,
+        serialize_with = "serialize_option_u64_as_string",
+        deserialize_with = "deserialize_option_u64_from_string_or_number"
+    )]
+    pub expected_binding_version: Option<u64>,
+}
+
+/// Effective Provider selection for one knowledge space after a switch.
+///
+/// Native modes carry no binding. External modes return the active binding so
+/// callers can observe its tested capabilities and version without exposing
+/// credentials.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KnowledgeSpaceProviderSelection {
+    #[serde(
+        serialize_with = "serialize_u64_as_string",
+        deserialize_with = "deserialize_u64_from_string_or_number"
+    )]
+    pub space_id: u64,
+    pub knowledge_mode: KnowledgeAgentKnowledgeMode,
+    pub implementation_id: String,
+    pub display_name: String,
+    #[serde(default)]
+    pub binding: Option<KnowledgeEngineProviderBinding>,
+    #[serde(default)]
+    pub capabilities: Vec<KnowledgeEngineCapability>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KnowledgeEngineProviderCredentialRotationState {

@@ -59,7 +59,7 @@ impl KnowledgeMcpBackend for HostedKnowledgeMcpBackend {
         page_size: Option<u32>,
     ) -> Result<SdkWorkPageData<KnowledgeSpace>, KnowledgeMcpBackendError> {
         self.api
-            .list_spaces(Self::open_context(context), cursor, page_size)
+            .list_spaces(Self::open_context(context), cursor, page_size, None)
             .await
             .map_err(Self::map_error)
     }

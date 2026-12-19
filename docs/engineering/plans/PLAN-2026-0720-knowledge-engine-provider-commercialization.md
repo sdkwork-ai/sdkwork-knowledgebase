@@ -429,3 +429,123 @@ documentation claiming more than the evidence proves.
   descriptor capabilities, explicit `list_documents` unsupported behavior, and
   explicit `sync_sources` unsupported behavior. Existing per-provider Wiremock
   tests continue to cover health, search, and read.
+
+## 2026-12-18 Provider Regression Closure
+
+- Re-derived the Provider certification execution-plan expectation from the
+  manifest's passed contract entries (14 executable providers) instead of the
+  stale hard-coded count (10). Removed production source-hygiene wording that
+  described unavailable behavior as unfinished implementation.
+- Moved the SDK-facing Provider administration transport and cursor/version
+  contracts into the new `sdkwork-knowledgebase-pc-admin-provider-commons`
+  package. The shared `sdkwork-knowledgebase-pc-admin-provider-ui` feature
+  package now consumes that commons port, satisfying the frontend composition
+  boundary while keeping the generated backend SDK isolated behind one owner.
+  Knowledgebase and CloudRouter workspaces and lockfiles declare and link the
+  commons package consistently.
+- Added the shared `sdkwork_utils_rust::is_blank` helper to the Alibaba,
+  Volcengine, Tencent Cloud, and Huawei Cloud adapters and covered their
+  existing contract tests.
+- CloudRouter now remounts the shared Provider workspace when the storage-center
+  menu switches between the default-Provider and Provider-management entries,
+  clears a stale default credential when the selected implementation changes,
+  and carries `VITE_SDKWORK_KNOWLEDGEBASE_BACKEND_API_BASE_URL` through the
+  browser environment contract and client-env materialization.
+
+Verified during this pass:
+
+- `cargo test -p sdkwork-knowledgebase-contract knowledge_engine` passed.
+- `cargo test -p sdkwork-intelligence-knowledgebase-service knowledge_engine` passed.
+- `cargo test -p sdkwork-knowledgebase-engine-aliyun -p sdkwork-knowledgebase-engine-volcengine -p sdkwork-knowledgebase-engine-tencentcloud -p sdkwork-knowledgebase-engine-huaweicloud` passed (all four contract suites).
+- `pnpm check:provider-certification`, `pnpm check:knowledge-engine-spi`,
+  `pnpm check:external-engine-catalog`, `pnpm check:utils-integration`,
+  `pnpm check:source-hygiene`, and the API operation, envelope, and pagination
+  validators passed.
+- Provider admin Vitest passed (`8/8`); CloudRouter storage-center Vitest
+  passed (`30/30`); CloudRouter sidebar runtime passed (`12/12`); browser env
+  contract tests passed (`21/21`); CloudRouter application env check passed
+  (`68/68`). Frozen-lockfile installs passed in both workspaces.
+- Remaining repository-wide failures are pre-existing and outside this
+  Provider change: Knowledgebase architecture alignment reports unchanged
+  `etc/topology` profile naming, PC hygiene reports missing runtime-env
+  examples, app composition reports the WeChat cropper raw-HTTP files and
+  pnpm workspace catalog drift, and CloudRouter app composition reports
+  missing unrelated consumer overlays and edge env declarations.
+
+## 2026-12-18 App And Open API Provider Switching
+
+- Added the shared `UpdateKnowledgeSpaceProviderRequest` and
+  `KnowledgeSpaceProviderSelection` contracts. A switch accepts a registered
+  implementation, an optional `bindingId`, and an optional optimistic
+  `expectedBindingVersion`; the response reports the effective knowledge mode,
+  implementation descriptor identity, capabilities, and the active external
+  binding's safe read model.
+- App API now exposes `providerCatalog.retrieve`,
+  `spaces.providerBindings.list`, and `spaces.provider.update`. Reading uses
+  space Reader ACL and switching uses space Owner ACL through the existing
+  Drive-backed access check; no platform-wide permission is required. The
+  app API never accepts or creates credential material.
+- Open API projects the same three operations under `/knowledge/v3/api` and
+  requires the exact `knowledge.platform.manage` scope on the route manifest
+  plus an attributable actor. The hosted adapter rechecks the scope before
+  calling Provider services.
+- Provider services gained space-actor methods
+  (`registered_provider_catalog_for_actor`, `list_bindings_for_actor`,
+  `get_binding_for_actor`, `activate_binding_for_actor`) that enforce
+  `data_scope.allowed_space_ids` without granting credential management rights.
+  Switching to external activates an already-tested health/search binding and
+  then updates the space mode; switching to native OKF initializes the standard
+  bundle when missing; native RAG switches directly.
+- Open API additionally projects the existing `spaces.list` and
+  `documents.content.list` capabilities so external integrations can discover
+  spaces and read extracted document content without app-session access.
+- Open API also projects `spaces.retrieve` and `documents.versions.list`, so a
+  caller can read one space and the version history behind a document.
+- Restored the missing `spaces.list` entry in the app route manifest; the app
+  manifest now matches all 79 OpenAPI operations and the HTTP route manifest.
+- The authored OpenAPI alignment now generates Provider schemas and the three
+  app operations, and the open-api materializer projects them with
+  `knowledge.platform.manage`. The app SDK now has 79 operations and the open
+  SDK 16; both TypeScript SDKs and the app Rust SDK were regenerated through
+  `tools/knowledgebase_sdk_generate.mjs`.
+- `CreateKnowledgeSpaceRequest.knowledgeMode` is now optional at the contract
+  level: when omitted, the app and backend creation paths resolve the
+  tenant/organization default Provider and initialize the space with that
+  Provider's knowledge mode. An explicit mode still overrides the default.
+  OpenAPI carries the same behavior in the request field description.
+
+Verification during this pass:
+
+- Contract tests (`8/8`) cover string-int64 request/response round-trips for the
+  new selection contract; Provider service tests (`3/3`) cover space-scoped
+  actor authorization without platform permission.
+- Space contract tests (`5/5`) cover omitted versus explicit initial
+  `knowledgeMode`; space-initialization tests (`9/9`) pass with the optional
+  mode and backend/app default-provider resolution compiled.
+- New app route tests (`2/2`) cover catalog, binding-list envelopes, and the
+  `spaces.provider.update` request/response; open route tests (`18/18`) cover
+  the new manifest entries and exact platform-management permission.
+- `pnpm api:materialize:check`, app/open SDK drift checks, API operation-pattern,
+  response-envelope, and pagination validators all pass.
+- Generated app and open TypeScript SDK publish checks/builds pass; the
+  generated app Rust SDK passes `cargo check` in the WSL toolchain (the Windows
+  generator wrapper cannot invoke cargo without the WSL toolchain path).
+
+## 2026-12-18 RAG And Agent Integration Regression
+
+- Added `tests/rag_embedding_pipeline.rs` in
+  `sdkwork-intelligence-knowledgebase-service`: post-ingest embedding writes
+  one vector per chunk through the CloudRouter embeddings contract;
+  invalid zero identifiers never call the provider; hybrid retrieval embeds
+  the query; keyword retrieval skips embedding.
+- Verified the RAG chain end to end across service tests (retrieval, context
+  packs, traces, ingest pipeline, native OKF/RAG engines, space mode resolver)
+  and agent integration surfaces (Agent Kernel provider in this repository,
+  MCP server, `sdkwork-agents-knowledgebase-bridge`, App retrieval/agent routes,
+  Open API retrieval/context-pack routes).
+- Fixed `app_web_framework_routes.rs`: explicit dev posture for auth-fallback
+  tests and a matching ORGANIZATION access token for the auth-token context
+  test. The previous fixture paired an ORGANIZATION auth token with a TENANT
+  access token and was rejected by the current tenant-identity contract.
+- Full findings and reproducible commands are in
+  `docs/engineering/reviews/REVIEW-20261218-rag-agent-integration-regression.md`.

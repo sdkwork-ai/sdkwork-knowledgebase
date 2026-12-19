@@ -90,6 +90,24 @@ where
         context: &KnowledgeEngineExecutionContext,
     ) -> Result<KnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingServiceError> {
         validate_management_context(context, None)?;
+        self.load_provider_default(context).await
+    }
+
+    /// Reads the tenant/organization Provider default for a newly created
+    /// space. The value is a preference, not a credential; no management
+    /// permission is required for an authenticated actor.
+    pub async fn get_provider_default_for_actor(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+    ) -> Result<KnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingServiceError> {
+        validate_actor_context(context, None)?;
+        self.load_provider_default(context).await
+    }
+
+    async fn load_provider_default(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+    ) -> Result<KnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingServiceError> {
         let stored = self
             .store
             .get_provider_default(provider_scope(context))
@@ -110,9 +128,23 @@ where
         context: &KnowledgeEngineExecutionContext,
     ) -> Result<KnowledgeEngineProviderCatalog, KnowledgeEngineProviderBindingServiceError> {
         validate_management_context(context, None)?;
+        Ok(self.build_provider_catalog())
+    }
+
+    /// Returns the registered Provider implementations to an authenticated
+    /// space actor without granting credential or binding management rights.
+    pub fn registered_provider_catalog_for_actor(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+    ) -> Result<KnowledgeEngineProviderCatalog, KnowledgeEngineProviderBindingServiceError> {
+        validate_actor_context(context, None)?;
+        Ok(self.build_provider_catalog())
+    }
+
+    fn build_provider_catalog(&self) -> KnowledgeEngineProviderCatalog {
         let mut providers = self.registry.list_registered();
         providers.sort_by(|left, right| left.implementation_id.cmp(&right.implementation_id));
-        Ok(KnowledgeEngineProviderCatalog { providers })
+        KnowledgeEngineProviderCatalog { providers }
     }
 
     /// Sets the Provider a new knowledge space or binding should start from.
@@ -284,6 +316,25 @@ where
         Ok(binding)
     }
 
+    /// Retrieves a binding for a caller already authorized for its space.
+    ///
+    /// Unlike management reads this applies no platform-wide permission; the
+    /// route layer must first prove space access and the execution context
+    /// must carry that space in its data scope.
+    pub async fn get_binding_for_actor(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        binding_id: u64,
+    ) -> Result<KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingServiceError> {
+        validate_actor_context(context, None)?;
+        let binding = self
+            .store
+            .get_binding(provider_scope(context), binding_id)
+            .await?;
+        require_space_scope(context, binding.space_id)?;
+        Ok(binding)
+    }
+
     pub async fn list_bindings(
         &self,
         context: &KnowledgeEngineExecutionContext,
@@ -296,6 +347,26 @@ where
             )
         })?;
         validate_management_context(context, Some(space_id))?;
+        self.store
+            .list_bindings(provider_scope(context), request)
+            .await
+            .map_err(Into::into)
+    }
+
+    /// Lists bindings of one space for a caller already authorized for that
+    /// space. Credential and platform-management permissions are not required.
+    pub async fn list_bindings_for_actor(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        request: ListKnowledgeEngineProviderBindingsRequest,
+    ) -> Result<KnowledgeEngineProviderBindingList, KnowledgeEngineProviderBindingServiceError>
+    {
+        let space_id = request.space_id.ok_or_else(|| {
+            KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+                "space_id is required for paginated Provider binding lists".to_string(),
+            )
+        })?;
+        validate_actor_context(context, Some(space_id))?;
         self.store
             .list_bindings(provider_scope(context), request)
             .await
@@ -521,6 +592,30 @@ where
     ) -> Result<KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingServiceError> {
         let binding = self.get_binding(context, binding_id).await?;
         validate_management_context(context, Some(binding.space_id))?;
+        self.activate_binding_validated(context, &binding, expected_version)
+            .await
+    }
+
+    /// Activates a tested binding for a caller already authorized for the
+    /// binding's space. Used by app/open Provider switching; the management
+    /// variant above remains the platform-admin authority.
+    pub async fn activate_binding_for_actor(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        binding_id: u64,
+        expected_version: u64,
+    ) -> Result<KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingServiceError> {
+        let binding = self.get_binding_for_actor(context, binding_id).await?;
+        self.activate_binding_validated(context, &binding, expected_version)
+            .await
+    }
+
+    async fn activate_binding_validated(
+        &self,
+        context: &KnowledgeEngineExecutionContext,
+        binding: &KnowledgeEngineProviderBinding,
+        expected_version: u64,
+    ) -> Result<KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingServiceError> {
         if !binding
             .capability_snapshot
             .contains(&KnowledgeEngineCapability::Health)
@@ -538,7 +633,7 @@ where
         self.store
             .activate_binding(
                 provider_scope(context),
-                binding_id,
+                binding.id,
                 &context.actor_id,
                 expected_version,
             )
@@ -682,6 +777,48 @@ fn validate_management_context(
     Ok(())
 }
 
+/// Validates an authenticated actor that has already passed a space-level ACL
+/// check in the app/open route layer. No platform permission is granted here;
+/// the caller can only touch spaces present in `data_scope.allowed_space_ids`.
+fn validate_actor_context(
+    context: &KnowledgeEngineExecutionContext,
+    space_id: Option<u64>,
+) -> Result<(), KnowledgeEngineProviderBindingServiceError> {
+    if context.tenant_id == 0 {
+        return Err(
+            KnowledgeEngineProviderBindingServiceError::PermissionDenied(
+                "tenant scope is required".to_string(),
+            ),
+        );
+    }
+    if is_blank(Some(context.actor_id.as_str())) {
+        return Err(
+            KnowledgeEngineProviderBindingServiceError::PermissionDenied(
+                "authenticated actor is required".to_string(),
+            ),
+        );
+    }
+    if is_blank(Some(context.trace_id.as_str())) {
+        return Err(KnowledgeEngineProviderBindingServiceError::InvalidRequest(
+            "trace_id is required".to_string(),
+        ));
+    }
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| KnowledgeEngineProviderBindingServiceError::Internal(error.to_string()))?
+        .as_millis();
+    if u128::from(context.deadline_unix_ms) <= now_ms {
+        return Err(KnowledgeEngineProviderBindingServiceError::DeadlineExceeded);
+    }
+    if context.space_id != 0 {
+        require_space_scope(context, context.space_id)?;
+    }
+    if let Some(space_id) = space_id {
+        require_space_scope(context, space_id)?;
+    }
+    Ok(())
+}
+
 fn require_space_scope(
     context: &KnowledgeEngineExecutionContext,
     space_id: u64,
@@ -770,6 +907,19 @@ mod tests {
         assert!(matches!(
             validate_management_context(&context, Some(42)),
             Err(KnowledgeEngineProviderBindingServiceError::DeadlineExceeded)
+        ));
+    }
+
+    #[test]
+    fn actor_context_allows_space_scoped_switch_without_management_permission() {
+        let mut context = valid_context();
+        context.permission_scope.clear();
+        assert!(validate_actor_context(&context, Some(42)).is_ok());
+
+        context.data_scope.allowed_space_ids = vec![7];
+        assert!(matches!(
+            validate_actor_context(&context, Some(42)),
+            Err(KnowledgeEngineProviderBindingServiceError::PermissionDenied(_))
         ));
     }
 

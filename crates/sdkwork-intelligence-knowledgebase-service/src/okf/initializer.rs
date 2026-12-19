@@ -68,21 +68,27 @@ impl<'a> OkfBundleInitializerService<'a> {
         drive_space_id: &str,
         creator_id: u64,
     ) -> Result<(), OkfBundleInitializerServiceError> {
-        let Some(workspace) = self.drive_workspace else { return Ok(()); };
+        let Some(workspace) = self.drive_workspace else {
+            return Ok(());
+        };
         let request = crate::ports::knowledge_drive_workspace::EnsureKnowledgeDriveNodesRequest {
             drive_space_id: drive_space_id.to_string(),
-            nodes: vec![super::governance_drive::folder_drive_node(super::governance_drive::DRIVE_PERMISSION_ANCHOR_FOLDER)],
+            nodes: vec![super::governance_drive::folder_drive_node(
+                super::governance_drive::DRIVE_PERMISSION_ANCHOR_FOLDER,
+            )],
         };
         if let Some(actor) = workspace.actor_for_nodes(&request).await? {
             if creator_id == 0 || actor != creator_id.to_string() {
                 return Err(KnowledgeDriveWorkspaceError::Forbidden(
                     "material creator does not match the persisted Drive root scope".to_string(),
-                ).into());
+                )
+                .into());
             }
         } else if creator_id != 0 {
             return Err(KnowledgeDriveWorkspaceError::Forbidden(
                 "material creator cannot be verified without a Drive root scope".to_string(),
-            ).into());
+            )
+            .into());
         }
         workspace.ensure_nodes(request).await?;
         Ok(())

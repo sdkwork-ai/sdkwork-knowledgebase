@@ -97,7 +97,10 @@ function outageRecord(identity, reference, digest, rawTimeline) {
 test("Provider certification manifest is complete and secret-safe", async () => {
   const manifest = await loadProviderCertification(manifestPath);
   assert.deepEqual(await validateProviderCertification(manifest, workspaceRoot), []);
-  assert.equal(buildCertificationExecutionPlan(manifest).length, 10);
+  assert.equal(
+    buildCertificationExecutionPlan(manifest).length,
+    manifest.providers.filter((provider) => provider.contractCertification?.status === "passed").length,
+  );
 });
 
 test("Provider certification rejects shell injection and missing dimensions", async () => {

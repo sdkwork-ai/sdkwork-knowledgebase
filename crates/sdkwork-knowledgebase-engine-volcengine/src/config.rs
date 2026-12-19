@@ -1,6 +1,7 @@
 //! Volcengine VikingDB Knowledge Engine connector configuration.
 
 use sdkwork_knowledgebase_provider_runtime::env_flag;
+use sdkwork_utils_rust::is_blank;
 use zeroize::Zeroizing;
 
 pub const VOLCENGINE_BASE_URL_ENV: &str = "SDKWORK_KNOWLEDGEBASE_VOLCENGINE_BASE_URL";
@@ -32,7 +33,7 @@ impl VolcengineConnectorConfig {
             .unwrap_or_else(|| "default".to_string());
         let default_knowledge_base_id = std::env::var(VOLCENGINE_KNOWLEDGE_BASE_ID_ENV)
             .ok()
-            .filter(|value| !value.trim().is_empty());
+            .filter(|value| !is_blank(Some(value.as_str())));
         Some(Self {
             base_url,
             api_key: Zeroizing::new(String::new()),

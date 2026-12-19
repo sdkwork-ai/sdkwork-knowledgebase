@@ -49,8 +49,12 @@ Provider selection remains the existing Knowledgebase binding lifecycle:
    required.
 
 The app-api and open-api stay vendor-neutral. Callers continue to retrieve,
-ingest, and read through Knowledgebase semantics; only operational
-administration selects a concrete cloud provider through the backend binding.
+ingest, and read through Knowledgebase semantics. A space Owner on app-api, or
+an open-api credential holding the exact `knowledge.platform.manage` scope, can
+also discover registered implementations, list the space's configured
+bindings, and switch the space to another tested implementation. Credential
+creation, rotation, revocation, and raw binding administration remain on the
+backend-api authority.
 
 ## Drive-First Upload And Provider Synchronization
 

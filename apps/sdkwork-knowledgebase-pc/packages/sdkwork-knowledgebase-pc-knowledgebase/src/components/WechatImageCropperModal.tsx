@@ -8,24 +8,12 @@ import {
   estimateDataUrlDecodedBytes,
   type WechatCoverAspect,
 } from '../utils/wechatCover';
+import { loadCrossOriginBitmap } from '../utils/wechatImageBitmap';
 
 const COVER_ENCODE_FAILED =
   '封面图片无法转换为微信可用的格式，请改用本地上传的图片后重试。';
 const COVER_TOO_LARGE =
   '封面图片压缩后仍超过 1 MiB，请换一张尺寸更小的图片。';
-
-/**
- * Loads the cover through CORS so its pixels can be exported. Remote knowledge-base
- * images are cross-origin; without this the canvas would be tainted and WeChat would
- * receive an unusable URL instead of image bytes.
- */
-async function loadCrossOriginBitmap(src: string): Promise<ImageBitmap> {
-  const response = await fetch(src, { credentials: 'omit', mode: 'cors' });
-  if (!response.ok) {
-    throw new Error(`cover fetch failed with status ${response.status}`);
-  }
-  return createImageBitmap(await response.blob());
-}
 
 function encodeCoverJpeg(source: CanvasImageSource, aspect: WechatCoverAspect, rect: {
   sx: number;

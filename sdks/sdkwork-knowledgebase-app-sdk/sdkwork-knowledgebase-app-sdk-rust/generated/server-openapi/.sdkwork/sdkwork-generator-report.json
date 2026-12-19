@@ -10,136 +10,37 @@
   },
   "status": "ok",
   "mode": "apply",
-  "hasChanges": true,
+  "hasChanges": false,
   "hasDestructiveChanges": false,
-  "changeFingerprint": "b2126cc0edb656c34b2903eb787083b13e42c27e0e7ec4fe0be17be16fb05e0a",
+  "changeFingerprint": "4e00bbaf1c9dd3da48a6120f4d7d36ad1f63838315f3d168d0890b5b74f8d518",
   "changeImpact": {
     "schemaVersion": 1,
-    "areas": [
-      "api-surface",
-      "models",
-      "documentation"
-    ],
-    "details": [
-      {
-        "area": "api-surface",
-        "paths": [
-          "src/api/knowledge.rs"
-        ]
-      },
-      {
-        "area": "models",
-        "paths": [
-          "src/models/create_knowledge_space_request.rs",
-          "src/models/knowledge_space.rs",
-          "src/models/update_knowledge_space_request.rs"
-        ]
-      },
-      {
-        "area": "documentation",
-        "paths": [
-          "README.md"
-        ]
-      }
-    ],
-    "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models, documentation. Verification is required."
+    "areas": [],
+    "details": [],
+    "requiresVerification": false,
+    "summary": "No generated, scaffold, or backup changes detected. Verification can be skipped."
   },
   "executionDecision": {
     "schemaVersion": 1,
-    "riskLevel": "medium",
-    "nextAction": "verify",
+    "riskLevel": "low",
+    "nextAction": "skip",
     "requiresManualReview": false,
     "applyRequiresExpectedFingerprint": false,
-    "summary": "Changes have been applied. Run the required verification plan now.",
+    "summary": "No actionable changes were detected. No apply or verification step is required.",
     "reasons": [
-      "verification-required"
+      "no-actionable-changes"
     ]
   },
   "executionHandoff": {
     "schemaVersion": 1,
-    "summary": "Run the required verification commands now.",
-    "steps": [
-      {
-        "id": "verify-check",
-        "title": "Unified package check",
-        "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, documentation.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
-        "command": "node",
-        "args": [
-          "./bin/publish-core.mjs",
-          "--language",
-          "rust",
-          "--project-dir",
-          ".",
-          "--action",
-          "check"
-        ],
-        "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action check"
-      },
-      {
-        "id": "verify-build",
-        "title": "Unified package build",
-        "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, documentation.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
-        "command": "node",
-        "args": [
-          "./bin/publish-core.mjs",
-          "--language",
-          "rust",
-          "--project-dir",
-          ".",
-          "--action",
-          "build"
-        ],
-        "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action build"
-      }
-    ]
+    "summary": "No further commands are required.",
+    "steps": []
   },
   "verificationPlan": {
-    "shouldRun": true,
-    "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models, documentation. Verification is required. Run the required verification commands now against the generated SDK output.",
-    "steps": [
-      {
-        "id": "check",
-        "title": "Unified package check",
-        "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, documentation.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
-        "command": "node",
-        "args": [
-          "./bin/publish-core.mjs",
-          "--language",
-          "rust",
-          "--project-dir",
-          ".",
-          "--action",
-          "check"
-        ],
-        "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action check"
-      },
-      {
-        "id": "build",
-        "title": "Unified package build",
-        "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, documentation.",
-        "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
-        "command": "node",
-        "args": [
-          "./bin/publish-core.mjs",
-          "--language",
-          "rust",
-          "--project-dir",
-          ".",
-          "--action",
-          "build"
-        ],
-        "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action build"
-      }
-    ]
+    "shouldRun": false,
+    "runPhase": "skip",
+    "summary": "No generated, scaffold, or backup changes detected. Verification can be skipped.",
+    "steps": []
   },
   "sdk": {
     "name": "sdkwork-knowledgebase-app-sdk",
@@ -155,30 +56,24 @@
     "localVersions": []
   },
   "stats": {
-    "totalFiles": 178,
-    "models": 159,
+    "totalFiles": 187,
+    "models": 168,
     "apis": 1,
-    "types": 161
+    "types": 170
   },
   "warnings": [],
   "syncSummary": {
     "dryRun": false,
     "controlPlaneEnabled": true,
-    "writtenFiles": 5,
+    "writtenFiles": 0,
     "skippedScaffoldFiles": 1,
-    "skippedUnchangedGeneratedFiles": 172,
+    "skippedUnchangedGeneratedFiles": 186,
     "deletedGeneratedFiles": 0,
     "changeSummaryPath": ".sdkwork/sdkwork-generator-changes.json",
-    "changeFingerprint": "b2126cc0edb656c34b2903eb787083b13e42c27e0e7ec4fe0be17be16fb05e0a",
+    "changeFingerprint": "4e00bbaf1c9dd3da48a6120f4d7d36ad1f63838315f3d168d0890b5b74f8d518",
     "changes": {
       "createdGeneratedFiles": [],
-      "updatedGeneratedFiles": [
-        "README.md",
-        "src/api/knowledge.rs",
-        "src/models/create_knowledge_space_request.rs",
-        "src/models/knowledge_space.rs",
-        "src/models/update_knowledge_space_request.rs"
-      ],
+      "updatedGeneratedFiles": [],
       "unchangedGeneratedFiles": [
         "bin/publish-core.mjs",
         "bin/publish.ps1",
@@ -186,8 +81,10 @@
         "Cargo.toml",
         "CHANGELOG.md",
         "LICENSE",
+        "README.md",
         "sdkwork-sdk.json",
         "src/api/base.rs",
+        "src/api/knowledge.rs",
         "src/api/mod.rs",
         "src/api/paths.rs",
         "src/client.rs",
@@ -211,6 +108,7 @@
         "src/models/create_knowledge_document_request.rs",
         "src/models/create_knowledge_document_version_request.rs",
         "src/models/create_knowledge_space_context_binding_request.rs",
+        "src/models/create_knowledge_space_request.rs",
         "src/models/documents_content_list_response.rs",
         "src/models/documents_create_response201.rs",
         "src/models/documents_list_response.rs",
@@ -249,6 +147,10 @@
         "src/models/knowledge_drive_import_request.rs",
         "src/models/knowledge_drive_import_result.rs",
         "src/models/knowledge_drive_object_ref.rs",
+        "src/models/knowledge_engine_descriptor.rs",
+        "src/models/knowledge_engine_provider_binding_page.rs",
+        "src/models/knowledge_engine_provider_binding.rs",
+        "src/models/knowledge_engine_provider_catalog.rs",
         "src/models/knowledge_filter.rs",
         "src/models/knowledge_git_import_request.rs",
         "src/models/knowledge_git_import_result.rs",
@@ -271,6 +173,8 @@
         "src/models/knowledge_source.rs",
         "src/models/knowledge_space_context_binding.rs",
         "src/models/knowledge_space_member.rs",
+        "src/models/knowledge_space_provider_selection.rs",
+        "src/models/knowledge_space.rs",
         "src/models/knowledge_wechat_applet_list.rs",
         "src/models/knowledge_wechat_applet.rs",
         "src/models/knowledge_wechat_article.rs",
@@ -323,6 +227,7 @@
         "src/models/okf_query_result.rs",
         "src/models/page_info.rs",
         "src/models/problem_detail.rs",
+        "src/models/provider_catalog_retrieve_response.rs",
         "src/models/publish_knowledge_wiki_source_file_request.rs",
         "src/models/retrievals_create_response201.rs",
         "src/models/retrievals_retrieve_response.rs",
@@ -335,9 +240,13 @@
         "src/models/spaces_list_response.rs",
         "src/models/spaces_members_create_response201.rs",
         "src/models/spaces_members_list_response.rs",
+        "src/models/spaces_provider_bindings_list_response.rs",
+        "src/models/spaces_provider_update_response.rs",
         "src/models/spaces_retrieve_response.rs",
         "src/models/spaces_update_response.rs",
         "src/models/update_knowledge_space_context_binding_request.rs",
+        "src/models/update_knowledge_space_provider_request.rs",
+        "src/models/update_knowledge_space_request.rs",
         "src/models/wechat_applets_list_response.rs",
         "src/models/wechat_applets_update_response.rs",
         "src/models/wechat_articles_preview_response.rs",
@@ -362,88 +271,26 @@
     },
     "impact": {
       "schemaVersion": 1,
-      "areas": [
-        "api-surface",
-        "models",
-        "documentation"
-      ],
-      "details": [
-        {
-          "area": "api-surface",
-          "paths": [
-            "src/api/knowledge.rs"
-          ]
-        },
-        {
-          "area": "models",
-          "paths": [
-            "src/models/create_knowledge_space_request.rs",
-            "src/models/knowledge_space.rs",
-            "src/models/update_knowledge_space_request.rs"
-          ]
-        },
-        {
-          "area": "documentation",
-          "paths": [
-            "README.md"
-          ]
-        }
-      ],
-      "requiresVerification": true,
-      "summary": "Detected impact areas: api-surface, models, documentation. Verification is required."
+      "areas": [],
+      "details": [],
+      "requiresVerification": false,
+      "summary": "No generated, scaffold, or backup changes detected. Verification can be skipped."
     },
     "verificationPlan": {
-      "shouldRun": true,
-      "runPhase": "now",
-      "summary": "Detected impact areas: api-surface, models, documentation. Verification is required. Run the required verification commands now against the generated SDK output.",
-      "steps": [
-        {
-          "id": "check",
-          "title": "Unified package check",
-          "required": true,
-          "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models, documentation.",
-          "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
-          "command": "node",
-          "args": [
-            "./bin/publish-core.mjs",
-            "--language",
-            "rust",
-            "--project-dir",
-            ".",
-            "--action",
-            "check"
-          ],
-          "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action check"
-        },
-        {
-          "id": "build",
-          "title": "Unified package build",
-          "required": true,
-          "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models, documentation.",
-          "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
-          "command": "node",
-          "args": [
-            "./bin/publish-core.mjs",
-            "--language",
-            "rust",
-            "--project-dir",
-            ".",
-            "--action",
-            "build"
-          ],
-          "displayCommand": "node ./bin/publish-core.mjs --language rust --project-dir . --action build"
-        }
-      ]
+      "shouldRun": false,
+      "runPhase": "skip",
+      "summary": "No generated, scaffold, or backup changes detected. Verification can be skipped.",
+      "steps": []
     },
     "executionDecision": {
       "schemaVersion": 1,
-      "riskLevel": "medium",
-      "nextAction": "verify",
+      "riskLevel": "low",
+      "nextAction": "skip",
       "requiresManualReview": false,
       "applyRequiresExpectedFingerprint": false,
-      "summary": "Changes have been applied. Run the required verification plan now.",
+      "summary": "No actionable changes were detected. No apply or verification step is required.",
       "reasons": [
-        "verification-required"
+        "no-actionable-changes"
       ]
     },
     "backedUpFiles": [],

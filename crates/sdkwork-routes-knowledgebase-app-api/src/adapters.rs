@@ -37,8 +37,15 @@ use crate::{
     KnowledgeAppRequestContext, KnowledgeBrowserApi, KnowledgeCommerceAppService,
     KnowledgeContextBindingAppService, KnowledgeDocumentAppService, KnowledgeDriveImportAppService,
     KnowledgeGitImportAppService, KnowledgeIngestAppService, KnowledgeOkfAppService,
-    KnowledgeRetrievalAppService, KnowledgeSpaceAppService, KnowledgeWechatAppService,
+    KnowledgeProviderAppService, KnowledgeRetrievalAppService, KnowledgeSpaceAppService,
+    KnowledgeWechatAppService,
 };
+
+/// Default for callers that assemble only the generic full app router without
+/// a runtime. Provider switching remains unavailable on that surface.
+pub(crate) struct UnavailableProviderAppService;
+
+impl KnowledgeProviderAppService for UnavailableProviderAppService {}
 
 pub struct BrowserOnlyAppApi {
     browser: Arc<dyn KnowledgeBrowserApi>,
@@ -379,6 +386,7 @@ pub struct FullAppApi {
     context_binding: Arc<dyn KnowledgeContextBindingAppService>,
     wechat: Arc<dyn KnowledgeWechatAppService>,
     commerce: Arc<dyn KnowledgeCommerceAppService>,
+    provider: Arc<dyn KnowledgeProviderAppService>,
 }
 
 impl FullAppApi {
@@ -398,6 +406,7 @@ impl FullAppApi {
         context_binding: Arc<dyn KnowledgeContextBindingAppService>,
         wechat: Arc<dyn KnowledgeWechatAppService>,
         commerce: Arc<dyn KnowledgeCommerceAppService>,
+        provider: Arc<dyn KnowledgeProviderAppService>,
     ) -> Self {
         Self {
             space,
@@ -414,6 +423,7 @@ impl FullAppApi {
             context_binding,
             wechat,
             commerce,
+            provider,
         }
     }
 }
@@ -463,6 +473,45 @@ impl KnowledgeAppApi for FullAppApi {
         space_id: u64,
     ) -> ApiResult<()> {
         self.space.delete_space(context, space_id).await
+    }
+
+    async fn retrieve_provider_catalog(
+        &self,
+        context: KnowledgeAppRequestContext,
+    ) -> ApiResult<sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineProviderCatalog>
+    {
+        self.provider.retrieve_provider_catalog(context).await
+    }
+
+    async fn list_space_provider_bindings(
+        &self,
+        context: KnowledgeAppRequestContext,
+        space_id: u64,
+        lifecycle_state: Option<
+            sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineProviderBindingState,
+        >,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> ApiResult<
+        SdkWorkPageData<
+            sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineProviderBinding,
+        >,
+    > {
+        self.provider
+            .list_space_provider_bindings(context, space_id, lifecycle_state, cursor, page_size)
+            .await
+    }
+
+    async fn switch_space_provider(
+        &self,
+        context: KnowledgeAppRequestContext,
+        space_id: u64,
+        request: sdkwork_knowledgebase_contract::provider_binding::UpdateKnowledgeSpaceProviderRequest,
+    ) -> ApiResult<sdkwork_knowledgebase_contract::provider_binding::KnowledgeSpaceProviderSelection>
+    {
+        self.provider
+            .switch_space_provider(context, space_id, request)
+            .await
     }
 
     async fn retrieve_wiki_publication(

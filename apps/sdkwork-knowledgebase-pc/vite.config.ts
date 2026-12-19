@@ -130,13 +130,23 @@ const CHUNK_GROUPS = [
   ...VENDOR_CHUNKS.map(([name, fragments]) => ({
     name,
     test: includesAny(fragments),
-    priority: 20,
-    maxSize: CHUNK_MAX_SIZE_BYTES,
+    // Vendor groups must win over the app-source groups: a third-party
+    // module imported by a feature source otherwise lands in the feature
+    // chunk and gets split by `maxSize`, which can create circular imports
+    // between sibling feature chunks (module-init order then reads an
+    // undefined import, e.g. OrderedMap.empty during prosemirror-history init).
+    priority: 50,
+    // The editor stack (ProseMirror/Tiptap) is one tightly-coupled module
+    // graph; splitting it by size makes sibling chunks import each other in
+    // a cycle, so `OrderedMap.empty` is read before it is initialized
+    // (`Cannot read properties of undefined (reading 'empty')`). Keep the
+    // group whole; the single chunk stays under the size budget.
+    ...(name === 'vendor-editor' ? {} : { maxSize: CHUNK_MAX_SIZE_BYTES }),
   })),
   {
     name: 'vendor',
     test: (id: string) => id.includes('/node_modules/'),
-    priority: 10,
+    priority: 25,
     maxSize: CHUNK_MAX_SIZE_BYTES,
   },
 ];

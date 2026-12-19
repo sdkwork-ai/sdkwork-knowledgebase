@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.component.spec",
+  "component": {
+    "name": "sdkwork-knowledgebase-pc-admin-provider-commons",
+    "displayName": "SDKWork Knowledgebase Provider Administration Commons",
+    "version": "0.1.0",
+    "type": "node-package",
+    "root": "apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-admin-provider-commons",
+    "domain": "intelligence",
+    "capability": "provider-commons",
+    "surface": "backend-admin",
+    "languages": ["typescript"],
+    "generated": false,
+    "manifests": ["package.json"]
+  },
+  "canonicalSpecs": [
+    { "file": "CODE_STYLE_SPEC.md", "path": "../../../../../sdkwork-specs/CODE_STYLE_SPEC.md", "purpose": "Authored code organization and generated boundaries." },
+    { "file": "NAMING_SPEC.md", "path": "../../../../../sdkwork-specs/NAMING_SPEC.md", "purpose": "Package and capability naming." },
+    { "file": "APP_PC_ARCHITECTURE_SPEC.md", "path": "../../../../../sdkwork-specs/APP_PC_ARCHITECTURE_SPEC.md", "purpose": "PC commons package role and dependency direction." },
+    { "file": "BACKEND_UI_SPEC.md", "path": "../../../../../sdkwork-specs/BACKEND_UI_SPEC.md", "purpose": "Backend-admin SDK boundary and operator surface rules." },
+    { "file": "APP_SDK_INTEGRATION_SPEC.md", "path": "../../../../../sdkwork-specs/APP_SDK_INTEGRATION_SPEC.md", "purpose": "Host-injected generated SDK consumption." },
+    { "file": "TYPESCRIPT_CODE_SPEC.md", "path": "../../../../../sdkwork-specs/TYPESCRIPT_CODE_SPEC.md", "purpose": "TypeScript exports and source layout." }
+  ],
+  "contracts": {
+    "layerRole": "frontend-commons",
+    "publicExports": ["."],
+    "providedPorts": [
+      { "name": "knowledgebaseProviderAdminTransport", "export": "." }
+    ],
+    "requiredPorts": [],
+    "runtimeEntrypoints": [],
+    "sdkClients": [],
+    "sdkDependencies": [
+      {
+        "workspace": "sdkwork-knowledgebase-backend-sdk",
+        "permissionModuleId": "knowledge",
+        "surface": "backend-api",
+        "credentialMode": "authenticated-backend-admin"
+      }
+    ],
+    "dependencyApiExports": [],
+    "dependencyApiSurfaces": [],
+    "events": [],
+    "configKeys": []
+  },
+  "verification": {
+    "commands": [
+      "pnpm --dir apps/sdkwork-knowledgebase-pc lint"
+    ]
+  }
+}

@@ -27,11 +27,7 @@ client.setAuthToken('your-auth-token');
 client.setAccessToken('your-access-token');
 
 // Use the SDK
-const params = {
-  cursor: 'cursor',
-  page_size: 2,
-};
-const result = await client.knowledge.wechat.officialAccounts.list(params);
+const result = await client.knowledge.providerCatalog.retrieve();
 ```
 
 ## Authentication
@@ -65,12 +61,8 @@ const client = new SdkworkKnowledgebaseAppClient({
 ### knowledge
 
 ```typescript
-// List WeChat official accounts
-const params = {
-  cursor: 'cursor',
-  page_size: 2,
-};
-const result = await client.knowledge.wechat.officialAccounts.list(params);
+// List registered Provider implementations for space owners
+const result = await client.knowledge.providerCatalog.retrieve();
 ```
 
 ## Error Handling
@@ -79,11 +71,7 @@ const result = await client.knowledge.wechat.officialAccounts.list(params);
 import { SdkworkKnowledgebaseAppClient, NetworkError, TimeoutError, AuthenticationError } from '@sdkwork/knowledgebase-app-sdk';
 
 try {
-  const params = {
-    cursor: 'cursor',
-    page_size: 2,
-  };
-  const result = await client.knowledge.wechat.officialAccounts.list(params);
+  const result = await client.knowledge.providerCatalog.retrieve();
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);

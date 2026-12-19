@@ -21,6 +21,11 @@ pub const ROUTES: &[RouteManifestEntry] = &[
         operation_id: "groupLaunches.consume",
     },
     RouteManifestEntry {
+        method: "GET",
+        path: "/app/v3/api/knowledge/spaces",
+        operation_id: "spaces.list",
+    },
+    RouteManifestEntry {
         method: "POST",
         path: "/app/v3/api/knowledge/spaces",
         operation_id: "spaces.create",
@@ -39,6 +44,21 @@ pub const ROUTES: &[RouteManifestEntry] = &[
         method: "DELETE",
         path: "/app/v3/api/knowledge/spaces/{spaceId}",
         operation_id: "spaces.delete",
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/app/v3/api/knowledge/provider_catalog",
+        operation_id: "providerCatalog.retrieve",
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings",
+        operation_id: "spaces.providerBindings.list",
+    },
+    RouteManifestEntry {
+        method: "PUT",
+        path: "/app/v3/api/knowledge/spaces/{spaceId}/provider",
+        operation_id: "spaces.provider.update",
     },
     RouteManifestEntry {
         method: "GET",

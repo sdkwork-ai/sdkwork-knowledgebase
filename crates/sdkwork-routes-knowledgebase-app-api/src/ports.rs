@@ -2,6 +2,11 @@ use async_trait::async_trait;
 use sdkwork_intelligence_knowledgebase_service::wechat::{
     WechatCallbackReceipt, WechatCallbackReceiptRequest, WechatCallbackVerificationRequest,
 };
+use sdkwork_knowledgebase_contract::provider_binding::{
+    KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingState,
+    KnowledgeEngineProviderCatalog, KnowledgeSpaceProviderSelection,
+    UpdateKnowledgeSpaceProviderRequest,
+};
 use sdkwork_knowledgebase_contract::{
     context_binding::{
         CreateKnowledgeSpaceContextBindingRequest, KnowledgeContextType,
@@ -632,6 +637,44 @@ pub trait KnowledgeAgentAppService: Send + Sync + 'static {
 }
 
 #[async_trait]
+pub trait KnowledgeProviderAppService: Send + Sync + 'static {
+    /// Lists registered Provider implementations for space owners.
+    async fn retrieve_provider_catalog(
+        &self,
+        _context: KnowledgeAppRequestContext,
+    ) -> ApiResult<KnowledgeEngineProviderCatalog> {
+        Err(ApiError::unsupported_operation("providerCatalog.retrieve"))
+    }
+
+    /// Lists configured bindings for one space so the owner can choose a
+    /// tested implementation. Credential references are visible metadata, not
+    /// writable credentials.
+    async fn list_space_provider_bindings(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _space_id: u64,
+        _lifecycle_state: Option<KnowledgeEngineProviderBindingState>,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeEngineProviderBinding>> {
+        Err(ApiError::unsupported_operation(
+            "spaces.providerBindings.list",
+        ))
+    }
+
+    /// Switches a space to a registered implementation. External targets must
+    /// have a tested binding with health and search capabilities.
+    async fn switch_space_provider(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _space_id: u64,
+        _request: UpdateKnowledgeSpaceProviderRequest,
+    ) -> ApiResult<KnowledgeSpaceProviderSelection> {
+        Err(ApiError::unsupported_operation("spaces.provider.update"))
+    }
+}
+
+#[async_trait]
 pub trait KnowledgeAppApi: Send + Sync + 'static {
     async fn list_spaces(
         &self,
@@ -674,6 +717,35 @@ pub trait KnowledgeAppApi: Send + Sync + 'static {
         _space_id: u64,
     ) -> ApiResult<()> {
         Err(ApiError::unsupported_operation("spaces.delete"))
+    }
+
+    async fn retrieve_provider_catalog(
+        &self,
+        _context: KnowledgeAppRequestContext,
+    ) -> ApiResult<KnowledgeEngineProviderCatalog> {
+        Err(ApiError::unsupported_operation("providerCatalog.retrieve"))
+    }
+
+    async fn list_space_provider_bindings(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _space_id: u64,
+        _lifecycle_state: Option<KnowledgeEngineProviderBindingState>,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeEngineProviderBinding>> {
+        Err(ApiError::unsupported_operation(
+            "spaces.providerBindings.list",
+        ))
+    }
+
+    async fn switch_space_provider(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _space_id: u64,
+        _request: UpdateKnowledgeSpaceProviderRequest,
+    ) -> ApiResult<KnowledgeSpaceProviderSelection> {
+        Err(ApiError::unsupported_operation("spaces.provider.update"))
     }
 
     async fn retrieve_wiki_publication(

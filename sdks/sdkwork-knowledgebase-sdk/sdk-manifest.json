@@ -18,7 +18,7 @@
   "transportPackageName": "sdkwork-knowledgebase-sdk-generated-typescript",
   "apiPrefix": "/knowledge/v3/api",
   "standardProfile": "sdkwork-v3",
-  "ownerOnlyOperationCount": 9,
+  "ownerOnlyOperationCount": 16,
   "standardVersion": "2026-06-06",
   "managedBy": "sdks/standardize-knowledgebase-sdk-family.mjs",
   "typescript": {
@@ -65,7 +65,7 @@
   "sdkDependencies": [],
   "metadata": {
     "standardVersion": "2026-06-06",
-    "ownerOnlyOperationCount": 9,
+    "ownerOnlyOperationCount": 16,
     "managedBy": "sdks/standardize-knowledgebase-sdk-family.mjs"
   }
 }

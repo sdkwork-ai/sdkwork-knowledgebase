@@ -165,7 +165,8 @@ use sdkwork_knowledgebase_contract::agent_chat::{
 use sdkwork_knowledgebase_contract::rag::{
     KnowledgeAgentBinding, KnowledgeAgentBindingList, KnowledgeAgentBindingRequest,
     KnowledgeAgentProfile, KnowledgeAgentProfileRequest, KnowledgeContextPack,
-    KnowledgeContextPackRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult,
+    KnowledgeContextPackRequest, KnowledgeRetrievalProfile, KnowledgeRetrievalRequest,
+    KnowledgeRetrievalResult,
 };
 use sdkwork_knowledgebase_drive::{
     connect_knowledgebase_drive_pool_with_max_connections, knowledgebase_drive_health_check,
@@ -1208,6 +1209,9 @@ impl KnowledgebaseRuntime {
                 Arc::new(HostedContextBindingService::new(self.clone())),
                 Arc::new(HostedWechatService::new(self.clone())),
                 Arc::new(HostedCommerceService::new(self.clone())),
+                Arc::new(crate::hosted_provider::HostedProviderService::new(
+                    self.clone(),
+                )),
             )),
             Some(self.readiness_check_adapter()),
         )
@@ -2262,6 +2266,40 @@ impl HostedRetrievalService {
         self.runtime.retrieval_service()
     }
 
+    async fn resolve_retrieval_profile(
+        &self,
+        profile_id: u64,
+        tenant_id: u64,
+    ) -> ApiResult<KnowledgeRetrievalProfile> {
+        let profile = self
+            .runtime
+            .retrieval_profile_store()
+            .get_profile(profile_id)
+            .await
+            .map_err(|error| match error {
+                sdkwork_intelligence_knowledgebase_repository_sqlx::KnowledgeRetrievalProfileStoreError::NotFound(detail) => {
+                    ApiError::new(
+                        axum::http::StatusCode::NOT_FOUND,
+                        "retrieval_profile_not_found",
+                        detail,
+                    )
+                }
+                other => ApiError::new(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "retrieval_profile_load_failed",
+                    other.to_string(),
+                ),
+            })?;
+        if profile.tenant_id != tenant_id {
+            return Err(ApiError::new(
+                axum::http::StatusCode::FORBIDDEN,
+                "retrieval_profile_tenant_mismatch",
+                "retrieval profile tenant must match the verified request tenant",
+            ));
+        }
+        Ok(profile)
+    }
+
     async fn authorize_retrieval_request(
         &self,
         context: &KnowledgeAppRequestContext,
@@ -2334,7 +2372,16 @@ impl KnowledgeRetrievalAppService for HostedRetrievalService {
         self.authorize_retrieval_request(&context, &request).await?;
         crate::tenant_quota_enforcement::ensure_tenant_retrieval_rate(context.tenant_id).await?;
         request = request.with_actor_id(context.actor_id);
-        self.service().retrieve(request).await.map_err(Into::into)
+        let profile = match request.retrieval_profile_id {
+            Some(profile_id) => {
+                Some(self.resolve_retrieval_profile(profile_id, context.tenant_id).await?)
+            }
+            None => None,
+        };
+        self.service()
+            .retrieve_with_profile(request, profile.as_ref())
+            .await
+            .map_err(ApiError::from)
     }
 
     async fn retrieve_retrieval(
@@ -2374,10 +2421,16 @@ impl KnowledgeRetrievalAppService for HostedRetrievalService {
         request = request
             .with_tenant_id(context.tenant_id)
             .with_actor_id(context.actor_id);
+        let profile = match request.retrieval_profile_id {
+            Some(profile_id) => {
+                Some(self.resolve_retrieval_profile(profile_id, context.tenant_id).await?)
+            }
+            None => None,
+        };
         self.service()
-            .create_context_pack(request)
+            .create_context_pack_with_profile(request, profile.as_ref())
             .await
-            .map_err(Into::into)
+            .map_err(ApiError::from)
     }
 }
 

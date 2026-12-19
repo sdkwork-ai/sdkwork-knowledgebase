@@ -207,6 +207,18 @@ const appOperations = [
   browserList('get', '/app/v3/api/knowledge/spaces/{spaceId}/browser', {
     operationId: 'spaces.browser.list',
   }),
+  resource('get', '/app/v3/api/knowledge/provider_catalog', {
+    operationId: 'providerCatalog.retrieve',
+    itemRef: '#/components/schemas/KnowledgeEngineProviderCatalog',
+  }),
+  namedList('get', '/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings', {
+    operationId: 'spaces.providerBindings.list',
+    dataRef: '#/components/schemas/KnowledgeEngineProviderBindingPage',
+  }),
+  resource('put', '/app/v3/api/knowledge/spaces/{spaceId}/provider', {
+    operationId: 'spaces.provider.update',
+    itemRef: '#/components/schemas/KnowledgeSpaceProviderSelection',
+  }),
 ];
 
 const backendOperations = [
@@ -787,7 +799,7 @@ function objectSchema(required, properties, description) {
   };
 }
 
-function ensureProviderManagementContracts(spec) {
+function ensureProviderSchemaContracts(spec) {
   const schemas = spec.components?.schemas;
   if (!schemas || typeof schemas !== 'object') {
     throw new Error('Backend OpenAPI components.schemas is required');
@@ -1070,7 +1082,10 @@ function ensureProviderManagementContracts(spec) {
     '#/components/schemas/KnowledgeEngineProviderMigrationOperation',
     'One bounded cursor page of Provider migration operations.',
   );
+}
 
+function ensureProviderManagementContracts(spec) {
+  ensureProviderSchemaContracts(spec);
   const credentialId = pathIdParameter('credentialReferenceId');
   const spaceId = pathIdParameter('spaceId');
   const bindingId = pathIdParameter('bindingId');
@@ -1198,6 +1213,165 @@ function ensureProviderManagementContracts(spec) {
   });
 }
 
+function ensureAppProviderContracts(spec) {
+  const schemas = spec.components?.schemas;
+  if (!schemas || typeof schemas !== 'object') {
+    throw new Error('App OpenAPI components.schemas is required');
+  }
+  schemas.KnowledgeEngineDescriptor ??= {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Vendor-neutral descriptor of a registered knowledge engine implementation.',
+    required: [
+      'implementationId',
+      'knowledgeMode',
+      'displayName',
+      'agentProviderId',
+      'native',
+      'capabilities',
+    ],
+    properties: {
+      implementationId: { type: 'string', minLength: 1, maxLength: 128 },
+      knowledgeMode: { $ref: '#/components/schemas/KnowledgeAgentKnowledgeMode' },
+      displayName: { type: 'string', minLength: 1, maxLength: 256 },
+      agentProviderId: { type: 'string', minLength: 1, maxLength: 128 },
+      native: { type: 'boolean' },
+      capabilities: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/KnowledgeEngineCapability' },
+      },
+    },
+  };
+  schemas.KnowledgeEngineProviderCatalog ??= {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Registered knowledge Provider implementations in the current runtime.',
+    required: ['providers'],
+    properties: {
+      providers: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/KnowledgeEngineDescriptor' },
+      },
+    },
+  };
+  schemas.UpdateKnowledgeSpaceProviderRequest ??= {
+    type: 'object',
+    additionalProperties: false,
+    required: ['implementationId'],
+    properties: {
+      implementationId: { type: 'string', minLength: 1, maxLength: 128 },
+      bindingId: nullableSchema(int64StringSchema()),
+      expectedBindingVersion: nullableSchema(int64StringSchema()),
+    },
+  };
+  schemas.KnowledgeSpaceProviderSelection ??= {
+    type: 'object',
+    additionalProperties: false,
+    description: 'Effective Provider selection for one knowledge space after a switch.',
+    required: [
+      'spaceId',
+      'knowledgeMode',
+      'implementationId',
+      'displayName',
+      'binding',
+      'capabilities',
+    ],
+    properties: {
+      spaceId: int64StringSchema(),
+      knowledgeMode: { $ref: '#/components/schemas/KnowledgeAgentKnowledgeMode' },
+      implementationId: { type: 'string', maxLength: 128 },
+      displayName: { type: 'string', maxLength: 256 },
+      binding: nullableSchema({ $ref: '#/components/schemas/KnowledgeEngineProviderBinding' }),
+      capabilities: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/KnowledgeEngineCapability' },
+      },
+    },
+  };
+
+  const spaceId = pathIdParameter('spaceId');
+  const cursor = queryParameter('cursor', { type: 'string' });
+  const pageSize = queryParameter('page_size', {
+    type: 'integer',
+    format: 'int32',
+    minimum: 1,
+    maximum: 200,
+    default: 20,
+  });
+  registerAppProviderOperation(spec, 'get', '/app/v3/api/knowledge/provider_catalog', {
+    operationId: 'providerCatalog.retrieve',
+    summary: 'List registered Provider implementations for space owners',
+  });
+  registerAppProviderOperation(
+    spec,
+    'get',
+    '/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings',
+    {
+      operationId: 'spaces.providerBindings.list',
+      summary: 'List configured Provider bindings for a knowledge space',
+      parameters: [
+        spaceId,
+        queryParameter('lifecycle_state', {
+          $ref: '#/components/schemas/KnowledgeEngineProviderBindingState',
+        }),
+        cursor,
+        pageSize,
+      ],
+    },
+  );
+  registerAppProviderOperation(spec, 'put', '/app/v3/api/knowledge/spaces/{spaceId}/provider', {
+    operationId: 'spaces.provider.update',
+    summary: 'Switch the Provider implementation of a knowledge space',
+    parameters: [spaceId],
+    requestSchema: '#/components/schemas/UpdateKnowledgeSpaceProviderRequest',
+  });
+}
+
+function registerAppProviderOperation(spec, method, routePath, options) {
+  spec.paths ??= {};
+  spec.paths[routePath] ??= {};
+  if (spec.paths[routePath][method]) {
+    return;
+  }
+  const template =
+    spec.paths?.['/app/v3/api/knowledge/spaces']?.post
+    ?? spec.paths?.['/app/v3/api/knowledge/spaces']?.get;
+  if (!template) {
+    throw new Error('App space operation is required as Provider metadata template');
+  }
+  const responses = Object.fromEntries(
+    Object.entries(template.responses ?? {})
+      .filter(([status]) => !/^2[0-9][0-9]$/u.test(status))
+      .map(([status, response]) => [status, structuredClone(response)]),
+  );
+  spec.paths[routePath][method] = {
+    operationId: options.operationId,
+    tags: ['knowledge'],
+    summary: options.summary,
+    description: options.summary,
+    parameters: structuredClone(options.parameters ?? []),
+    ...(options.requestSchema
+      ? {
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': { schema: { $ref: options.requestSchema } },
+            },
+          },
+        }
+      : {}),
+    responses,
+    security: structuredClone(template.security ?? []),
+    'x-sdkwork-owner': 'sdkwork-knowledgebase',
+    'x-sdkwork-api-authority': 'sdkwork-knowledgebase-app-api',
+    'x-sdkwork-request-context': 'WebRequestContext',
+    'x-sdkwork-api-surface': 'app-api',
+    'x-sdkwork-source-route-crate': 'sdkwork-routes-knowledgebase-app-api',
+    'x-sdkwork-auth-mode': 'dual-token',
+    'x-sdkwork-rate-limit-tier': method === 'get' ? 'standard' : 'auth-critical',
+  };
+}
+
 function registerProviderOperation(spec, method, routePath, options) {
   spec.paths ??= {};
   spec.paths[routePath] ??= {};
@@ -1262,6 +1436,13 @@ async function alignFile(filePath, operationAlignments) {
   const spec = JSON.parse(await readFile(filePath, 'utf8'));
   if (filePath === appOpenApiPath) {
     ensureWikiPublicationContracts(spec);
+    ensureProviderSchemaContracts(spec);
+    ensureAppProviderContracts(spec);
+    const createSpaceMode = spec.components?.schemas?.CreateKnowledgeSpaceRequest?.properties?.knowledgeMode;
+    if (createSpaceMode) {
+      createSpaceMode.description =
+        'When omitted, the tenant/organization default Provider selects the initial knowledge mode. Provide a value to override it explicitly.';
+    }
   }
   if (filePath === backendOpenApiPath) {
     ensureProviderManagementContracts(spec);

@@ -1,6 +1,7 @@
 //! Huawei Cloud AppStage Knowledge Center connector configuration.
 
 use sdkwork_knowledgebase_provider_runtime::env_flag;
+use sdkwork_utils_rust::is_blank;
 use zeroize::Zeroizing;
 
 pub const HUAWEICLOUD_BASE_URL_ENV: &str = "SDKWORK_KNOWLEDGEBASE_HUAWEICLOUD_BASE_URL";
@@ -27,7 +28,7 @@ impl HuaweicloudConnectorConfig {
             .unwrap_or_else(|| HUAWEICLOUD_DEFAULT_BASE_URL.to_string());
         let default_knowledge_base_id = std::env::var(HUAWEICLOUD_KNOWLEDGE_BASE_ID_ENV)
             .ok()
-            .filter(|value| !value.trim().is_empty());
+            .filter(|value| !is_blank(Some(value.as_str())));
         Some(Self {
             base_url,
             api_key: Zeroizing::new(String::new()),

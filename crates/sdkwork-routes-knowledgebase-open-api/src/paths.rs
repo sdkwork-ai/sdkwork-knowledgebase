@@ -9,6 +9,13 @@ pub const INGESTS: &str = "/knowledge/v3/api/ingests";
 pub const INGEST: &str = "/knowledge/v3/api/ingests/{ingest_id}";
 pub const DOCUMENTS: &str = "/knowledge/v3/api/documents";
 pub const DOCUMENT: &str = "/knowledge/v3/api/documents/{document_id}";
+pub const DOCUMENT_CONTENT: &str = "/knowledge/v3/api/documents/{document_id}/content";
+pub const DOCUMENT_VERSIONS: &str = "/knowledge/v3/api/documents/{document_id}/versions";
+pub const SPACES: &str = "/knowledge/v3/api/spaces";
+pub const SPACE: &str = "/knowledge/v3/api/spaces/{space_id}";
 pub const SPACE_BROWSER: &str = "/knowledge/v3/api/spaces/{space_id}/browser";
+pub const PROVIDER_CATALOG: &str = "/knowledge/v3/api/provider_catalog";
+pub const SPACE_PROVIDER: &str = "/knowledge/v3/api/spaces/{space_id}/provider";
+pub const SPACE_PROVIDER_BINDINGS: &str = "/knowledge/v3/api/spaces/{space_id}/provider_bindings";
 /// MCP Streamable HTTP endpoint. Clients send JSON-RPC 2.0 over POST.
 pub const MCP: &str = "/knowledge/v3/api/mcp";

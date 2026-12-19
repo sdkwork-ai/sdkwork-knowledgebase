@@ -69,6 +69,8 @@ async fn app_router_web_framework_rejects_unauthenticated_requests() {
 #[tokio::test]
 async fn web_framework_accepts_dev_jwt_dual_tokens_before_handler() {
     let _env_guard = ENV_LOCK.lock().await;
+    let prior_environment = std::env::var_os("SDKWORK_ENVIRONMENT");
+    std::env::set_var("SDKWORK_ENVIRONMENT", "dev");
     std::env::set_var("SDKWORK_ENV", "dev");
     std::env::set_var("SDKWORK_IAM_ALLOW_DEV_AUTH_FALLBACK", "true");
     let service = RecordingBrowserApi::default();
@@ -103,6 +105,10 @@ async fn web_framework_accepts_dev_jwt_dual_tokens_before_handler() {
 
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(service.tenant_ids(), vec![100001]);
+    match prior_environment {
+        Some(value) => std::env::set_var("SDKWORK_ENVIRONMENT", value),
+        None => std::env::remove_var("SDKWORK_ENVIRONMENT"),
+    }
     std::env::remove_var("SDKWORK_ENV");
     std::env::remove_var("SDKWORK_IAM_ALLOW_DEV_AUTH_FALLBACK");
 }
@@ -110,6 +116,8 @@ async fn web_framework_accepts_dev_jwt_dual_tokens_before_handler() {
 #[tokio::test]
 async fn web_framework_prefers_auth_token_tenant_and_organization_context() {
     let _env_guard = ENV_LOCK.lock().await;
+    let prior_environment = std::env::var_os("SDKWORK_ENVIRONMENT");
+    std::env::set_var("SDKWORK_ENVIRONMENT", "dev");
     std::env::set_var("SDKWORK_ENV", "dev");
     std::env::set_var("SDKWORK_IAM_ALLOW_DEV_AUTH_FALLBACK", "true");
     let service = RecordingBrowserApi::default();
@@ -133,7 +141,20 @@ async fn web_framework_prefers_auth_token_tenant_and_organization_context() {
             "permission_scope": "knowledge.spaces.read"
         }))
     );
-    let access = access_token_jwt("100001", "30001", "session-1", "sdkwork-knowledgebase");
+    // The access token must carry the same tenant/organization/login scope as
+    // the auth token; a TENANT-scope access token paired with an ORGANIZATION
+    // auth token is rejected as contradictory (API_SPEC §10.4).
+    let access = encode_unsigned_test_jwt(serde_json::json!({
+        "token_type": "access",
+        "tenant_id": "100001",
+        "organization_id": "200001",
+        "login_scope": "ORGANIZATION",
+        "user_id": "30001",
+        "session_id": "session-1",
+        "app_id": "sdkwork-knowledgebase",
+        "environment": "prod",
+        "deployment_mode": "saas"
+    }));
 
     let response = app
         .oneshot(
@@ -151,6 +172,10 @@ async fn web_framework_prefers_auth_token_tenant_and_organization_context() {
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(service.tenant_ids(), vec![100001]);
     assert_eq!(service.organization_ids(), vec![Some(200001)]);
+    match prior_environment {
+        Some(value) => std::env::set_var("SDKWORK_ENVIRONMENT", value),
+        None => std::env::remove_var("SDKWORK_ENVIRONMENT"),
+    }
     std::env::remove_var("SDKWORK_ENV");
     std::env::remove_var("SDKWORK_IAM_ALLOW_DEV_AUTH_FALLBACK");
 }

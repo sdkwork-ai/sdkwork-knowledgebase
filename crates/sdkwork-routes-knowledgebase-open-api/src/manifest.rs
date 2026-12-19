@@ -62,8 +62,50 @@ pub const ROUTES: &[RouteManifestEntry] = &[
     },
     RouteManifestEntry {
         method: "GET",
+        path: "/knowledge/v3/api/documents/{documentId}/content",
+        operation_id: "documents.content.list",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/knowledge/v3/api/documents/{documentId}/versions",
+        operation_id: "documents.versions.list",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/knowledge/v3/api/spaces",
+        operation_id: "spaces.list",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/knowledge/v3/api/spaces/{spaceId}",
+        operation_id: "spaces.retrieve",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "GET",
         path: "/knowledge/v3/api/spaces/{spaceId}/browser",
         operation_id: "spaces.browser.list",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/knowledge/v3/api/provider_catalog",
+        operation_id: "providerCatalog.retrieve",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/knowledge/v3/api/spaces/{spaceId}/provider_bindings",
+        operation_id: "spaces.providerBindings.list",
+        auth_mode: AUTH_MODE,
+    },
+    RouteManifestEntry {
+        method: "PUT",
+        path: "/knowledge/v3/api/spaces/{spaceId}/provider",
+        operation_id: "spaces.provider.update",
         auth_mode: AUTH_MODE,
     },
     RouteManifestEntry {

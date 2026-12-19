@@ -18,14 +18,20 @@ function readRepoFile(relativePath) {
 }
 
 describe('knowledgebase observability standard alignment', () => {
-  it('declares traceId on ProblemDetails across all API authorities', () => {
+  it('declares traceId on ProblemDetail across all API authorities', () => {
     for (const relativePath of OPENAPI_PATHS) {
       const openapi = JSON.parse(readRepoFile(relativePath));
-      const problem = openapi.components?.schemas?.ProblemDetails;
-      assert.ok(problem, `${relativePath} must declare ProblemDetails`);
+      // API_SPEC defines the shared error envelope as `ProblemDetail`
+      // (singular); every authority must carry the same traceId property.
+      const problem = openapi.components?.schemas?.ProblemDetail;
+      assert.ok(problem, `${relativePath} must declare ProblemDetail`);
       assert.ok(
         problem.properties?.traceId,
-        `${relativePath} ProblemDetails must include traceId`,
+        `${relativePath} ProblemDetail must include traceId`,
+      );
+      assert.ok(
+        problem.required?.includes('traceId'),
+        `${relativePath} ProblemDetail must require traceId`,
       );
     }
   });

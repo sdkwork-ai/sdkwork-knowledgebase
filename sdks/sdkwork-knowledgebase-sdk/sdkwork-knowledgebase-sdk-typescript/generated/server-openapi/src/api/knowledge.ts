@@ -1,8 +1,61 @@
 import { customApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { IngestionJob, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, PageInfo } from '../types';
+import type { IngestionJob, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog, KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceProviderSelection, KnowledgeSpaceScope, PageInfo, UpdateKnowledgeSpaceProviderRequest } from '../types';
 
+
+export class KnowledgeProviderCatalogApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List registered Provider implementations for space owners */
+  async retrieve(requestOptions?: ApiRequestOptions): Promise<KnowledgeEngineProviderCatalog> {
+    return this.client.request<KnowledgeEngineProviderCatalog>(customApiPath(`/provider_catalog`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export class KnowledgeSpacesProviderApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Switch the Provider implementation of a knowledge space */
+  async update(spaceId: string, body: UpdateKnowledgeSpaceProviderRequest, requestOptions?: ApiRequestOptions): Promise<KnowledgeSpaceProviderSelection> {
+    return this.client.request<KnowledgeSpaceProviderSelection>(customApiPath(`/spaces/${serializePathParameter(spaceId, { name: 'spaceId', style: 'simple', explode: false })}/provider`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'PUT' as any, body, contentType: 'application/json', sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export interface KnowledgeSpacesProviderBindingsListParams {
+  lifecycleState?: KnowledgeEngineProviderBindingState;
+  cursor?: string;
+  pageSize?: number;
+}
+
+export class KnowledgeSpacesProviderBindingsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List configured Provider bindings for a knowledge space */
+  async list(spaceId: string, params?: KnowledgeSpacesProviderBindingsListParams, requestOptions?: ApiRequestOptions): Promise<KnowledgeEngineProviderBindingPage> {
+    const query = buildQueryString([
+      { name: 'lifecycle_state', value: params?.lifecycleState, style: 'form', explode: true, allowReserved: false },
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<KnowledgeEngineProviderBindingPage>(appendQueryString(customApiPath(`/spaces/${serializePathParameter(spaceId, { name: 'spaceId', style: 'simple', explode: false })}/provider_bindings`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+}
 
 export interface KnowledgeSpacesBrowserListParams {
   view: KnowledgeBrowserView;
@@ -31,13 +84,77 @@ export class KnowledgeSpacesBrowserApi {
   }
 }
 
+export interface KnowledgeSpacesListParams {
+  cursor?: string;
+  pageSize?: number;
+  scope?: KnowledgeSpaceScope;
+}
+
 export class KnowledgeSpacesApi {
+  private client: HttpClient;
   public readonly browser: KnowledgeSpacesBrowserApi;
+  public readonly providerBindings: KnowledgeSpacesProviderBindingsApi;
+  public readonly provider: KnowledgeSpacesProviderApi;
 
   constructor(client: HttpClient) {
+    this.client = client;
     this.browser = new KnowledgeSpacesBrowserApi(client);
+    this.providerBindings = new KnowledgeSpacesProviderBindingsApi(client);
+    this.provider = new KnowledgeSpacesProviderApi(client);
   }
 
+
+/** List knowledge spaces */
+  async list(params?: KnowledgeSpacesListParams, requestOptions?: ApiRequestOptions): Promise<{ items: KnowledgeSpace[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+      { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: KnowledgeSpace[]; pageInfo: PageInfo; }>(appendQueryString(customApiPath(`/spaces`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+
+/** Retrieve a knowledge space */
+  async retrieve(spaceId: string, requestOptions?: ApiRequestOptions): Promise<KnowledgeSpace> {
+    return this.client.request<KnowledgeSpace>(customApiPath(`/spaces/${serializePathParameter(spaceId, { name: 'spaceId', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
+}
+
+export interface KnowledgeDocumentsVersionsListParams {
+  cursor?: string;
+  pageSize?: number;
+}
+
+export class KnowledgeDocumentsVersionsApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** List document versions */
+  async list(documentId: string, params?: KnowledgeDocumentsVersionsListParams, requestOptions?: ApiRequestOptions): Promise<{ items: KnowledgeDocumentVersion[]; pageInfo: PageInfo; }> {
+    const query = buildQueryString([
+      { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
+      { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
+    ]);
+    return this.client.request<{ items: KnowledgeDocumentVersion[]; pageInfo: PageInfo; }>(appendQueryString(customApiPath(`/documents/${serializePathParameter(documentId, { name: 'documentId', style: 'simple', explode: false })}/versions`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
+  }
+}
+
+export class KnowledgeDocumentsContentApi {
+  private client: HttpClient;
+
+  constructor(client: HttpClient) {
+    this.client = client;
+  }
+
+
+/** Retrieve authoritative knowledge document content */
+  async list(documentId: string, requestOptions?: ApiRequestOptions): Promise<KnowledgeDocumentContent> {
+    return this.client.request<KnowledgeDocumentContent>(customApiPath(`/documents/${serializePathParameter(documentId, { name: 'documentId', style: 'simple', explode: false })}/content`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'item' });
+  }
 }
 
 export interface KnowledgeDocumentsListParams {
@@ -48,9 +165,13 @@ export interface KnowledgeDocumentsListParams {
 
 export class KnowledgeDocumentsApi {
   private client: HttpClient;
+  public readonly content: KnowledgeDocumentsContentApi;
+  public readonly versions: KnowledgeDocumentsVersionsApi;
 
   constructor(client: HttpClient) {
     this.client = client;
+    this.content = new KnowledgeDocumentsContentApi(client);
+    this.versions = new KnowledgeDocumentsVersionsApi(client);
   }
 
 
@@ -128,6 +249,7 @@ export class KnowledgeApi {
   public readonly ingests: KnowledgeIngestsApi;
   public readonly documents: KnowledgeDocumentsApi;
   public readonly spaces: KnowledgeSpacesApi;
+  public readonly providerCatalog: KnowledgeProviderCatalogApi;
 
   constructor(client: HttpClient) {
     this.retrievals = new KnowledgeRetrievalsApi(client);
@@ -135,6 +257,7 @@ export class KnowledgeApi {
     this.ingests = new KnowledgeIngestsApi(client);
     this.documents = new KnowledgeDocumentsApi(client);
     this.spaces = new KnowledgeSpacesApi(client);
+    this.providerCatalog = new KnowledgeProviderCatalogApi(client);
   }
 
 }

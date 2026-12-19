@@ -48,13 +48,13 @@ fn open_api_manifest_uses_public_knowledge_prefix_and_api_key_auth() {
     assert_eq!(manifest::PREFIX, "/knowledge/v3/api");
 
     let routes = manifest::ROUTES;
-    assert_eq!(routes.len(), 9);
+    assert_eq!(routes.len(), 16);
     assert_eq!(
         routes
             .iter()
             .filter(|route| route.auth_mode == "api-key")
             .count(),
-        8
+        15
     );
     assert_eq!(
         routes
@@ -352,7 +352,7 @@ async fn open_router_exposes_document_and_ingest_read_routes() {
 #[test]
 fn open_route_manifest_declares_expected_auth_modes_for_all_operations() {
     let manifest = open_route_manifest();
-    assert_eq!(manifest::ROUTES.len(), 9);
+    assert_eq!(manifest::ROUTES.len(), 16);
     for entry in manifest::ROUTES {
         let matched = manifest
             .match_route(entry.method, entry.path)
@@ -593,6 +593,38 @@ fn mcp_route_is_flexible_auth_with_dedicated_permission() {
     assert_eq!(matched.operation_id, "mcp.invoke");
     assert_eq!(matched.auth, RouteAuth::OpenApiFlexible);
     assert_eq!(matched.required_permission, Some("knowledge.mcp.use"));
+}
+
+#[test]
+fn provider_switching_routes_require_platform_management_permission() {
+    let manifest = open_route_manifest();
+    for (method, path, operation_id) in [
+        (
+            "GET",
+            "/knowledge/v3/api/provider_catalog",
+            "providerCatalog.retrieve",
+        ),
+        (
+            "GET",
+            "/knowledge/v3/api/spaces/{spaceId}/provider_bindings",
+            "spaces.providerBindings.list",
+        ),
+        (
+            "PUT",
+            "/knowledge/v3/api/spaces/{spaceId}/provider",
+            "spaces.provider.update",
+        ),
+    ] {
+        assert_route(method, path, operation_id);
+        let matched = manifest
+            .match_route(method, path)
+            .expect("provider Provider route manifest entry");
+        assert_eq!(matched.operation_id, operation_id);
+        assert_eq!(
+            matched.required_permission,
+            Some("knowledge.platform.manage")
+        );
+    }
 }
 
 #[tokio::test]

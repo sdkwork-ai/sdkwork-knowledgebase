@@ -23,7 +23,7 @@
     { "file": "TEST_SPEC.md", "path": "../../../sdkwork-specs/TEST_SPEC.md", "purpose": "Verification." }
   ],
   "contracts": {
-    "layerRole": "protocol-adapter",
+    "layerRole": "backend-service",
     "publicExports": ["."],
     "providedPorts": [
       { "name": "knowledgeMcpService", "export": "." },

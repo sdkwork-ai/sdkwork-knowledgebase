@@ -218,7 +218,7 @@ async fn creating_a_space_records_the_authenticated_creator() {
             description: None,
             owner_subject_type: None,
             owner_subject_id: None,
-            knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
+            knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: Default::default(),
         })
         .await
@@ -245,7 +245,7 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
             description: None,
             owner_subject_type: None,
             owner_subject_id: None,
-            knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
+            knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: KnowledgeSpaceScope::Public,
         })
         .await
@@ -452,7 +452,9 @@ impl KnowledgeAccessControl for RecordingAccessControl {
         request: KnowledgeAccessCheckRequest,
     ) -> Result<KnowledgeAccessGrant, KnowledgeAccessControlError> {
         Ok(KnowledgeAccessGrant {
-            allowed: self.drive_role.is_some_and(|role| role.satisfies(&request.required_role)),
+            allowed: self
+                .drive_role
+                .is_some_and(|role| role.satisfies(&request.required_role)),
             effective_role: self.drive_role,
         })
     }

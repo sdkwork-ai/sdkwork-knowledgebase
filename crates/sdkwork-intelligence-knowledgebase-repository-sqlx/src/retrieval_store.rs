@@ -117,7 +117,7 @@ impl PostgresKnowledgeChunkRetrievalStore {
                 status
             FROM kb_retrieval_trace
             WHERE tenant_id = $1 AND organization_id = $2
-            ORDER BY id DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT $3
             "#,
         )
@@ -152,8 +152,17 @@ impl PostgresKnowledgeChunkRetrievalStore {
             FROM kb_retrieval_trace
             WHERE tenant_id = $1
               AND organization_id = $2
-              AND ($3 IS NULL OR id > $3)
-            ORDER BY id ASC
+              AND (
+                $3 IS NULL
+                OR (created_at, id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_retrieval_trace cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $3
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT $4
             "#,
         )

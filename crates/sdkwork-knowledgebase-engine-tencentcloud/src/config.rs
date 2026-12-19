@@ -1,6 +1,7 @@
 //! Tencent Cloud LLM Knowledge Engine (LKEAP) connector configuration.
 
 use sdkwork_knowledgebase_provider_runtime::env_flag;
+use sdkwork_utils_rust::is_blank;
 use zeroize::Zeroizing;
 
 pub const TENCENTCLOUD_BASE_URL_ENV: &str = "SDKWORK_KNOWLEDGEBASE_TENCENTCLOUD_BASE_URL";
@@ -38,7 +39,7 @@ impl TencentcloudConnectorConfig {
             .unwrap_or_else(|| TENCENTCLOUD_DEFAULT_REGION.to_string());
         let default_knowledge_base_id = std::env::var(TENCENTCLOUD_KNOWLEDGE_BASE_ID_ENV)
             .ok()
-            .filter(|value| !value.trim().is_empty());
+            .filter(|value| !is_blank(Some(value.as_str())));
         Some(Self {
             base_url,
             region,

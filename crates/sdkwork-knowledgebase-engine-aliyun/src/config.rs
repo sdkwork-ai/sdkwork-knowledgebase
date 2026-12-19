@@ -1,6 +1,7 @@
 //! Alibaba Cloud Model Studio Knowledge (Bailian) connector configuration.
 
 use sdkwork_knowledgebase_provider_runtime::env_flag;
+use sdkwork_utils_rust::is_blank;
 use zeroize::Zeroizing;
 
 pub const ALIYUN_BASE_URL_ENV: &str = "SDKWORK_KNOWLEDGEBASE_ALIYUN_BASE_URL";
@@ -24,7 +25,7 @@ impl AliyunConnectorConfig {
             .filter(|value| !value.is_empty())?;
         let default_index_id = std::env::var(ALIYUN_INDEX_ID_ENV)
             .ok()
-            .filter(|value| !value.trim().is_empty());
+            .filter(|value| !is_blank(Some(value.as_str())));
         Some(Self {
             base_url,
             api_key: Zeroizing::new(String::new()),

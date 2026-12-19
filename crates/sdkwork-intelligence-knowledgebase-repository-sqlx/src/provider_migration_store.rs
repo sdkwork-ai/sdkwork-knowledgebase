@@ -227,8 +227,13 @@ impl KnowledgeEngineProviderMigrationStore for SqlxKnowledgeEngineProviderMigrat
         let sql = format!(
             "SELECT {MIGRATION_COLUMNS} FROM kb_provider_migration_operation \
              WHERE tenant_id = $1 AND organization_id = $2 AND space_id = $3 AND status = 1 \
-               AND ($4 IS NULL OR operation_state = $4) AND ($5 IS NULL OR id < $5) \
-             ORDER BY id DESC LIMIT $6"
+               AND ($4 IS NULL OR operation_state = $4) \
+               AND ($5 IS NULL OR (created_at, id) < ( \
+                 SELECT cursor_row.created_at, cursor_row.id \
+                 FROM kb_provider_migration_operation cursor_row \
+                 WHERE cursor_row.tenant_id = $1 AND cursor_row.organization_id = $2 \
+                   AND cursor_row.id = $5)) \
+             ORDER BY created_at DESC, id DESC LIMIT $6"
         );
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
             .bind(to_i64("tenant_id", scope.tenant_id)?)

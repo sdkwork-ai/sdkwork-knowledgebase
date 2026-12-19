@@ -25,12 +25,7 @@ const client = new SdkworkKnowledgebaseOpenClient({
 client.setApiKey('your-api-key');
 
 // Use the SDK
-const params = {
-  space_id: 'space_id',
-  cursor: 'cursor',
-  page_size: 3,
-};
-const result = await client.knowledge.documents.list(params);
+const result = await client.knowledge.providerCatalog.retrieve();
 ```
 
 ## Authentication
@@ -69,13 +64,8 @@ const client = new SdkworkKnowledgebaseOpenClient({
 ### knowledge
 
 ```typescript
-// List knowledge documents
-const params = {
-  space_id: 'space_id',
-  cursor: 'cursor',
-  page_size: 3,
-};
-const result = await client.knowledge.documents.list(params);
+// List registered Provider implementations for space owners
+const result = await client.knowledge.providerCatalog.retrieve();
 ```
 
 ## Error Handling
@@ -84,12 +74,7 @@ const result = await client.knowledge.documents.list(params);
 import { SdkworkKnowledgebaseOpenClient, NetworkError, TimeoutError, AuthenticationError } from '@sdkwork/knowledgebase-sdk';
 
 try {
-  const params = {
-    space_id: 'space_id',
-    cursor: 'cursor',
-    page_size: 3,
-  };
-  const result = await client.knowledge.documents.list(params);
+  const result = await client.knowledge.providerCatalog.retrieve();
 } catch (error) {
   if (error instanceof AuthenticationError) {
     console.error('Authentication failed:', error.message);

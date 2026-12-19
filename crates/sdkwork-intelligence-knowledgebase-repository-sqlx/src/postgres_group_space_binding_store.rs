@@ -17,7 +17,9 @@ use sdkwork_knowledgebase_contract::group_space::{
     GROUP_KNOWLEDGE_SPACE_SOURCE_EVENT_ID_MAX_LENGTH, GROUP_KNOWLEDGE_SPACE_SPACE_UUID_MAX_LENGTH,
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::space::{KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus};
+use sdkwork_knowledgebase_contract::space::{
+    KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+};
 use sdkwork_utils_rust::{is_blank, sha256_hash};
 use sqlx::{AnyPool, Row};
 use std::sync::Arc;

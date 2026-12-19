@@ -122,6 +122,15 @@ export type { PublishKnowledgeWikiSourceFileRequest } from './publish-knowledge-
 export type { KnowledgeWikiSourceFileVersionCommandRequest } from './knowledge-wiki-source-file-version-command-request';
 export type { ChangeKnowledgeWikiSourceFileVisibilityRequest } from './change-knowledge-wiki-source-file-visibility-request';
 export type { KnowledgeWikiSourceFileCommandResult } from './knowledge-wiki-source-file-command-result';
+export type { KnowledgeEngineProviderBindingState } from './knowledge-engine-provider-binding-state';
+export type { KnowledgeEngineCapability } from './knowledge-engine-capability';
+export type { KnowledgeEngineProviderErrorCategory } from './knowledge-engine-provider-error-category';
+export type { KnowledgeEngineProviderBinding } from './knowledge-engine-provider-binding';
+export type { KnowledgeEngineProviderBindingPage } from './knowledge-engine-provider-binding-page';
+export type { UpdateKnowledgeSpaceProviderRequest } from './update-knowledge-space-provider-request';
+export type { KnowledgeSpaceProviderSelection } from './knowledge-space-provider-selection';
+export type { KnowledgeEngineDescriptor } from './knowledge-engine-descriptor';
+export type { KnowledgeEngineProviderCatalog } from './knowledge-engine-provider-catalog';
 export type { GroupLaunchesConsumeResponse } from './group-launches-consume-response';
 export type { SpacesListResponse } from './spaces-list-response';
 export type { SpacesCreateResponse201 } from './spaces-create-response201';
@@ -188,3 +197,6 @@ export type { WikiSourceFilesPublishResponse } from './wiki-source-files-publish
 export type { WikiSourceFilesUnpublishResponse } from './wiki-source-files-unpublish-response';
 export type { WikiSourceFilesVisibilityUpdateResponse } from './wiki-source-files-visibility-update-response';
 export type { WikiSourceFilesListResponse } from './wiki-source-files-list-response';
+export type { ProviderCatalogRetrieveResponse } from './provider-catalog-retrieve-response';
+export type { SpacesProviderBindingsListResponse } from './spaces-provider-bindings-list-response';
+export type { SpacesProviderUpdateResponse } from './spaces-provider-update-response';

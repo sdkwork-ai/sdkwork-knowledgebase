@@ -251,23 +251,40 @@ assert(
 const topologyEnvFiles = listFilesRecursive('etc/topology')
   .filter((relativePath) => relativePath.endsWith('.env'))
   .sort();
-assert(
-  JSON.stringify(topologyEnvFiles) === JSON.stringify(
-    expectedTopologyProfileIds.map((profileId) => `etc/topology/${profileId}.env`).sort(),
-  ),
-  'etc/topology must contain only v5 deploymentProfile.environment env files',
-);
+const generatedTopologyProfileFiles = topologyEnvFiles.filter((relativePath) =>
+  /^etc\/topology\/(?:standalone|cloud)\.(?:development|test|staging|production|demo)\.env$/u
+    .test(relativePath));
+for (const profileId of expectedTopologyProfileIds) {
+  assert(
+    generatedTopologyProfileFiles.includes(`etc/topology/${profileId}.env`),
+    `missing generated topology profile etc/topology/${profileId}.env`,
+  );
+}
+// v5 layered topology keeps the authoritative base / per-environment /
+// per-profile override source layers next to the generated profile files
+// (materialize-topology-env.mjs). Only those layered sources and the generated
+// profile files may live under etc/topology.
+const layeredTopologySourcePattern =
+  /^(?:etc\/topology\/(?:base|(?:standalone|cloud)\.base)\.env|etc\/topology\/environments\/(?:development|test|staging|production|demo)\.base\.env|etc\/topology\/overrides\/(?:standalone|cloud)\.(?:development|test|staging|production|demo)\.env)$/u;
 for (const relativePath of topologyEnvFiles) {
+  if (!generatedTopologyProfileFiles.includes(relativePath)) {
+    assert(
+      layeredTopologySourcePattern.test(relativePath),
+      `etc/topology contains unexpected env file (must be a v5 generated profile or layered source): ${relativePath}`,
+    );
+  }
+  assert(
+    !retiredTopologyPattern.test(readText(relativePath)),
+    `${relativePath} must not contain retired topology vocabulary`,
+  );
+}
+for (const relativePath of expectedTopologyProfileIds.map((profileId) => `etc/topology/${profileId}.env`)) {
   const profileId = path.basename(relativePath, '.env');
   assert(
     v5TopologyProfileIdPattern.test(profileId),
     `${relativePath} must use deploymentProfile.environment profile id`,
   );
   const profileEnvText = readText(relativePath);
-  assert(
-    !retiredTopologyPattern.test(profileEnvText),
-    `${relativePath} must not contain retired topology vocabulary`,
-  );
   if (profileId.startsWith('standalone.')) {
     const values = parseEnvValues(profileEnvText);
     assert(

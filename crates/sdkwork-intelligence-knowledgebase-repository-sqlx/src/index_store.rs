@@ -160,7 +160,7 @@ impl PostgresKnowledgeIndexStore {
             SELECT id, tenant_id, space_id, index_kind, status
             FROM kb_index
             WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
-            ORDER BY id DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT $4
             "#,
         )
@@ -191,8 +191,17 @@ impl PostgresKnowledgeIndexStore {
             WHERE tenant_id = $1
               AND organization_id = $2
               AND status = $3
-              AND ($4 IS NULL OR id > $4)
-            ORDER BY id ASC
+              AND (
+                $4 IS NULL
+                OR (created_at, id) < (
+                  SELECT cursor_row.created_at, cursor_row.id
+                  FROM kb_index cursor_row
+                  WHERE cursor_row.tenant_id = $1
+                    AND cursor_row.organization_id = $2
+                    AND cursor_row.id = $4
+                )
+              )
+            ORDER BY created_at DESC, id DESC
             LIMIT $5
             "#,
         )

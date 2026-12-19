@@ -1,4 +1,4 @@
-import type { DriveUploaderProfile } from 'sdkwork-knowledgebase-pc-core';
+import type { DriveUploaderProfile, SdkworkDriveAppClient } from 'sdkwork-knowledgebase-pc-core';
 import { formatBytes } from '@sdkwork/utils';
 import {
   createDriveNodesImagePreviewReader,
@@ -154,18 +154,38 @@ const BINARY_DOCUMENT_EXTENSIONS = [
 ] as const;
 
 let selectedUserSpaceId: string | undefined;
-const uploadClient = () => {
+const uploadClient = (): SdkworkDriveAppClient | null => {
   if (!isKnowledgebaseApiAvailable() || !isKnowledgebaseDriveApiAvailable()) return null;
   const native = getKnowledgebaseDriveAppSdkClient().client;
   if (KNOWLEDGEBASE_PC_DOCUMENT_UPLOAD.appResourceIdKind !== 'entity' || selectedUserSpaceId === undefined) return native;
-  return {
-    ...native,
-    uploader: {
-      ...native.uploader,
-      upload: (request: Parameters<typeof native.uploader.upload>[0]) => native.uploader.upload({ ...request, spaceId: selectedUserSpaceId }),
-      uploadImage: (request: Parameters<typeof native.uploader.uploadImage>[0]) => native.uploader.uploadImage({ ...request, spaceId: selectedUserSpaceId }),
+  // A spreading clone would drop the uploader's prototype methods
+  // (uploadAvatar/uploadThumbnail/... are class methods on the Drive client).
+  // Keep the live uploader and intercept only the profile-upload entry points
+  // so every variant routes to the bound user space.
+  const boundSpaceId = selectedUserSpaceId;
+  const boundUploader = new Proxy(native.uploader, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        if (typeof property === 'string' && property.startsWith('upload')) {
+          const requestIndex = property === 'uploadByProfile' ? 1 : 0;
+          const request = args[requestIndex];
+          if (request !== null && typeof request === 'object') {
+            args[requestIndex] = { ...(request as Record<string, unknown>), spaceId: boundSpaceId };
+          }
+        }
+        return Reflect.apply(value as (...callArgs: unknown[]) => unknown, target, args);
+      };
     },
-  };
+  });
+  return new Proxy(native, {
+    get(target, property, receiver) {
+      if (property === 'uploader') return boundUploader;
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 };
 
 export function bindKnowledgebaseUploadSpace(spaceId: string): void {

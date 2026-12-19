@@ -19,6 +19,7 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
 };
 use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionContext;
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
+use sdkwork_utils_rust::is_blank;
 use std::sync::Arc;
 
 pub use client::AliyunApiClient;
@@ -119,7 +120,7 @@ impl KnowledgeEngine for AliyunKnowledgeEngine {
                 )
             })?
             .into_secret();
-        if binding.remote_resource_id.trim().is_empty() {
+        if is_blank(Some(binding.remote_resource_id.as_str())) {
             return Err(KnowledgeEngineError::Validation(
                 "Aliyun Model Studio binding requires an index id as the remote resource"
                     .to_string(),

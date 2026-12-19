@@ -217,7 +217,7 @@ describe('uploadKnowledgebaseFiles', () => {
   });
 
   it('does not reuse the previous knowledge upload target after switching spaces', async () => {
-    const upload = vi.fn(async (input: { originalFileName: string }) => ({
+    const upload = vi.fn(async (input: { originalFileName: string; spaceId: string; parentNodeId?: string }) => ({
       uploadItem: { nodeId: `node-${input.originalFileName}` },
     }));
     const ingest = vi.fn(async () => ({ job: { id: 'ingest-next', state: 'queued' } }));
