@@ -19,10 +19,18 @@ const forbiddenRootPatterns = [
 
 const forbiddenE2ePatterns = [/^debug\..+\.spec\.ts$/i];
 
+// Browser runtime-env carriers are profile-scoped (deployment profile x
+// environment) since the deployment-profile migration; the legacy
+// `runtime-env.<env>.example.json` carriers were deliberately removed. The
+// committed PC deployment config is the authority for the carrier of each
+// profile, so require exactly those source files to exist.
+const deploymentConfigPath = path.join(pcRoot, 'etc', 'sdkwork.deployment.config.json');
+const deploymentConfig = JSON.parse(readFileSync(deploymentConfigPath, 'utf8'));
 const requiredConfigExamples = [
-  'config/browser/runtime-env.development.example.json',
-  'config/browser/runtime-env.staging.example.json',
-  'config/browser/runtime-env.production.example.json',
+  ...Object.values(deploymentConfig.profiles ?? {}).map((profile) =>
+    path
+      .relative(pcRoot, path.resolve(pcRoot, 'etc', profile.source))
+      .replaceAll('\\', '/')),
   'config/desktop/sdkwork-knowledgebase-pc.development.toml.example',
   'config/desktop/sdkwork-knowledgebase-pc.production.toml.example',
 ];

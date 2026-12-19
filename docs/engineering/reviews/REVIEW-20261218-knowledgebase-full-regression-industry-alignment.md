@@ -299,3 +299,18 @@ Known limits: the rerank is lexical (no model-provider-backed cross-encoder).
 The hosted profile-loading integration itself (Postgres profile store) is
 covered only by compile checks and route tests that inject the service; no live
 Postgres integration test was run.
+
+## 11. Repository Gates Re-alignment (PC hygiene + architecture alignment)
+
+- `tools/check_pc_app_hygiene.mjs` now derives the required browser
+  runtime-env carriers from `apps/sdkwork-knowledgebase-pc/etc/sdkwork.deployment.config.json`
+  (profile-scoped `runtime-env.<profile>.<environment>.json`) instead of the
+  legacy `runtime-env.<environment>.example.json` names that commit `b73ddacd`
+  deliberately removed. The desktop TOML examples are still required.
+  `pnpm check:pc-app-hygiene` now passes.
+- `tools/check_sdkwork_knowledgebase_architecture_alignment.mjs` now accepts the
+  v5 layered topology layout (shared `base.env` / `*.base.env`,
+  `environments/*.base.env`, `overrides/*.env`, plus the demo profiles) next to
+  the eight canonical generated profile env files. Unknown files, missing
+  canonical profiles, and retired topology vocabulary still fail.
+  `pnpm check:architecture-alignment` now passes.
