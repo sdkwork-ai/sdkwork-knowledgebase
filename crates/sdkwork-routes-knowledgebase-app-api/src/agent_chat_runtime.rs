@@ -127,15 +127,11 @@ impl KnowledgebaseRetrievalClient for RuntimeKnowledgebaseRetrievalClient {
         request: KnowledgeRetrievalRequest,
     ) -> Result<sdkwork_knowledgebase_contract::KnowledgeRetrievalResult, String> {
         let retrieval = HostedRetrievalService::new(self.runtime.clone());
-        let context = KnowledgeAppRequestContext {
-            tenant_id: request.tenant_id,
-            actor_id: request.actor_id,
-            organization_id: None,
-            session_id: None,
-            request_id: uuid::Uuid::new_v4().to_string(),
-            trace_id: None,
-            idempotency_key: None,
-        };
+        let context = retrieval_app_context(
+            request.tenant_id,
+            request.actor_id,
+            self.execution_context.organization_id,
+        );
         block_on_async(async move { retrieval.retrieve(context, request).await })
             .map_err(|error| error.to_string())?
             .map_err(|error| error.to_string())
@@ -230,6 +226,35 @@ impl KnowledgebaseRetrievalClient for RuntimeKnowledgebaseRetrievalClient {
             })
             .filter(|document| filter.matches(document))
             .collect())
+    }
+}
+
+fn retrieval_app_context(
+    tenant_id: u64,
+    actor_id: Option<u64>,
+    organization_id: u64,
+) -> KnowledgeAppRequestContext {
+    KnowledgeAppRequestContext {
+        tenant_id,
+        actor_id,
+        organization_id: Some(organization_id),
+        session_id: None,
+        request_id: uuid::Uuid::new_v4().to_string(),
+        trace_id: None,
+        idempotency_key: None,
+    }
+}
+
+#[cfg(test)]
+mod retrieval_scope_tests {
+    use super::retrieval_app_context;
+
+    #[test]
+    fn retrieval_context_preserves_tenant_zero_and_positive_organization() {
+        let tenant_global = retrieval_app_context(100_001, Some(7), 0);
+        assert_eq!(tenant_global.organization_id, Some(0));
+        let organization = retrieval_app_context(100_001, Some(7), 42);
+        assert_eq!(organization.organization_id, Some(42));
     }
 }
 
