@@ -66,6 +66,11 @@ use std::sync::Arc;
 const KNOWLEDGE_OKF_BACKGROUND_JOB_BUDGET: std::time::Duration =
     std::time::Duration::from_secs(300);
 
+/// The verified request scope, not the deployment store's bound lane.
+fn request_backend_organization_id(context: &KnowledgeBackendRequestContext) -> u64 {
+    context.organization_id.unwrap_or(0)
+}
+
 #[derive(Clone)]
 pub(crate) struct HostedBackendApi {
     runtime: KnowledgebaseRuntime,
@@ -76,9 +81,9 @@ impl HostedBackendApi {
         Self { runtime }
     }
 
-    /// Resolves the organization lane for a backend space read: the
-    /// server-resolved session organization when present, otherwise the
-    /// runtime lane. The tenant must match the runtime tenant; a mismatch
+    /// Resolves the verified organization lane for a backend space read.
+    /// TENANT is the tenant-global `0` lane, never the deployment organization.
+    /// The tenant must match the runtime tenant; a mismatch
     /// fails closed. Enterprise sessions therefore only ever read their own
     /// enterprise's member spaces.
     fn backend_lane_organization_id(
@@ -92,10 +97,7 @@ impl HostedBackendApi {
                 "authenticated tenant does not match configured runtime tenant",
             ));
         }
-        Ok(context
-            .organization_id
-            .filter(|value| *value != 0)
-            .unwrap_or_else(|| self.runtime.organization_id()))
+        Ok(request_backend_organization_id(context))
     }
 
     fn provider_execution_context(
@@ -118,9 +120,7 @@ impl HostedBackendApi {
         let allowed_space_ids = space_id.into_iter().collect::<Vec<_>>();
         Ok(KnowledgeEngineExecutionContext {
             tenant_id: context.tenant_id,
-            organization_id: context
-                .organization_id
-                .unwrap_or_else(|| self.runtime.organization_id()),
+            organization_id: request_backend_organization_id(context),
             actor_id: operator_id.to_string(),
             permission_scope: context.permission_scope.clone(),
             data_scope: KnowledgeEngineDataScope {
@@ -2006,6 +2006,29 @@ fn map_okf_concept(
             detail,
         ),
         other => map_internal(other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod organization_scope_tests {
+    use super::request_backend_organization_id;
+    use sdkwork_routes_knowledgebase_backend_api::KnowledgeBackendRequestContext;
+
+    #[test]
+    fn tenant_level_request_uses_zero_not_a_deployment_organization() {
+        let context = |organization_id| KnowledgeBackendRequestContext {
+            tenant_id: 100_001,
+            operator_id: Some(42),
+            organization_id,
+            permission_scope: Vec::new(),
+            trace_id: "scope-test".to_string(),
+        };
+        assert_eq!(request_backend_organization_id(&context(None)), 0);
+        assert_eq!(request_backend_organization_id(&context(Some(0))), 0);
+        assert_eq!(
+            request_backend_organization_id(&context(Some(200_001))),
+            200_001
+        );
     }
 }
 

@@ -60,27 +60,25 @@ pub(crate) fn ensure_runtime_organization(
     Ok(())
 }
 
-/// Resolves the organization lane for a caller-scoped space operation: the
-/// session organization when the credential carries one, otherwise the
-/// store-bound runtime lane (tenant/personal sessions).
+/// Resolves the verified organization lane for a caller-scoped space operation.
+/// A TENANT credential is the tenant-global `0` lane; never the deployment's
+/// store-bound organization. The runtime parameter is retained for callers.
 pub(crate) fn effective_organization_id(
-    runtime: &KnowledgebaseRuntime,
+    _runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
 ) -> u64 {
-    context
-        .organization_id
-        .filter(|value| *value != 0)
-        .unwrap_or_else(|| runtime.organization_id())
+    request_organization_id(context)
+}
+
+fn request_organization_id(context: &KnowledgeAppRequestContext) -> u64 {
+    context.organization_id.unwrap_or(0)
 }
 
 fn effective_organization_owner_id(
-    runtime: &KnowledgebaseRuntime,
+    _runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
 ) -> u64 {
-    context
-        .organization_id
-        .filter(|id| *id != 0)
-        .unwrap_or_else(|| runtime.organization_id())
+    request_organization_id(context)
 }
 
 pub(crate) async fn require_writer_drive_space(
@@ -1044,5 +1042,21 @@ mod tests {
             resolve_agent_profile_access(&profile, Some(99)),
             AgentProfileAccess::Denied
         );
+    }
+
+    #[test]
+    fn request_organization_lane_keeps_tenant_zero_and_positive_scope() {
+        let context = |organization_id| KnowledgeAppRequestContext {
+            tenant_id: 100_001,
+            actor_id: Some(42),
+            organization_id,
+            session_id: None,
+            request_id: "scope-test".to_string(),
+            trace_id: None,
+            idempotency_key: None,
+        };
+        assert_eq!(request_organization_id(&context(None)), 0);
+        assert_eq!(request_organization_id(&context(Some(0))), 0);
+        assert_eq!(request_organization_id(&context(Some(200_001))), 200_001);
     }
 }
