@@ -145,11 +145,12 @@ impl KnowledgeSourceStore for PostgresKnowledgeSourceStore {
         let tenant_id = source_to_i64("tenant_id", self.tenant_id)?;
         let organization_id = source_to_i64("organization_id", self.organization_id)?;
         let source_id = source_to_i64("source_id", source_id)?;
-        let row = sqlx::query(
+        let metadata_expr = self.timestamp_dialect.sql_json_expr("$5");
+        let sql = format!(
             r#"
             UPDATE kb_source
             SET provider = $4,
-                metadata = CAST($5 AS JSONB),
+                metadata = {metadata_expr},
                 updated_at = CURRENT_TIMESTAMP,
                 version = version + 1
             WHERE tenant_id = $1
@@ -158,8 +159,9 @@ impl KnowledgeSourceStore for PostgresKnowledgeSourceStore {
               AND status = $6
             RETURNING id, space_id, source_type, provider, drive_bucket, drive_prefix,
                       CAST(metadata AS TEXT) AS metadata
-            "#,
-        )
+            "#
+        );
+        let row = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(tenant_id)
         .bind(organization_id)
         .bind(source_id)

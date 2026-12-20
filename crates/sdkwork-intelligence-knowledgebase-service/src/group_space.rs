@@ -674,6 +674,7 @@ impl<'a> KnowledgeGroupKnowledgeSpaceService<'a> {
     fn space_service(&self, scope: GroupKnowledgeSpaceScope) -> KnowledgeSpaceService<'_> {
         let service = KnowledgeSpaceService::new(self.space_store, self.okf_bundle_initializer)
             .with_drive_context(scope.tenant_id.to_string(), self.operator_id.clone())
+            .with_organization_id(scope.organization_id)
             .with_drive_space_provisioner(self.drive_space_provisioner)
             .with_access_control(self.access_control);
         let service = match self.publication_actor_id {
