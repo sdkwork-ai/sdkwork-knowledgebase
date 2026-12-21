@@ -306,6 +306,30 @@ async fn spaces_read_permission_authorizes_organization_lane_listing() {
 }
 
 #[tokio::test]
+async fn spaces_read_permission_authorizes_tenant_lane_listing() {
+    // The same operation remains available to a TENANT login; the runtime
+    // binds its tenant-global 0 lane without requiring an organization.
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        None,
+        vec!["knowledge.spaces.read".to_string()],
+    );
+
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("GET")
+                .uri("/backend/v3/api/knowledge/spaces")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn spaces_listing_without_read_permission_is_forbidden() {
     let app = with_backend_context(
         build_router_with_backend_api(OkBackendApi, 100_001),
@@ -386,6 +410,32 @@ async fn spaces_write_permission_authorizes_space_creation() {
         .unwrap();
     let body = String::from_utf8(bytes.to_vec()).unwrap();
     assert!(body.contains("Team KB"), "unexpected response body: {body}");
+}
+
+#[tokio::test]
+async fn spaces_write_permission_authorizes_tenant_personal_space_creation() {
+    install_test_audit_persistence();
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        None,
+        vec!["knowledge.spaces.write".to_string()],
+    );
+
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/backend/v3/api/knowledge/spaces")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"name":"Personal KB","description":"Tenant lane","scope":"personal"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::CREATED);
 }
 
 #[tokio::test]

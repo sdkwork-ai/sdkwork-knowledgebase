@@ -21,7 +21,7 @@ use sdkwork_knowledgebase_contract::rag::{
 use sdkwork_knowledgebase_contract::{
     ingest::IngestionJob, GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace,
     KnowledgeSpaceMember, KnowledgeSpaceMemberRole, KnowledgeSpaceMemberSubjectType,
-    UpdateKnowledgeSpaceRequest,
+    KnowledgeSpaceScope, UpdateKnowledgeSpaceRequest,
 };
 use sdkwork_utils_rust::{is_blank, SdkWorkPageData};
 use std::collections::HashSet;
@@ -72,6 +72,23 @@ pub(crate) fn effective_organization_id(
 
 fn request_organization_id(context: &KnowledgeAppRequestContext) -> u64 {
     context.organization_id.unwrap_or(0)
+}
+
+/// Team spaces are owned by an organization subject. A tenant-level login has
+/// no verified organization to own that lane, so the operation is rejected
+/// with the canonical organization-scope error instead of creating a
+/// tenant-global row or selecting an organization implicitly.
+pub(crate) fn ensure_space_scope_allowed(
+    context: &KnowledgeAppRequestContext,
+    scope: KnowledgeSpaceScope,
+) -> ApiResult<()> {
+    if scope == KnowledgeSpaceScope::Team && request_organization_id(context) == 0 {
+        return Err(ApiError::forbidden(
+            "organization_context_required",
+            "team knowledge spaces require an organization login",
+        ));
+    }
+    Ok(())
 }
 
 fn effective_organization_owner_id(
@@ -351,6 +368,7 @@ pub(crate) async fn create_space_with_context(
     request: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest,
 ) -> ApiResult<KnowledgeSpace> {
     ensure_runtime_tenant(runtime, context)?;
+    ensure_space_scope_allowed(context, request.scope)?;
     let actor_id = require_numeric_actor_id(context)?;
     let file_registry = OkfBundleFileRegistryService::new(runtime.okf_bundle_file_store());
     let okf_initializer = OkfBundleInitializerService::new(runtime.drive_storage())
@@ -394,6 +412,9 @@ pub(crate) async fn update_space_with_context(
     request: UpdateKnowledgeSpaceRequest,
 ) -> ApiResult<KnowledgeSpace> {
     ensure_runtime_tenant(runtime, context)?;
+    if let Some(scope) = request.scope {
+        ensure_space_scope_allowed(context, scope)?;
+    }
     let actor_id = require_actor_id(context)?;
     let scope = GroupKnowledgeSpaceScope {
         tenant_id: context.tenant_id,
@@ -1058,5 +1079,30 @@ mod tests {
         assert_eq!(request_organization_id(&context(None)), 0);
         assert_eq!(request_organization_id(&context(Some(0))), 0);
         assert_eq!(request_organization_id(&context(Some(200_001))), 200_001);
+    }
+
+    #[test]
+    fn team_space_scope_requires_a_verified_organization_login() {
+        let context = |organization_id| KnowledgeAppRequestContext {
+            tenant_id: 100_001,
+            actor_id: Some(42),
+            organization_id,
+            session_id: None,
+            request_id: "team-scope-test".to_string(),
+            trace_id: None,
+            idempotency_key: None,
+        };
+
+        for organization_id in [None, Some(0)] {
+            let error =
+                ensure_space_scope_allowed(&context(organization_id), KnowledgeSpaceScope::Team)
+                    .expect_err("TENANT login must not create a team space");
+            assert_eq!(error.status_code(), StatusCode::FORBIDDEN);
+            assert_eq!(error.error_code(), "organization_context_required");
+        }
+        assert!(
+            ensure_space_scope_allowed(&context(Some(200_001)), KnowledgeSpaceScope::Team).is_ok()
+        );
+        assert!(ensure_space_scope_allowed(&context(None), KnowledgeSpaceScope::Personal).is_ok());
     }
 }

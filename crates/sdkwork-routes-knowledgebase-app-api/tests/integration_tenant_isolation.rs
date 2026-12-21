@@ -130,7 +130,7 @@ async fn tenant_id_mismatch_rejects_space_creation() {
 
 #[ignore = "requires a PostgreSQL integration environment; the Knowledgebase server runtime requires PostgreSQL by architecture"]
 #[tokio::test]
-async fn organization_id_mismatch_rejects_when_runtime_org_configured() {
+async fn organization_scope_uses_the_verified_session_lane_when_runtime_org_configured() {
     let _guard = tenant_isolation_test_lock().await;
     let _org_env = TestEnvVarGuard::set("SDKWORK_KNOWLEDGEBASE_ORGANIZATION_ID", "100");
     let Some(runtime) = test_runtime().await else {
@@ -150,8 +150,8 @@ async fn organization_id_mismatch_rejects_when_runtime_org_configured() {
                 .extension(app_context(1, 42, Some(200)))
                 .body(Body::from(
                     json!({
-                        "name": "org-mismatch-space",
-                        "description": "must be rejected"
+                        "name": "verified-organization-space",
+                        "description": "must use the verified session organization lane"
                     })
                     .to_string(),
                 ))
@@ -160,9 +160,9 @@ async fn organization_id_mismatch_rejects_when_runtime_org_configured() {
         .await
         .unwrap();
 
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert_eq!(response.status(), StatusCode::CREATED);
     let body = response_body_json(response).await;
-    assert_eq!(body["code"].as_i64(), Some(40304));
+    assert_eq!(body["name"].as_str(), Some("verified-organization-space"));
 }
 
 /// Regression (PERMISSION_STANDARD_SPEC §Tenant-Default Organization Context): a personal
@@ -202,6 +202,40 @@ async fn personal_tenant_session_creates_space_when_runtime_org_configured() {
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::CREATED);
+}
+
+#[ignore = "requires a PostgreSQL integration environment; the Knowledgebase server runtime requires PostgreSQL by architecture"]
+#[tokio::test]
+async fn tenant_session_cannot_create_an_organization_owned_team_space() {
+    let _guard = tenant_isolation_test_lock().await;
+    let _org_env = TestEnvVarGuard::set("SDKWORK_KNOWLEDGEBASE_ORGANIZATION_ID", "100");
+    let Some(runtime) = test_runtime().await else {
+        return;
+    };
+    let app = runtime.build_full_app_router();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri(paths::SPACES)
+                .header("content-type", "application/json")
+                .extension(app_context(1, 42, None))
+                .body(Body::from(
+                    json!({
+                        "name": "tenant-team-space",
+                        "scope": "team"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body = response_body_json(response).await;
+    assert_eq!(body["code"].as_i64(), Some(40304));
 }
 
 async fn create_space(runtime: &KnowledgebaseRuntime, context: KnowledgeAppRequestContext) -> u64 {

@@ -448,6 +448,7 @@ fn method_from_openapi(method_name: &str) -> Method {
         "get" => Method::GET,
         "patch" => Method::PATCH,
         "post" => Method::POST,
+        "put" => Method::PUT,
         value => panic!("unsupported OpenAPI method: {value}"),
     }
 }
