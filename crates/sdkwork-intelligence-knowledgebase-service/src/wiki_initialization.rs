@@ -51,6 +51,42 @@ impl<'a> KnowledgeWikiInitializationService<'a> {
         }
     }
 
+    /// Ensures the canonical Drive source scope (root folder, `sources/raw`, and
+    /// its root-scope subscription) before any permission anchor is resolved for
+    /// a newly created space. Wiki publication provisioning may still be
+    /// pending and is deliberately not required here; the operation is
+    /// idempotent and later initialization reuses the same scope.
+    pub async fn ensure_source_scope(
+        &self,
+        drive_space_id: &str,
+        knowledgebase_uuid: &str,
+    ) -> Result<KnowledgebaseRawScope, KnowledgeWikiInitializationError> {
+        if is_blank(Some(drive_space_id)) || is_blank(Some(knowledgebase_uuid)) {
+            return Err(KnowledgeWikiInitializationError::InvalidRequest(
+                "drive_space_id and knowledgebase_uuid are required".to_string(),
+            ));
+        }
+        let source_scope = self
+            .drive_scope
+            .ensure_raw_scope(EnsureKnowledgebaseRawScopeRequest {
+                drive_space_id: drive_space_id.to_string(),
+                knowledgebase_uuid: knowledgebase_uuid.to_string(),
+            })
+            .await?;
+        if source_scope.drive_space_id != drive_space_id
+            || source_scope.knowledgebase_uuid != knowledgebase_uuid
+            || is_blank(Some(&source_scope.raw_folder_node_id))
+            || source_scope.consumer_kind != KNOWLEDGEBASE_RAW_CONSUMER_KIND
+            || !source_scope.scope_status.eq_ignore_ascii_case("ACTIVE")
+        {
+            return Err(KnowledgeWikiInitializationError::IdentityConflict(
+                "Drive returned a root scope that does not match the canonical Knowledgebase raw root"
+                    .to_string(),
+            ));
+        }
+        Ok(source_scope)
+    }
+
     pub async fn initialize(
         &self,
         request: InitializeKnowledgeWikiRequest,

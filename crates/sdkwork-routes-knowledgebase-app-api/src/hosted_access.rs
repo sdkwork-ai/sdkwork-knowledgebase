@@ -374,11 +374,16 @@ pub(crate) async fn create_space_with_context(
     let okf_initializer = OkfBundleInitializerService::new(runtime.drive_storage())
         .with_registry(&file_registry)
         .with_drive_workspace(runtime.drive_workspace());
+    // Provision the Drive source scope with the verified actor as its creator.
+    // The process-wide runtime operator is a service identity and cannot own
+    // the root scope that anchors the creator's Drive ACL.
+    let actor_operator_id = actor_id.to_string();
+    let wiki_drive_scope = runtime.wiki_drive_scope_for_operator(&actor_operator_id);
     let wiki_initializer =
         sdkwork_intelligence_knowledgebase_service::wiki_initialization::KnowledgeWikiInitializationService::new(
             runtime.wiki_store(),
             runtime.wiki_store(),
-            runtime.wiki_drive_scope(),
+            wiki_drive_scope.as_ref(),
         );
     KnowledgeSpaceService::new(runtime.space_store(), &okf_initializer)
         .with_drive_context(runtime.tenant_id_str(), runtime.operator_id())

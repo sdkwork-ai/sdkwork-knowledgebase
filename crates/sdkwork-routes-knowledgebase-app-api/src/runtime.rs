@@ -656,6 +656,23 @@ impl FrameworkReadinessCheck for KnowledgebaseRuntimeReadinessCheck {
     }
 }
 
+/// Resolves the organization lane for a knowledge-engine execution context from
+/// the verified request credential. The deployment-owned runtime organization
+/// is never a request scope: TENANT logins use the tenant-global `0` lane and
+/// ORGANIZATION logins keep their positive organization id (API_SPEC §10.4).
+fn resolve_knowledge_engine_execution_organization(
+    runtime_tenant_id: u64,
+    request_context: &KnowledgeAppRequestContext,
+) -> Result<u64, crate::ApiError> {
+    if request_context.tenant_id != runtime_tenant_id {
+        return Err(crate::ApiError::forbidden(
+            "knowledge_engine_tenant_scope_mismatch",
+            "request tenant does not match the Knowledgebase runtime",
+        ));
+    }
+    Ok(request_context.organization_id.unwrap_or(0))
+}
+
 fn outbox_max_retries() -> u32 {
     std::env::var("SDKWORK_KNOWLEDGEBASE_OUTBOX_MAX_RETRIES")
         .ok()
@@ -1423,21 +1440,12 @@ impl KnowledgebaseRuntime {
             KnowledgeEngineDataScope, KnowledgeEngineExecutionContext,
         };
 
-        if request_context.tenant_id != self.tenant_id {
-            return Err(crate::ApiError::forbidden(
-                "knowledge_engine_tenant_scope_mismatch",
-                "request tenant does not match the Knowledgebase runtime",
-            ));
-        }
-        let organization_id = request_context
-            .organization_id
-            .unwrap_or(self.organization_id);
-        if organization_id != self.organization_id {
-            return Err(crate::ApiError::forbidden(
-                "knowledge_engine_organization_scope_mismatch",
-                "request organization does not match the Knowledgebase runtime",
-            ));
-        }
+        // The execution organization is the verified session lane, not the
+        // deployment-owned default organization. The runtime organization only
+        // defaults workers and store-bound operations; it must never reject or
+        // replace the credential-resolved lane here.
+        let organization_id =
+            resolve_knowledge_engine_execution_organization(self.tenant_id, request_context)?;
         let actor_id = request_context.actor_id.ok_or_else(|| {
             crate::ApiError::unauthorized(
                 "knowledge_engine_actor_required",
@@ -1476,7 +1484,7 @@ impl KnowledgebaseRuntime {
 
         Ok(KnowledgeEngineExecutionContext {
             tenant_id: self.tenant_id,
-            organization_id: self.organization_id,
+            organization_id,
             actor_id: actor_id.to_string(),
             permission_scope: vec!["knowledge.read".to_string()],
             data_scope: KnowledgeEngineDataScope {
@@ -1721,6 +1729,16 @@ impl KnowledgebaseRuntime {
 
     pub(crate) fn wiki_drive_scope(&self) -> &dyn KnowledgeWikiDriveScope {
         self.wiki_drive_scope.as_ref()
+    }
+
+    /// Per-request Drive root-scope ports attributed to the verified actor, so
+    /// a newly provisioned Knowledgebase source scope records that user as its
+    /// creator instead of the process-wide deployment operator.
+    pub(crate) fn wiki_drive_scope_for_operator(
+        &self,
+        operator_id: &str,
+    ) -> Arc<dyn KnowledgeWikiDriveScope> {
+        build_wiki_drive_ports(self.drive_pool.clone(), &self.tenant_id_str, operator_id).0
     }
 
     pub(crate) fn wiki_drive_source(&self) -> &dyn KnowledgeWikiDriveSource {
@@ -2937,6 +2955,59 @@ impl crate::KnowledgeAppApi for AgentAndRetrievalHostedApi {
         self.agent
             .create_agent_chat(context, profile_id, request, credentials)
             .await
+    }
+}
+
+#[cfg(test)]
+mod knowledge_engine_scope_tests {
+    use super::resolve_knowledge_engine_execution_organization;
+    use crate::KnowledgeAppRequestContext;
+    use axum::http::StatusCode;
+
+    fn context(tenant_id: u64, organization_id: Option<u64>) -> KnowledgeAppRequestContext {
+        KnowledgeAppRequestContext {
+            tenant_id,
+            actor_id: Some(42),
+            organization_id,
+            session_id: None,
+            request_id: "knowledge-engine-scope-test".to_string(),
+            trace_id: None,
+            idempotency_key: None,
+        }
+    }
+
+    #[test]
+    fn execution_organization_uses_the_verified_session_lane() {
+        // TENANT logins project the tenant-global sentinel 0 from the verified
+        // credential; the deployment-owned runtime organization is irrelevant.
+        for organization_id in [None, Some(0)] {
+            assert_eq!(
+                resolve_knowledge_engine_execution_organization(
+                    100_001,
+                    &context(100_001, organization_id)
+                )
+                .expect("TENANT lane"),
+                0
+            );
+        }
+        // ORGANIZATION logins keep their positive organization id even when a
+        // different deployment organization is configured.
+        assert_eq!(
+            resolve_knowledge_engine_execution_organization(
+                100_001,
+                &context(100_001, Some(200_001))
+            )
+            .expect("ORGANIZATION lane"),
+            200_001
+        );
+    }
+
+    #[test]
+    fn tenant_mismatch_still_fails_closed() {
+        let error = resolve_knowledge_engine_execution_organization(100_001, &context(2, Some(0)))
+            .expect_err("tenant mismatch must be rejected");
+        assert_eq!(error.status_code(), StatusCode::FORBIDDEN);
+        assert_eq!(error.error_code(), "knowledge_engine_tenant_scope_mismatch");
     }
 }
 

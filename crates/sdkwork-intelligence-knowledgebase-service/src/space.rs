@@ -705,6 +705,27 @@ impl<'a> KnowledgeSpaceService<'a> {
             }
         }
 
+        // The Drive ACL anchor for a new space is its root folder. Ensure the
+        // canonical Knowledgebase source scope (and with it the root folder and
+        // root-scope subscription) before granting the creator access or
+        // initializing OKF files, both of which resolve that anchor.
+        if let (Some(initializer), Some(drive_space_id)) =
+            (self.wiki_initializer, space.drive_space_id.as_deref())
+        {
+            if let Err(error) = initializer
+                .ensure_source_scope(drive_space_id, &space.uuid)
+                .await
+            {
+                let error = self
+                    .cleanup_created_drive_space(
+                        drive_cleanup.as_ref(),
+                        KnowledgeSpaceServiceError::WikiDriveSourceScope(error.to_string()),
+                    )
+                    .await;
+                return Err(self.cleanup_created_space(space.id, error).await);
+            }
+        }
+
         if let Some(drive_context) = drive_context {
             if space.drive_space_id.is_some() {
                 if let Err(error) = self
@@ -956,6 +977,8 @@ pub enum KnowledgeSpaceServiceError {
     DriveSpaceProvisioner(#[from] KnowledgeDriveSpaceProvisionerError),
     #[error(transparent)]
     AccessControl(#[from] KnowledgeAccessControlError),
+    #[error("knowledge space Drive source scope initialization failed: {0}")]
+    WikiDriveSourceScope(String),
     #[error("knowledge space initialization failed: {original}; cleanup failed: {cleanup}")]
     InitializationCleanup {
         original: String,

@@ -182,26 +182,36 @@ async fn personal_tenant_session_creates_space_when_runtime_org_configured() {
     };
     let app = runtime.build_full_app_router();
 
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method(Method::POST)
-                .uri(paths::SPACES)
-                .header("content-type", "application/json")
-                .extension(app_context(1, 42, None))
-                .body(Body::from(
-                    json!({
-                        "name": "personal-tenant-space",
-                        "description": "must succeed without organization context"
-                    })
-                    .to_string(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+    // A TENANT credential projects the organization sentinel as `Some(0)` in
+    // the gateway; an older fixture passed `None`. Both are the same
+    // tenant-global lane and must create a personal space.
+    for (index, organization_id) in [None, Some(0)].into_iter().enumerate() {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(paths::SPACES)
+                    .header("content-type", "application/json")
+                    .extension(app_context(1, 42, organization_id))
+                    .body(Body::from(
+                        json!({
+                            "name": format!("personal-tenant-space-{index}"),
+                            "description": "must succeed without organization context"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
 
-    assert_eq!(response.status(), StatusCode::CREATED);
+        assert_eq!(
+            response.status(),
+            StatusCode::CREATED,
+            "TENANT organization_id={organization_id:?} must create a personal space"
+        );
+    }
 }
 
 #[ignore = "requires a PostgreSQL integration environment; the Knowledgebase server runtime requires PostgreSQL by architecture"]

@@ -357,6 +357,9 @@ impl From<KnowledgeSpaceServiceError> for ApiError {
                 }
                 other => Self::internal("knowledge_space_access_control_failed", other.to_string()),
             },
+            KnowledgeSpaceServiceError::WikiDriveSourceScope(detail) => {
+                Self::internal("knowledge_space_drive_source_scope_failed", detail)
+            }
             KnowledgeSpaceServiceError::InitializationCleanup { original, .. }
             | KnowledgeSpaceServiceError::DriveSpaceCleanup { original, .. } => {
                 Self::internal("knowledge_space_initialization_failed", original)
