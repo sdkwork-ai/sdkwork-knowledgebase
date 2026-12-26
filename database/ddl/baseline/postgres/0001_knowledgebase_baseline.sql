@@ -1767,7 +1767,6 @@ BEGIN
             'kb_provider_binding',
             'kb_provider_default',
             'kb_provider_migration_operation',
-            'kb_audit_legal_hold',
             'kb_site_publication',
             'kb_source_file_projection',
             'kb_source_file_rendition',
