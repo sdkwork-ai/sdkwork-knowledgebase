@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { PROTOCOL_VERSION, invokeCapability, localError } from './capability-bridge.mjs'
 
 export const KNOWLEDGE_SDK = '@sdkwork/knowledgebase-app-sdk'
-export const SPACE_CATEGORIES = [
-  'general', 'news', 'article', 'blog', 'report', 'academic', 'copywriting',
-  'documentation', 'guide', 'faq', 'policy', 'note', 'novel', 'book', 'script', 'poetry',
-]
+/**
+ * Category codes are maintained independently in `kb_space_category`; the
+ * built-in defaults include general, news, article, novel, etc., and custom
+ * categories created through the space-category API use the same code shape.
+ */
+export const SPACE_CATEGORY_CODE_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/u
 export const DEFAULT_SPACE_CATEGORY = 'article'
 
 export class InputError extends Error {
@@ -57,6 +59,23 @@ export function optionalEnum(input, key, allowed) {
     throw new InputError('knowledge.invalid_field', `${key} is not an allowed value.`, { field: key })
   }
   return value
+}
+
+export function optionalCategoryCode(input, key = 'category') {
+  const value = input[key]
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') {
+    throw new InputError('knowledge.invalid_category', `${key} must be a category code string.`, { field: key })
+  }
+  const normalized = value.trim().toLowerCase()
+  if (!SPACE_CATEGORY_CODE_PATTERN.test(normalized)) {
+    throw new InputError(
+      'knowledge.invalid_category',
+      `${key} must be a valid knowledge space category code.`,
+      { field: key },
+    )
+  }
+  return normalized
 }
 
 /**

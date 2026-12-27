@@ -20,6 +20,15 @@ import {
 } from './knowledgeAssetLibraryService';
 import { KnowledgeSpaceMembersService, type KnowledgeSpaceMemberUi } from './knowledgeSpaceMembersService';
 export type { KnowledgeSpaceMemberUi } from './knowledgeSpaceMembersService';
+import * as KnowledgeSpaceCategoryService from './knowledgeSpaceCategoryService';
+import type {
+  CreateKnowledgeSpaceCategoryRequest,
+  UpdateKnowledgeSpaceCategoryRequest,
+} from 'sdkwork-knowledgebase-pc-core';
+export type {
+  KnowledgeSpaceCategoryUi,
+} from './knowledgeSpaceCategoryService';
+export { DEFAULT_SPACE_CATEGORY_CODES } from './knowledgeSpaceCategoryService';
 
 export interface DocumentMeta {
   id: string;
@@ -52,23 +61,12 @@ export interface FolderNode {
   tags?: string[];
 }
 
-export type KnowledgeBaseCategory =
-  | 'general'
-  | 'news'
-  | 'article'
-  | 'blog'
-  | 'report'
-  | 'academic'
-  | 'copywriting'
-  | 'documentation'
-  | 'guide'
-  | 'faq'
-  | 'policy'
-  | 'note'
-  | 'novel'
-  | 'book'
-  | 'script'
-  | 'poetry';
+/**
+ * Stable category code maintained in `kb_space_category`. The built-in codes
+ * are listed in `DEFAULT_SPACE_CATEGORY_CODES`; deployments may add custom
+ * categories through the space category CRUD API.
+ */
+export type KnowledgeBaseCategory = string;
 
 export interface KnowledgeBase {
   id: string;
@@ -135,6 +133,31 @@ async function withKnowledgebaseApi<T>(apiCall: () => Promise<T>): Promise<T> {
 export class DocumentService {
   static async getKnowledgeBases(): Promise<{ team: KnowledgeBase[]; personal: KnowledgeBase[]; public: KnowledgeBase[] }> {
     return withKnowledgebaseApi(() => KnowledgebaseDocumentApiBridge.getKnowledgeBases());
+  }
+
+  static async listSpaceCategories(): Promise<
+    import('./knowledgeSpaceCategoryService').KnowledgeSpaceCategoryUi[]
+  > {
+    return withKnowledgebaseApi(() => KnowledgeSpaceCategoryService.listKnowledgeSpaceCategories());
+  }
+
+  static async createSpaceCategory(
+    request: CreateKnowledgeSpaceCategoryRequest,
+  ): Promise<import('./knowledgeSpaceCategoryService').KnowledgeSpaceCategoryUi> {
+    return withKnowledgebaseApi(() => KnowledgeSpaceCategoryService.createKnowledgeSpaceCategory(request));
+  }
+
+  static async updateSpaceCategory(
+    categoryId: string,
+    request: UpdateKnowledgeSpaceCategoryRequest,
+  ): Promise<import('./knowledgeSpaceCategoryService').KnowledgeSpaceCategoryUi> {
+    return withKnowledgebaseApi(() =>
+      KnowledgeSpaceCategoryService.updateKnowledgeSpaceCategory(categoryId, request),
+    );
+  }
+
+  static async deleteSpaceCategory(categoryId: string): Promise<void> {
+    return withKnowledgebaseApi(() => KnowledgeSpaceCategoryService.deleteKnowledgeSpaceCategory(categoryId));
   }
 
   static async createKnowledgeBase(kb: Partial<KnowledgeBase>): Promise<KnowledgeBase> {

@@ -6,8 +6,8 @@ import { emitResponse, invokeCapability, localError, readJsonInput } from './lib
 import {
   InputError,
   KNOWLEDGE_SDK,
-  SPACE_CATEGORIES,
   finishIngestion,
+  optionalCategoryCode,
   optionalEnum,
   optionalText,
   pollOptions,
@@ -35,7 +35,7 @@ async function main() {
     const input = readInputObject(raw, ALLOWED)
     const title = requiredText(input, 'title', 'knowledge.title_required')
     const markdown = requiredText(input, 'markdown', 'knowledge.markdown_required')
-    const category = optionalEnum(input, 'category', SPACE_CATEGORIES)
+    const category = optionalCategoryCode(input, 'category')
     const visibility = optionalEnum(input, 'visibility', VISIBILITIES)
     const idempotencyKey = optionalText(input, 'idempotencyKey') ?? randomUUID()
     if (idempotencyKey.length > 256) throw new InputError('knowledge.invalid_idempotency_key', 'idempotencyKey is too long.')

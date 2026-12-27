@@ -5,8 +5,8 @@ import { emitResponse, invokeCapability, localError, readJsonInput } from './lib
 import {
   InputError,
   KNOWLEDGE_SDK,
-  SPACE_CATEGORIES,
   optionalBoolean,
+  optionalCategoryCode,
   optionalEnum,
   optionalText,
   readInputObject,
@@ -46,7 +46,7 @@ async function main() {
     const input = readInputObject(raw, ALLOWED)
     const title = requiredText(input, 'title', 'knowledge.title_required')
     const markdown = requiredText(input, 'markdown', 'knowledge.markdown_required')
-    const category = optionalEnum(input, 'category', SPACE_CATEGORIES)
+    const category = optionalCategoryCode(input, 'category')
     const conceptId = optionalText(input, 'conceptId') ?? conceptIdForTitle(title)
     const publish = optionalBoolean(input, 'publish') ?? false
     const explicitSpaceId = input.spaceId === undefined

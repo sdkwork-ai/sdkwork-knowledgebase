@@ -17,6 +17,8 @@ export type {
   KnowledgeEngineProviderBinding,
   KnowledgeEngineProviderBindingState,
   KnowledgeEngineProviderCatalog,
+  CreateKnowledgeSpaceCategoryRequest,
+  KnowledgeSpaceCategoryRecord,
   KnowledgeSpaceContextBinding,
   KnowledgeSpaceProviderSelection,
   KnowledgeSpaceMember,
@@ -36,6 +38,7 @@ export type {
   KnowledgeWikiUpdatePolicy,
   KnowledgeWikiVisibility,
   SdkworkKnowledgebaseAppClient,
+  UpdateKnowledgeSpaceCategoryRequest,
   UpdateKnowledgeSpaceProviderRequest,
 } from '@sdkwork/knowledgebase-app-sdk';
 

@@ -114,6 +114,28 @@ test("knowledge-base-search spaces script filters by content category", () => {
   }
 });
 
+test("skills accept custom category codes maintained in kb_space_category", () => {
+  const harness = createHarness();
+  try {
+    const spaces = output(run(harness, "knowledge-base-search", "spaces.mjs", { category: "Custom-Briefing" }));
+    assert.equal(spaces.status, "ok");
+    assert.equal(spaces.result.items[0].id, "15");
+    const article = output(run(harness, "knowledge-article-writing", "run.mjs", {
+      category: "Custom-Briefing",
+      title: "Returns policy",
+      markdown: "# Returns policy\n\nBody.",
+    }));
+    assert.equal(article.status, "ok");
+    assert.equal(article.result.category, "custom-briefing");
+    const requests = captured(harness);
+    assert.equal(requests[0].input.query.category, "custom-briefing");
+    assert.equal(requests[1].input.query.category, "custom-briefing");
+    assert.equal(requests[2].target.operationId, "ingests.create");
+  } finally {
+    rmSync(harness.root, { recursive: true, force: true });
+  }
+});
+
 test("knowledge-article-writing auto-selects the category knowledge base when spaceId is omitted", () => {
   const harness = createHarness();
   try {

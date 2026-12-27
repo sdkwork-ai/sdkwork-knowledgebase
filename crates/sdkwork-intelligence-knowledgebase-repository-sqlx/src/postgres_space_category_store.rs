@@ -62,12 +62,14 @@ impl PostgresKnowledgeSpaceCategoryStore {
         organization_id: u64,
     ) -> Result<sqlx::Transaction<'_, Any>, KnowledgeSpaceCategoryStoreError> {
         let mut transaction = self.pool.begin().await.map_err(category_sqlx_error)?;
-        sqlx::query("SELECT set_config($1, $2, true)")
-            .bind(crate::db::POSTGRES_ORGANIZATION_SESSION_KEY)
-            .bind(organization_id.to_string())
-            .execute(&mut *transaction)
-            .await
-            .map_err(category_sqlx_error)?;
+        if organization_id != self.organization_id {
+            sqlx::query("SELECT set_config($1, $2, true)")
+                .bind(crate::db::POSTGRES_ORGANIZATION_SESSION_KEY)
+                .bind(organization_id.to_string())
+                .execute(&mut *transaction)
+                .await
+                .map_err(category_sqlx_error)?;
+        }
         Ok(transaction)
     }
 
@@ -78,6 +80,27 @@ impl PostgresKnowledgeSpaceCategoryStore {
         organization_id: i64,
         created_by: i64,
     ) -> Result<(), KnowledgeSpaceCategoryStoreError> {
+        let existing_codes: Vec<String> = sqlx::query_scalar(
+            r#"
+            SELECT code FROM kb_space_category
+            WHERE tenant_id = $1 AND organization_id = $2 AND is_system = 1
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(organization_id)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(category_sqlx_error)?;
+        let existing_codes: std::collections::HashSet<String> =
+            existing_codes.into_iter().collect();
+        let missing: Vec<(&str, &str, i32)> = DEFAULT_KNOWLEDGE_SPACE_CATEGORIES
+            .into_iter()
+            .filter(|(code, _, _)| !existing_codes.contains(*code))
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+
         let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceCategoryStoreError::Internal)?;
         let created_at_expr = self.timestamp_dialect.sql_timestamp_expr("$9");
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$10");
@@ -91,7 +114,7 @@ impl PostgresKnowledgeSpaceCategoryStore {
             ON CONFLICT (tenant_id, organization_id, code) DO NOTHING
             "#
         );
-        for (code, name, sort_order) in DEFAULT_KNOWLEDGE_SPACE_CATEGORIES {
+        for (code, name, sort_order) in missing {
             let id = next_i64_id(&self.id_generator).map_err(category_id_error)?;
             sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
                 .bind(id)

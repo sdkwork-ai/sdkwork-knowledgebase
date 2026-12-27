@@ -371,11 +371,17 @@ pub(crate) async fn require_okf_concept_space_access_with_role(
 pub(crate) async fn create_space_with_context(
     runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
-    request: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest,
+    mut request: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest,
 ) -> ApiResult<KnowledgeSpace> {
     ensure_runtime_tenant(runtime, context)?;
     ensure_space_scope_allowed(context, request.scope)?;
     let actor_id = require_numeric_actor_id(context)?;
+    let requested_category = request.category.clone().unwrap_or_else(|| {
+        sdkwork_knowledgebase_contract::space_category::DEFAULT_SPACE_CATEGORY_CODE.to_string()
+    });
+    let resolved_category =
+        require_space_category_code(runtime, context, &requested_category).await?;
+    request.category = Some(resolved_category.code);
     let file_registry = OkfBundleFileRegistryService::new(runtime.okf_bundle_file_store());
     let okf_initializer = OkfBundleInitializerService::new(runtime.drive_storage())
         .with_registry(&file_registry)
@@ -420,11 +426,15 @@ pub(crate) async fn update_space_with_context(
     runtime: &KnowledgebaseRuntime,
     context: &KnowledgeAppRequestContext,
     space_id: u64,
-    request: UpdateKnowledgeSpaceRequest,
+    mut request: UpdateKnowledgeSpaceRequest,
 ) -> ApiResult<KnowledgeSpace> {
     ensure_runtime_tenant(runtime, context)?;
     if let Some(scope) = request.scope {
         ensure_space_scope_allowed(context, scope)?;
+    }
+    if let Some(category) = request.category.clone() {
+        let resolved_category = require_space_category_code(runtime, context, &category).await?;
+        request.category = Some(resolved_category.code);
     }
     let actor_id = require_actor_id(context)?;
     let scope = GroupKnowledgeSpaceScope {

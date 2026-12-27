@@ -1,25 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { isBlank } from '@sdkwork/utils';
-import { X, Plus, GitBranch, FolderGit2, BookPlus, Loader2 } from 'lucide-react';
+import { X, Plus, GitBranch, FolderGit2, BookPlus, Loader2, Pencil, Trash2, Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import {
+  DEFAULT_SPACE_CATEGORY_CODES,
+  DocumentService,
+  type KnowledgeSpaceCategoryUi,
+} from './services/document';
 
-export type CreateKbCategory =
-  | 'general'
-  | 'news'
-  | 'article'
-  | 'blog'
-  | 'report'
-  | 'academic'
-  | 'copywriting'
-  | 'documentation'
-  | 'guide'
-  | 'faq'
-  | 'policy'
-  | 'note'
-  | 'novel'
-  | 'book'
-  | 'script'
-  | 'poetry';
+export type CreateKbCategory = string;
 
 export interface CreateKbModalProps {
   newKbTitle: string;
@@ -49,6 +38,138 @@ export function CreateKbModal({
   const [gitUrl, setGitUrl] = useState('');
   const [gitBranch, setGitBranch] = useState('main');
   const [isImporting, setIsImporting] = useState(false);
+  const [remoteCategories, setRemoteCategories] = useState<KnowledgeSpaceCategoryUi[] | null>(null);
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [categoryBusy, setCategoryBusy] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [newCategoryCode, setNewCategoryCode] = useState('');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingCategoryName, setEditingCategoryName] = useState('');
+  const [editingCategorySortOrder, setEditingCategorySortOrder] = useState('0');
+
+  useEffect(() => {
+    let cancelled = false;
+    void DocumentService.listSpaceCategories()
+      .then((items) => {
+        if (!cancelled && items.length > 0) {
+          setRemoteCategories(items);
+        }
+      })
+      .catch(() => {
+        // Fall back to the built-in codes when the category catalog is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const categoryOptions = useMemo<KnowledgeSpaceCategoryUi[]>(() => {
+    if (remoteCategories && remoteCategories.length > 0) {
+      return remoteCategories;
+    }
+    return DEFAULT_SPACE_CATEGORY_CODES.map((code, index) => ({
+      id: '',
+      uuid: '',
+      code,
+      name: code,
+      description: null,
+      sortOrder: index * 10,
+      isSystem: true,
+    }));
+  }, [remoteCategories]);
+
+  const categoryDisplayName = (category: KnowledgeSpaceCategoryUi): string => {
+    const label = t(`category${category.code
+      .split(/[-_]+/u)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('')}`, { defaultValue: category.name });
+    return label;
+  };
+
+  const reloadCategories = async (): Promise<KnowledgeSpaceCategoryUi[]> => {
+    const items = await DocumentService.listSpaceCategories();
+    setRemoteCategories(items);
+    return items;
+  };
+
+  const handleCreateCategory = async () => {
+    const code = newCategoryCode.trim();
+    const name = newCategoryName.trim();
+    if (isBlank(code) || isBlank(name)) {
+      return;
+    }
+    setCategoryBusy(true);
+    setCategoryError(null);
+    try {
+      const nextSortOrder = categoryOptions.reduce(
+        (max, category) => Math.max(max, category.sortOrder),
+        -10,
+      ) + 10;
+      const created = await DocumentService.createSpaceCategory({
+        code,
+        name,
+        sortOrder: nextSortOrder,
+      });
+      await reloadCategories();
+      setNewCategoryCode('');
+      setNewCategoryName('');
+      setNewKbCategory(created.code);
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : t('categoryOperationFailed'));
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const handleStartEditCategory = (category: KnowledgeSpaceCategoryUi) => {
+    if (!category.id) {
+      return;
+    }
+    setEditingCategoryId(category.id);
+    setEditingCategoryName(category.name);
+    setEditingCategorySortOrder(String(category.sortOrder));
+    setCategoryError(null);
+  };
+
+  const handleUpdateCategory = async (categoryId: string) => {
+    const name = editingCategoryName.trim();
+    const sortOrder = Number.parseInt(editingCategorySortOrder, 10);
+    if (isBlank(name) || !Number.isFinite(sortOrder)) {
+      return;
+    }
+    setCategoryBusy(true);
+    setCategoryError(null);
+    try {
+      await DocumentService.updateSpaceCategory(categoryId, { name, sortOrder });
+      await reloadCategories();
+      setEditingCategoryId(null);
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : t('categoryOperationFailed'));
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
+
+  const handleDeleteCategory = async (category: KnowledgeSpaceCategoryUi) => {
+    if (!category.id || category.isSystem) {
+      return;
+    }
+    setCategoryBusy(true);
+    setCategoryError(null);
+    try {
+      await DocumentService.deleteSpaceCategory(category.id);
+      await reloadCategories();
+      if (newKbCategory === category.code) {
+        setNewKbCategory('general');
+      }
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : t('categoryOperationFailed'));
+    } finally {
+      setCategoryBusy(false);
+    }
+  };
 
   const handleCreate = async () => {
     if (creationMode === 'git') {
@@ -156,36 +277,139 @@ export function CreateKbModal({
           </div>
 
           <div className="flex flex-col space-y-2">
-            <label className="text-[13px] font-semibold text-[var(--color-kb-text-heading)]">{t('kbCategory')}</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[13px] font-semibold text-[var(--color-kb-text-heading)]">{t('kbCategory')}</label>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCategoryManager((value) => !value);
+                  setCategoryError(null);
+                }}
+                className="text-[11px] font-semibold text-[var(--color-kb-accent)] hover:underline"
+              >
+                {showCategoryManager ? t('done') : t('manageCategories')}
+              </button>
+            </div>
             <div className="grid grid-cols-4 gap-1.5 max-h-[140px] overflow-y-auto pr-1">
-              {([
-                ['general', 'categoryGeneral'],
-                ['news', 'categoryNews'],
-                ['article', 'categoryArticle'],
-                ['blog', 'categoryBlog'],
-                ['report', 'categoryReport'],
-                ['academic', 'categoryAcademic'],
-                ['copywriting', 'categoryCopywriting'],
-                ['documentation', 'categoryDocumentation'],
-                ['guide', 'categoryGuide'],
-                ['faq', 'categoryFaq'],
-                ['policy', 'categoryPolicy'],
-                ['note', 'categoryNote'],
-                ['novel', 'categoryNovel'],
-                ['book', 'categoryBook'],
-                ['script', 'categoryScript'],
-                ['poetry', 'categoryPoetry'],
-              ] as const).map(([value, labelKey]) => (
+              {categoryOptions.map((category) => (
                 <button
-                  key={value}
+                  key={category.code}
                   type="button"
-                  onClick={() => setNewKbCategory(value)}
-                  className={`px-2 py-1.5 rounded-lg border text-[12px] font-semibold transition-all shadow-sm ${newKbCategory === value ? 'border-[var(--color-kb-accent)] bg-[var(--color-kb-accent)]/5 text-[var(--color-kb-accent)]' : 'border-[var(--color-kb-panel-border)] bg-[var(--color-kb-panel)] text-[var(--color-kb-text)] hover:bg-[var(--color-kb-panel-hover)]'}`}
+                  onClick={() => setNewKbCategory(category.code)}
+                  className={`px-2 py-1.5 rounded-lg border text-[12px] font-semibold transition-all shadow-sm ${newKbCategory === category.code ? 'border-[var(--color-kb-accent)] bg-[var(--color-kb-accent)]/5 text-[var(--color-kb-accent)]' : 'border-[var(--color-kb-panel-border)] bg-[var(--color-kb-panel)] text-[var(--color-kb-text)] hover:bg-[var(--color-kb-panel-hover)]'}`}
                 >
-                  {t(labelKey)}
+                  {categoryDisplayName(category)}
                 </button>
               ))}
             </div>
+
+            {showCategoryManager && (
+              <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-panel)]/60 p-2">
+                <div className="flex max-h-[150px] flex-col gap-1 overflow-y-auto pr-1">
+                  {categoryOptions.map((category) => (
+                    <div
+                      key={`manage:${category.id}:${category.code}`}
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-panel)] px-2 py-1"
+                    >
+                      {editingCategoryId === category.id && category.id ? (
+                        <>
+                          <input
+                            type="text"
+                            value={editingCategoryName}
+                            onChange={(event) => setEditingCategoryName(event.target.value)}
+                            aria-label={t('categoryNamePlaceholder')}
+                            className="min-w-0 flex-1 rounded-md border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-input-bg)] px-1.5 py-0.5 text-[12px] text-[var(--color-kb-text)]"
+                          />
+                          <input
+                            type="number"
+                            value={editingCategorySortOrder}
+                            onChange={(event) => setEditingCategorySortOrder(event.target.value)}
+                            aria-label={t('categorySortOrder')}
+                            className="w-14 rounded-md border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-input-bg)] px-1.5 py-0.5 text-[12px] text-[var(--color-kb-text)]"
+                          />
+                          <button
+                            type="button"
+                            disabled={categoryBusy}
+                            onClick={() => void handleUpdateCategory(category.id)}
+                            aria-label={t('saveCategory')}
+                            className="rounded-md p-1 text-emerald-600 hover:bg-emerald-500/10 disabled:opacity-50"
+                          >
+                            <Check size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={categoryBusy}
+                            onClick={() => setEditingCategoryId(null)}
+                            aria-label={t('cancel', { ns: 'common' })}
+                            className="rounded-md p-1 text-zinc-500 hover:bg-black/5 disabled:opacity-50"
+                          >
+                            <X size={13} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="flex-1 truncate text-[12px] font-semibold text-[var(--color-kb-text)]">
+                            {categoryDisplayName(category)}
+                          </span>
+                          <span className="text-[10px] text-[var(--color-kb-text-muted)]">{category.code}</span>
+                          <button
+                            type="button"
+                            disabled={categoryBusy || !category.id}
+                            onClick={() => handleStartEditCategory(category)}
+                            aria-label={t('editCategory')}
+                            className="rounded-md p-1 text-zinc-500 hover:bg-black/5 disabled:opacity-40"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          {!category.isSystem && (
+                            <button
+                              type="button"
+                              disabled={categoryBusy || !category.id}
+                              onClick={() => void handleDeleteCategory(category)}
+                              aria-label={t('deleteCategory')}
+                              className="rounded-md p-1 text-red-500 hover:bg-red-500/10 disabled:opacity-40"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newCategoryCode}
+                    onChange={(event) => setNewCategoryCode(event.target.value)}
+                    placeholder={t('categoryCodePlaceholder')}
+                    aria-label={t('categoryCodePlaceholder')}
+                    className="w-24 rounded-md border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-input-bg)] px-2 py-1 text-[12px] text-[var(--color-kb-text)]"
+                  />
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(event) => setNewCategoryName(event.target.value)}
+                    placeholder={t('categoryNamePlaceholder')}
+                    aria-label={t('categoryNamePlaceholder')}
+                    className="min-w-0 flex-1 rounded-md border border-[var(--color-kb-panel-border)] bg-[var(--color-kb-input-bg)] px-2 py-1 text-[12px] text-[var(--color-kb-text)]"
+                  />
+                  <button
+                    type="button"
+                    disabled={categoryBusy || isBlank(newCategoryCode) || isBlank(newCategoryName)}
+                    onClick={() => void handleCreateCategory()}
+                    aria-label={t('addCategory')}
+                    className="flex items-center gap-1 rounded-md bg-[var(--color-kb-accent)] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[var(--color-kb-accent-hover)] disabled:opacity-50"
+                  >
+                    {categoryBusy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                    {t('addCategory')}
+                  </button>
+                </div>
+                {categoryError && (
+                  <p role="alert" className="text-[11px] text-red-500">{categoryError}</p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col space-y-2">

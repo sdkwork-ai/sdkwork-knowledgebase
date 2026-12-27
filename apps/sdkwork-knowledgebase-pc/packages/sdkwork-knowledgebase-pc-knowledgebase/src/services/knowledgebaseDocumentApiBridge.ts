@@ -534,6 +534,12 @@ export async function updateKnowledgeBase(
     });
   }
 
+  if (updates.category !== undefined && updates.category !== space.category) {
+    await client.knowledge.spaces.update(spaceId, {
+      category: updates.category,
+    });
+  }
+
   await KnowledgeSpaceSettingsService.applyKnowledgeSpaceSettings(spaceId, updates);
 
   const registryPatch: Parameters<typeof updateRegisteredSpace>[2] = {};

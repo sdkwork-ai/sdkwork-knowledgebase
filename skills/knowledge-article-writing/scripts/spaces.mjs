@@ -5,10 +5,7 @@ import { emitResponse, invokeCapability, localError, readJsonInput } from './lib
 
 const SDK = '@sdkwork/knowledgebase-app-sdk'
 const SCOPES = new Set(['personal', 'team', 'public', 'enterprise'])
-const CATEGORIES = new Set([
-  'general', 'news', 'article', 'blog', 'report', 'academic', 'copywriting',
-  'documentation', 'guide', 'faq', 'policy', 'note', 'novel', 'book', 'script', 'poetry',
-])
+const CATEGORY_CODE_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/u
 
 async function main() {
   if (process.argv.includes('--help')) {
@@ -36,8 +33,11 @@ async function main() {
     emitResponse(localError('invalid-input', 'knowledge.invalid_scope', 'scope is not a supported knowledge space scope.', false, { field: 'scope' }))
     return
   }
-  if (raw.category !== undefined && !CATEGORIES.has(raw.category)) {
-    emitResponse(localError('invalid-input', 'knowledge.invalid_category', 'category is not a supported knowledge space category.', false, { field: 'category' }))
+  const normalizedCategory = raw.category === undefined
+    ? undefined
+    : typeof raw.category === 'string' ? raw.category.trim().toLowerCase() : ''
+  if (normalizedCategory !== undefined && !CATEGORY_CODE_PATTERN.test(normalizedCategory)) {
+    emitResponse(localError('invalid-input', 'knowledge.invalid_category', 'category must be a valid knowledge space category code.', false, { field: 'category' }))
     return
   }
   if (raw.pageSize !== undefined && (!Number.isInteger(raw.pageSize) || raw.pageSize < 1 || raw.pageSize > 200)) {
@@ -54,7 +54,7 @@ async function main() {
       input: {
         query: {
           ...(raw.scope === undefined ? {} : { scope: raw.scope }),
-          ...(raw.category === undefined ? {} : { category: raw.category }),
+          ...(normalizedCategory === undefined ? {} : { category: normalizedCategory }),
           pageSize: raw.pageSize ?? 200,
           ...(cursor === undefined ? {} : { cursor }),
         },

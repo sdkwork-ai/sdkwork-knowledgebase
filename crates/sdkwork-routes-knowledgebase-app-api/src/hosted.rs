@@ -169,20 +169,6 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         if request.owner_subject_type.is_none() {
             request.owner_subject_type = Some("user".to_string());
         }
-        let category_code = request
-            .category
-            .clone()
-            .unwrap_or_else(|| {
-                sdkwork_knowledgebase_contract::space_category::DEFAULT_SPACE_CATEGORY_CODE
-                    .to_string()
-            });
-        let normalized = crate::hosted_access::require_space_category_code(
-            &self.runtime,
-            &context,
-            &category_code,
-        )
-        .await?;
-        request.category = Some(normalized.code);
         create_space_with_context(&self.runtime, &context, request).await
     }
 
@@ -200,10 +186,6 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         space_id: u64,
         request: UpdateKnowledgeSpaceRequest,
     ) -> ApiResult<KnowledgeSpace> {
-        if let Some(category) = request.category.as_deref() {
-            crate::hosted_access::require_space_category_code(&self.runtime, &context, category)
-                .await?;
-        }
         update_space_with_context(&self.runtime, &context, space_id, request).await
     }
 
