@@ -18,7 +18,8 @@ use sdkwork_intelligence_knowledgebase_repository_sqlx::{
     PostgresKnowledgeOkfBundleFileStore, PostgresKnowledgeOkfCandidateStore,
     PostgresKnowledgeOkfConceptLinkStore, PostgresKnowledgeOkfConceptStore,
     PostgresKnowledgeOutboxStore, PostgresKnowledgeRetrievalProfileStore,
-    PostgresKnowledgeSourceStore, PostgresKnowledgeSpaceStore, PostgresMarkdownIndexMetadataStore,
+    PostgresKnowledgeSourceStore, PostgresKnowledgeSpaceCategoryStore, PostgresKnowledgeSpaceStore,
+    PostgresMarkdownIndexMetadataStore,
     PostgresOkfConceptRevisionMetadataStore, SnowflakeKnowledgeIdGenerator,
     SqlxKnowledgeEngineProviderBindingStore, SqlxKnowledgeEngineProviderMigrationStore,
     SqlxWikiPersistenceStore,
@@ -250,6 +251,7 @@ pub struct KnowledgebaseRuntime {
     index_store: Arc<PostgresKnowledgeIndexStore>,
     embedding_store: Arc<PostgresKnowledgeEmbeddingStore>,
     agent_store: Arc<PostgresKnowledgeAgentProfileStore>,
+    space_category_store: Arc<PostgresKnowledgeSpaceCategoryStore>,
     space_store: Arc<PostgresKnowledgeSpaceStore>,
     wiki_store: Arc<SqlxWikiPersistenceStore>,
     okf_bundle_file_store: Arc<PostgresKnowledgeOkfBundleFileStore>,
@@ -858,6 +860,10 @@ impl KnowledgebaseRuntime {
             PostgresKnowledgeOkfConceptStore::new(pool.clone(), tenant_id, organization_id)
                 .with_database_engine(database_engine),
         );
+        let space_category_store = Arc::new(
+            PostgresKnowledgeSpaceCategoryStore::new(pool.clone(), tenant_id, organization_id)
+                .with_database_engine(database_engine),
+        );
         let space_store = Arc::new(
             PostgresKnowledgeSpaceStore::new(pool.clone(), tenant_id, organization_id)
                 .with_database_engine(database_engine),
@@ -1009,6 +1015,7 @@ impl KnowledgebaseRuntime {
                 organization_id,
             )
             .with_database_engine(database_engine)),
+            space_category_store,
             space_store,
             wiki_store,
             okf_bundle_file_store,
@@ -1306,6 +1313,10 @@ impl KnowledgebaseRuntime {
 
     pub(crate) fn space_store(&self) -> &PostgresKnowledgeSpaceStore {
         &self.space_store
+    }
+
+    pub(crate) fn space_category_store(&self) -> &PostgresKnowledgeSpaceCategoryStore {
+        &self.space_category_store
     }
 
     pub(crate) fn document_store(&self) -> &PostgresKnowledgeDocumentStore {

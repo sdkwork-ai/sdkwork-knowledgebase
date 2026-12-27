@@ -82,9 +82,66 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         cursor: Option<String>,
         page_size: Option<u32>,
         scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
-        category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+        category: Option<String>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
         list_spaces_with_context(&self.runtime, &context, cursor, page_size, scope, category).await
+    }
+
+    async fn list_space_categories(
+        &self,
+        context: KnowledgeAppRequestContext,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory>> {
+        crate::hosted_access::list_space_categories_with_context(
+            &self.runtime,
+            &context,
+            cursor,
+            page_size,
+        )
+        .await
+    }
+
+    async fn create_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        request: sdkwork_knowledgebase_contract::space_category::CreateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory> {
+        crate::hosted_access::create_space_category_with_context(&self.runtime, &context, request)
+            .await
+    }
+
+    async fn retrieve_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        category_id: u64,
+    ) -> ApiResult<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory> {
+        crate::hosted_access::retrieve_space_category_with_context(&self.runtime, &context, category_id)
+            .await
+    }
+
+    async fn update_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        category_id: u64,
+        request: sdkwork_knowledgebase_contract::space_category::UpdateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory> {
+        crate::hosted_access::update_space_category_with_context(
+            &self.runtime,
+            &context,
+            category_id,
+            request,
+        )
+        .await
+    }
+
+    async fn delete_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        category_id: u64,
+    ) -> ApiResult<()> {
+        crate::hosted_access::delete_space_category_with_context(&self.runtime, &context, category_id)
+            .await
     }
 
     async fn create_space(
@@ -112,6 +169,20 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         if request.owner_subject_type.is_none() {
             request.owner_subject_type = Some("user".to_string());
         }
+        let category_code = request
+            .category
+            .clone()
+            .unwrap_or_else(|| {
+                sdkwork_knowledgebase_contract::space_category::DEFAULT_SPACE_CATEGORY_CODE
+                    .to_string()
+            });
+        let normalized = crate::hosted_access::require_space_category_code(
+            &self.runtime,
+            &context,
+            &category_code,
+        )
+        .await?;
+        request.category = Some(normalized.code);
         create_space_with_context(&self.runtime, &context, request).await
     }
 
@@ -129,6 +200,10 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         space_id: u64,
         request: UpdateKnowledgeSpaceRequest,
     ) -> ApiResult<KnowledgeSpace> {
+        if let Some(category) = request.category.as_deref() {
+            crate::hosted_access::require_space_category_code(&self.runtime, &context, category)
+                .await?;
+        }
         update_space_with_context(&self.runtime, &context, space_id, request).await
     }
 

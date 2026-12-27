@@ -29,6 +29,7 @@ mod postgres_okf_candidate_transaction;
 mod postgres_okf_concept_revision_metadata_store;
 mod postgres_okf_concept_transaction;
 mod postgres_outbox_store;
+mod postgres_space_category_store;
 mod postgres_space_stores;
 pub mod repository;
 mod retrieval_profile_store;
@@ -83,6 +84,7 @@ pub use postgres_markdown_index_metadata_store::PostgresMarkdownIndexMetadataSto
 pub use postgres_okf_concept_revision_metadata_store::PostgresOkfConceptRevisionMetadataStore;
 pub use postgres_outbox_store::PostgresKnowledgeOutboxStore;
 pub use postgres_pgvector_retrieval::PgVectorKnowledgeRetrievalBackend;
+pub use postgres_space_category_store::PostgresKnowledgeSpaceCategoryStore;
 pub use postgres_space_stores::{
     PostgresKnowledgeOkfBundleFileStore, PostgresKnowledgeSpaceStore, TenantKnowledgebaseSummary,
 };

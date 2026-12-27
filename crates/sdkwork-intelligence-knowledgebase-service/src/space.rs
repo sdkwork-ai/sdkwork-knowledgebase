@@ -200,7 +200,10 @@ impl<'a> KnowledgeSpaceService<'a> {
                     knowledge_mode: request.knowledge_mode.unwrap_or_default(),
                     created_by: self.creator_id.unwrap_or_default(),
                     scope: request.scope,
-                    category: request.category,
+                    category: request.category.unwrap_or_else(|| {
+                        sdkwork_knowledgebase_contract::space_category::DEFAULT_SPACE_CATEGORY_CODE
+                            .to_string()
+                    }),
                 },
                 self.organization_id,
             )
@@ -282,8 +285,13 @@ impl<'a> KnowledgeSpaceService<'a> {
         space_id: u64,
         tenant_id: &str,
         actor_id: &str,
-        request: UpdateKnowledgeSpaceRequest,
+        mut request: UpdateKnowledgeSpaceRequest,
     ) -> Result<KnowledgeSpace, KnowledgeSpaceServiceError> {
+        if let Some(category) = request.category.as_deref() {
+            let normalized = crate::space_category::normalize_space_category_code(category)
+                .map_err(|error| KnowledgeSpaceServiceError::InvalidRequest(error.to_string()))?;
+            request.category = Some(normalized);
+        }
         self.get_space_with_role_check(space_id, tenant_id, actor_id, KnowledgeAccessRole::Owner)
             .await?;
 

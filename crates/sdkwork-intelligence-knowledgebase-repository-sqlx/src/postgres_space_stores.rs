@@ -11,7 +11,7 @@ use sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::{
 use sdkwork_knowledgebase_contract::okf_bundle_file::{KnowledgeOkfBundleFile, OkfBundleFileKind};
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::space::{
-    KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+    KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
 };
 use sdkwork_utils_rust::is_blank;
 use sqlx::{any::AnyRow, AnyPool, Row};
@@ -173,7 +173,7 @@ impl PostgresKnowledgeSpaceStore {
         cursor: Option<u64>,
         page_size: u32,
         scope: Option<KnowledgeSpaceScope>,
-        category: Option<KnowledgeSpaceCategory>,
+        category: Option<&str>,
     ) -> Result<(Vec<KnowledgeSpace>, Option<String>, bool), KnowledgeSpaceStoreError> {
         self.list_spaces_page_in_organization(None, cursor, page_size, scope, None, category)
             .await
@@ -195,7 +195,7 @@ impl PostgresKnowledgeSpaceStore {
         page_size: u32,
         scope: Option<KnowledgeSpaceScope>,
         created_by: Option<u64>,
-        category: Option<KnowledgeSpaceCategory>,
+        category: Option<&str>,
     ) -> Result<(Vec<KnowledgeSpace>, Option<String>, bool), KnowledgeSpaceStoreError> {
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
         let effective_organization_id = self.effective_organization_id(organization_id);
@@ -208,7 +208,7 @@ impl PostgresKnowledgeSpaceStore {
         // Empty string disables the filter: `scope = ''` never matches a row,
         // and the `$n = ''` arm keeps one prepared shape for unfiltered pages.
         let scope_code = scope.map(space_scope_code).unwrap_or("");
-        let category_code = category.map(space_category_code).unwrap_or("");
+        let category_code = category.unwrap_or("");
         let created_by_filter = match created_by {
             Some(value) => space_to_i64("created_by", value)?,
             None => 0,
@@ -462,7 +462,7 @@ impl PostgresKnowledgeSpaceStore {
             .bind(&now)
             .bind(INITIAL_VERSION)
             .bind(space_scope_code(record.scope))
-            .bind(space_category_code(record.category))
+            .bind(record.category)
             .fetch_one(executor)
             .await
             .map_err(space_sqlx_error)?;
@@ -648,7 +648,7 @@ impl PostgresKnowledgeSpaceStore {
             .bind(ACTIVE_STATUS)
             .bind(record.scope.map(space_scope_code))
             .bind(record.knowledge_mode.map(space_knowledge_mode_code))
-            .bind(record.category.map(space_category_code))
+            .bind(record.category)
             .fetch_one(executor)
             .await
             .map_err(|error| space_fetch_error(space_id, error))?;
@@ -1624,28 +1624,15 @@ fn space_from_row(row: &AnyRow) -> Result<KnowledgeSpace, KnowledgeSpaceStoreErr
         okf_bundle_initialized: okf_bundle_initialized != 0,
         knowledge_mode: space_knowledge_mode_from_row(row)?,
         scope: space_scope_from_row(row)?,
-        category: space_category_from_row(row)?,
+        category: row
+            .try_get::<Option<String>, _>("category")
+            .map_err(space_sqlx_error)?
+            .unwrap_or_else(|| "general".to_string()),
     })
 }
 
 fn space_scope_code(scope: KnowledgeSpaceScope) -> &'static str {
     scope.as_str()
-}
-
-fn space_category_code(category: KnowledgeSpaceCategory) -> &'static str {
-    category.as_str()
-}
-
-fn space_category_from_row(
-    row: &AnyRow,
-) -> Result<KnowledgeSpaceCategory, KnowledgeSpaceStoreError> {
-    let value: Option<String> = row.try_get("category").map_err(space_sqlx_error)?;
-    KnowledgeSpaceCategory::parse(value.as_deref().unwrap_or("general")).ok_or_else(|| {
-        KnowledgeSpaceStoreError::Internal(format!(
-            "unsupported category value: {}",
-            value.as_deref().unwrap_or_default()
-        ))
-    })
 }
 
 fn space_scope_from_row(row: &AnyRow) -> Result<KnowledgeSpaceScope, KnowledgeSpaceStoreError> {

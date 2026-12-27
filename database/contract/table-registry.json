@@ -3,6 +3,12 @@
   "kind": "sdkwork.database.table-registry",
   "tables": [
     {
+      "table_name": "kb_space_category",
+      "owner": "knowledgebase-platform",
+      "compliance_level": "L2",
+      "lifecycle_status": "active"
+    },
+    {
       "table_name": "kb_space",
       "owner": "knowledgebase-platform",
       "compliance_level": "L2",

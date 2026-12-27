@@ -7,6 +7,9 @@ use sdkwork_knowledgebase_contract::{
         CreateKnowledgeSpaceContextBindingRequest, KnowledgeSpaceContextBinding,
         UpdateKnowledgeSpaceContextBindingRequest,
     },
+    space_category::{
+        CreateKnowledgeSpaceCategoryRequest, KnowledgeSpaceCategory, UpdateKnowledgeSpaceCategoryRequest,
+    },
     CreateKnowledgeDocumentRequest, CreateKnowledgeDocumentVersionRequest,
     CreateKnowledgeSpaceRequest, GrantKnowledgeSpaceMemberRequest, IngestionJob,
     KnowledgeAgentBinding, KnowledgeAgentBindingRequest, KnowledgeAgentChatRequest,
@@ -436,10 +439,60 @@ impl KnowledgeAppApi for FullAppApi {
         cursor: Option<String>,
         page_size: Option<u32>,
         scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
-        category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+        category: Option<String>,
     ) -> ApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>> {
         self.space
             .list_spaces(context, cursor, page_size, scope, category)
+            .await
+    }
+
+    async fn list_space_categories(
+        &self,
+        context: KnowledgeAppRequestContext,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpaceCategory>> {
+        self.space
+            .list_space_categories(context, cursor, page_size)
+            .await
+    }
+
+    async fn create_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        request: CreateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        self.space.create_space_category(context, request).await
+    }
+
+    async fn retrieve_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        category_id: u64,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        self.space
+            .retrieve_space_category(context, category_id)
+            .await
+    }
+
+    async fn update_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        category_id: u64,
+        request: UpdateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        self.space
+            .update_space_category(context, category_id, request)
+            .await
+    }
+
+    async fn delete_space_category(
+        &self,
+        context: KnowledgeAppRequestContext,
+        category_id: u64,
+    ) -> ApiResult<()> {
+        self.space
+            .delete_space_category(context, category_id)
             .await
     }
 

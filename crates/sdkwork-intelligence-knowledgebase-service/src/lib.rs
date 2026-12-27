@@ -28,6 +28,7 @@ pub mod rag;
 pub mod retrieval;
 pub mod service;
 pub mod space;
+pub mod space_category;
 pub mod tenant_quota;
 pub mod wechat;
 pub mod wiki_backfill;

@@ -33,6 +33,7 @@ pub mod knowledge_provider_migration_store;
 pub mod knowledge_retrieval_backend;
 pub mod knowledge_retrieval_trace_store;
 pub mod knowledge_source_store;
+pub mod knowledge_space_category_store;
 pub mod knowledge_space_store;
 pub mod knowledge_wechat_config_lock;
 pub mod knowledge_wiki_drive_source;

@@ -9,6 +9,9 @@ engines:
   - postgres
 table_prefix: kb_
 tables:
+  - name: kb_space_category
+    lifecycle_status: active
+    owner: knowledgebase-platform
   - name: kb_space
     lifecycle_status: active
     owner: knowledgebase-platform

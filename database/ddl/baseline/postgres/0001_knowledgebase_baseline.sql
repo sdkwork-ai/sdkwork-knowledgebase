@@ -22,6 +22,35 @@
 -- Review and replace with contract-first migrations.
 
 -- source: crates/sdkwork-intelligence-knowledgebase-repository-sqlx/migrations/postgres/V202606010001__knowledgebase_core.sql
+CREATE TABLE IF NOT EXISTS kb_space_category (
+    id BIGINT PRIMARY KEY,
+    uuid VARCHAR(64) NOT NULL,
+    tenant_id BIGINT NOT NULL,
+    organization_id BIGINT NOT NULL DEFAULT 0,
+    code VARCHAR(64) NOT NULL,
+    name VARCHAR(128) NOT NULL,
+    description TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+    created_by BIGINT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    version BIGINT NOT NULL DEFAULT 0,
+    CHECK (tenant_id > 0),
+    CHECK (organization_id >= 0),
+    CHECK (length(trim(code)) > 0),
+    CHECK (length(trim(name)) > 0)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_kb_space_category_uuid
+    ON kb_space_category (tenant_id, organization_id, uuid);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_kb_space_category_code
+    ON kb_space_category (tenant_id, organization_id, code);
+
+CREATE INDEX IF NOT EXISTS idx_kb_space_category_sort
+    ON kb_space_category (tenant_id, organization_id, sort_order, id);
+
 CREATE TABLE IF NOT EXISTS kb_space (
     id BIGINT PRIMARY KEY,
     uuid VARCHAR(64) NOT NULL,
@@ -36,11 +65,7 @@ CREATE TABLE IF NOT EXISTS kb_space (
     created_by BIGINT NOT NULL DEFAULT 0,
     scope VARCHAR(32) NOT NULL DEFAULT 'personal'
         CHECK (scope IN ('personal', 'team', 'public', 'enterprise')),
-    category VARCHAR(32) NOT NULL DEFAULT 'general'
-        CHECK (category IN (
-            'general', 'news', 'article', 'blog', 'report', 'academic', 'copywriting',
-            'documentation', 'guide', 'faq', 'policy', 'note', 'novel', 'book', 'script', 'poetry'
-        )),
+    category VARCHAR(64) NOT NULL DEFAULT 'general',
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     version BIGINT NOT NULL DEFAULT 0
@@ -1739,6 +1764,7 @@ DECLARE
 BEGIN
     FOR table_name IN
         SELECT unnest(ARRAY[
+            'kb_space_category',
             'kb_space',
             'kb_source',
             'kb_drive_object_ref',
@@ -1779,7 +1805,8 @@ BEGIN
             'kb_source_file_projection',
             'kb_source_file_rendition',
             'kb_drive_source_checkpoint',
-            'kb_drive_event_inbox'
+            'kb_drive_event_inbox',
+            'kb_space_category'
         ])
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
@@ -2447,7 +2474,7 @@ BEGIN
         'kb_okf_bundle_file', 'kb_okf_schema_profile', 'kb_okf_log_entry',
         'kb_local_mirror_package', 'kb_space_context_binding', 'kb_outbox_event',
         'kb_okf_concept_link', 'kb_okf_candidate', 'kb_market_listing',
-        'kb_market_subscription', 'kb_audit_event'
+        'kb_market_subscription', 'kb_audit_event', 'kb_space_category'
     ])
     LOOP
         EXECUTE format('SELECT COUNT(*) FROM %I WHERE organization_id IS NULL', table_name)
@@ -2752,7 +2779,8 @@ BEGIN
         'kb_provider_credential_reference', 'kb_provider_binding',
         'kb_provider_migration_operation', 'kb_site_publication',
         'kb_source_file_projection', 'kb_source_file_rendition',
-        'kb_drive_source_checkpoint', 'kb_drive_event_inbox'
+        'kb_drive_source_checkpoint', 'kb_drive_event_inbox',
+        'kb_space_category'
     ])
     LOOP
         -- Tables later in this baseline (for example kb_audit_legal_hold) are

@@ -14,12 +14,18 @@ use sdkwork_intelligence_knowledgebase_service::{
         knowledge_space_store::KnowledgeSpaceStore,
     },
     space::KnowledgeSpaceService,
+    space_category::KnowledgeSpaceCategoryService,
 };
 use sdkwork_knowledgebase_contract::rag::{
     KnowledgeAgentBinding, KnowledgeAgentProfile, KnowledgeRetrievalBinding,
 };
 use sdkwork_knowledgebase_contract::{
-    ingest::IngestionJob, GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace,
+    ingest::IngestionJob,
+    space_category::{
+        CreateKnowledgeSpaceCategoryRequest, KnowledgeSpaceCategory,
+        UpdateKnowledgeSpaceCategoryRequest,
+    },
+    GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace,
     KnowledgeSpaceMember, KnowledgeSpaceMemberRole, KnowledgeSpaceMemberSubjectType,
     KnowledgeSpaceScope, UpdateKnowledgeSpaceRequest,
 };
@@ -572,7 +578,7 @@ pub(crate) async fn list_spaces_with_context(
     cursor: Option<String>,
     page_size: Option<u32>,
     scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
-    category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+    category: Option<String>,
 ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
     ensure_runtime_tenant(runtime, context)?;
     let actor_id = require_numeric_actor_id(context)?;
@@ -591,7 +597,7 @@ pub(crate) async fn list_spaces_with_context(
             normalized_page_size,
             scope,
             Some(actor_id),
-            category,
+            category.as_deref(),
         )
         .await
         .map_err(ApiError::from)?;
@@ -601,6 +607,116 @@ pub(crate) async fn list_spaces_with_context(
         has_more,
         normalized_page_size,
     ))
+}
+
+fn space_category_service<'a>(
+    runtime: &'a KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    actor_id: u64,
+) -> KnowledgeSpaceCategoryService<'a> {
+    KnowledgeSpaceCategoryService::new(runtime.space_category_store())
+        .with_organization_id(effective_organization_id(runtime, context))
+        .with_actor(actor_id)
+}
+
+/// Resolves and normalizes a category code against the caller's lane,
+/// provisioning the default system catalog first. Used by space create/update
+/// so a space can only reference a category that exists in `kb_space_category`.
+pub(crate) async fn require_space_category_code(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    code: &str,
+) -> ApiResult<KnowledgeSpaceCategory> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = context.actor_id.unwrap_or(0);
+    space_category_service(runtime, context, actor_id)
+        .require_category_code(code)
+        .await
+        .map_err(ApiError::from)
+}
+
+fn parse_space_category_cursor(cursor: Option<&str>) -> ApiResult<Option<u64>> {
+    crate::pagination::parse_opaque_u64_cursor(cursor).map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_parameter",
+            "cursor must reference a valid knowledge space category position",
+        )
+    })
+}
+
+pub(crate) async fn list_space_categories_with_context(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    cursor: Option<String>,
+    page_size: Option<u32>,
+) -> ApiResult<SdkWorkPageData<KnowledgeSpaceCategory>> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = require_numeric_actor_id(context)?;
+    let normalized_page_size = crate::pagination::normalize_api_page_size(page_size)?;
+    let after_id = parse_space_category_cursor(cursor.as_deref())?;
+    let (items, next_cursor, has_more) = space_category_service(runtime, context, actor_id)
+        .list_categories(after_id, normalized_page_size)
+        .await
+        .map_err(ApiError::from)?;
+    Ok(crate::pagination::cursor_page_data(
+        items,
+        next_cursor,
+        has_more,
+        normalized_page_size,
+    ))
+}
+
+pub(crate) async fn create_space_category_with_context(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    request: CreateKnowledgeSpaceCategoryRequest,
+) -> ApiResult<KnowledgeSpaceCategory> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = require_numeric_actor_id(context)?;
+    space_category_service(runtime, context, actor_id)
+        .create_category(request)
+        .await
+        .map_err(ApiError::from)
+}
+
+pub(crate) async fn retrieve_space_category_with_context(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    category_id: u64,
+) -> ApiResult<KnowledgeSpaceCategory> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = context.actor_id.unwrap_or(0);
+    space_category_service(runtime, context, actor_id)
+        .retrieve_category(category_id)
+        .await
+        .map_err(ApiError::from)
+}
+
+pub(crate) async fn update_space_category_with_context(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    category_id: u64,
+    request: UpdateKnowledgeSpaceCategoryRequest,
+) -> ApiResult<KnowledgeSpaceCategory> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = require_numeric_actor_id(context)?;
+    space_category_service(runtime, context, actor_id)
+        .update_category(category_id, request)
+        .await
+        .map_err(ApiError::from)
+}
+
+pub(crate) async fn delete_space_category_with_context(
+    runtime: &KnowledgebaseRuntime,
+    context: &KnowledgeAppRequestContext,
+    category_id: u64,
+) -> ApiResult<()> {
+    ensure_runtime_tenant(runtime, context)?;
+    let actor_id = require_numeric_actor_id(context)?;
+    space_category_service(runtime, context, actor_id)
+        .delete_category(category_id)
+        .await
+        .map_err(ApiError::from)
 }
 
 pub(crate) async fn list_space_members_with_context(

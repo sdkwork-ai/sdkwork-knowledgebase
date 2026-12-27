@@ -24,6 +24,7 @@
     },
     "standard": {
       "common": [
+        "000_knowledge_space_categories.sql",
         "001_bootstrap.sql",
         "002_agent_catalog.sql",
         "003_writing_space_categories.sql"

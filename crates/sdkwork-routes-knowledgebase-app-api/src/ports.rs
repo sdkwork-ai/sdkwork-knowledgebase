@@ -13,6 +13,9 @@ use sdkwork_knowledgebase_contract::{
         KnowledgeSpaceContextBinding, UpdateKnowledgeSpaceContextBindingRequest,
     },
     group_space::{ConsumeGroupKnowledgebaseLaunchTicketRequest, GroupKnowledgebaseLaunchTarget},
+    space_category::{
+        CreateKnowledgeSpaceCategoryRequest, KnowledgeSpaceCategory, UpdateKnowledgeSpaceCategoryRequest,
+    },
     ChangeKnowledgeWikiSourceFileVisibilityRequest, CreateKnowledgeDocumentRequest,
     CreateKnowledgeDocumentVersionRequest, CreateKnowledgeSpaceRequest,
     GrantKnowledgeSpaceMemberRequest, IngestionJob, KnowledgeAgentBinding,
@@ -26,7 +29,7 @@ use sdkwork_knowledgebase_contract::{
     KnowledgeMarketSubscriptionResult, KnowledgeMediaTaskRequest, KnowledgeMediaTaskResult,
     KnowledgeOkfBundleFile, KnowledgeOkfConceptRevision, KnowledgeRetrievalRequest,
     KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceMember,
-    KnowledgeSpaceCategory, KnowledgeSpaceMemberSubjectType, KnowledgeSpaceScope,
+    KnowledgeSpaceMemberSubjectType, KnowledgeSpaceScope,
     KnowledgeWechatApplet,
     KnowledgeWechatAppletList, KnowledgeWechatArticlesPreviewRequest,
     KnowledgeWechatArticlesPublishRequest, KnowledgeWechatFanTag, KnowledgeWechatFanTagList,
@@ -71,10 +74,52 @@ pub trait KnowledgeSpaceAppService: Send + Sync + 'static {
         cursor: Option<String>,
         page_size: Option<u32>,
         scope: Option<KnowledgeSpaceScope>,
-        category: Option<KnowledgeSpaceCategory>,
+        category: Option<String>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
         let _ = (context, cursor, page_size, scope, category);
         Err(ApiError::unsupported_operation("spaces.list"))
+    }
+
+    async fn list_space_categories(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpaceCategory>> {
+        Err(ApiError::unsupported_operation("spaceCategories.list"))
+    }
+
+    async fn create_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _request: CreateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        Err(ApiError::unsupported_operation("spaceCategories.create"))
+    }
+
+    async fn retrieve_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _category_id: u64,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        Err(ApiError::unsupported_operation("spaceCategories.retrieve"))
+    }
+
+    async fn update_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _category_id: u64,
+        _request: UpdateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        Err(ApiError::unsupported_operation("spaceCategories.update"))
+    }
+
+    async fn delete_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _category_id: u64,
+    ) -> ApiResult<()> {
+        Err(ApiError::unsupported_operation("spaceCategories.delete"))
     }
 
     async fn create_space(
@@ -684,9 +729,51 @@ pub trait KnowledgeAppApi: Send + Sync + 'static {
         _cursor: Option<String>,
         _page_size: Option<u32>,
         _scope: Option<KnowledgeSpaceScope>,
-        _category: Option<KnowledgeSpaceCategory>,
+        _category: Option<String>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(ApiError::unsupported_operation("spaces.list"))
+    }
+
+    async fn list_space_categories(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> ApiResult<SdkWorkPageData<KnowledgeSpaceCategory>> {
+        Err(ApiError::unsupported_operation("spaceCategories.list"))
+    }
+
+    async fn create_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _request: CreateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        Err(ApiError::unsupported_operation("spaceCategories.create"))
+    }
+
+    async fn retrieve_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _category_id: u64,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        Err(ApiError::unsupported_operation("spaceCategories.retrieve"))
+    }
+
+    async fn update_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _category_id: u64,
+        _request: UpdateKnowledgeSpaceCategoryRequest,
+    ) -> ApiResult<KnowledgeSpaceCategory> {
+        Err(ApiError::unsupported_operation("spaceCategories.update"))
+    }
+
+    async fn delete_space_category(
+        &self,
+        _context: KnowledgeAppRequestContext,
+        _category_id: u64,
+    ) -> ApiResult<()> {
+        Err(ApiError::unsupported_operation("spaceCategories.delete"))
     }
 
     async fn create_space(
