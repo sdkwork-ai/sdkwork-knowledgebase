@@ -38,6 +38,14 @@
 
 ### Added
 
+- Knowledge space categories now live in the independent `kb_space_category` table
+  (tenant/organization scoped with RLS, `code` uniqueness, sort order, and system flag)
+  instead of a fixed enum or CHECK list. The App API exposes full CRUD maintenance at
+  `/app/v3/api/knowledge/space_categories`; system categories are renameable but not
+  deletable and referenced categories cannot be deleted. Spaces reference the stable
+  category code, seeds and runtime provisioning insert the 16 built-in system categories
+  idempotently, and the PC create dialog loads and maintains categories dynamically while
+  Skills and MCP accept custom category codes.
 - Added `sdkwork-knowledgebase-provider-secret-adapter` and a typed Provider credential access
   context. Development/test sources are restricted to the Knowledgebase and implementation
   environment namespace or canonical files under a per-Provider root; staging/production use managed `secret://`
