@@ -9,10 +9,11 @@
     "protocol": "http",
     "packageName": "@sdkwork/knowledgebase-backend-sdk"
   },
-  "changeFingerprint": "c4b36e417fea0114efb173182e9650bf6ecf5ce558adbea440dd7f7bb2e72ddf",
+  "changeFingerprint": "38023481b6710b8b600d42a946475c066d29f9184f12402df7f69def212e9268",
   "changes": {
     "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [
+      "src/types/create-knowledge-space-request.ts",
       "src/types/knowledge-space-category.ts"
     ],
     "unchangedGeneratedFiles": [
@@ -50,7 +51,6 @@
       "src/types/create-knowledge-engine-provider-credential-reference-request.ts",
       "src/types/create-knowledge-engine-provider-migration-operation-request.ts",
       "src/types/create-knowledge-source-request.ts",
-      "src/types/create-knowledge-space-request.ts",
       "src/types/export-knowledge-audit-events-request.ts",
       "src/types/field-error.ts",
       "src/types/group-knowledgebase-launch-capability.ts",
@@ -641,6 +641,7 @@
           "src/types/create-knowledge-engine-provider-migration-operation-request.d.ts",
           "src/types/create-knowledge-source-request.d.ts",
           "src/types/create-knowledge-space-request.d.ts",
+          "src/types/create-knowledge-space-request.ts",
           "src/types/export-knowledge-audit-events-request.d.ts",
           "src/types/field-error.d.ts",
           "src/types/group-knowledgebase-launch-capability.d.ts",

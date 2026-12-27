@@ -1385,7 +1385,7 @@
             "schema": {
               "$ref": "#/components/schemas/KnowledgeSpaceCategory"
             },
-            "description": "Optional content category filter. Supported categories: general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, poetry."
+            "description": "Optional category code filter. Codes are maintained in kb_space_category; built-in defaults include general, news, article, novel, etc."
           }
         ],
         "security": [
@@ -3402,25 +3402,9 @@
       },
       "KnowledgeSpaceCategory": {
         "type": "string",
-        "enum": [
-          "general",
-          "news",
-          "article",
-          "blog",
-          "report",
-          "academic",
-          "copywriting",
-          "documentation",
-          "guide",
-          "faq",
-          "policy",
-          "note",
-          "novel",
-          "book",
-          "script",
-          "poetry"
-        ],
-        "description": "Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base."
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Knowledge space category code maintained independently in kb_space_category. The built-in defaults are general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, and poetry; custom categories are supported through the space category CRUD API."
       },
       "KnowledgeSpace": {
         "type": "object",
@@ -3469,7 +3453,8 @@
             "$ref": "#/components/schemas/KnowledgeSpaceScope"
           },
           "category": {
-            "$ref": "#/components/schemas/KnowledgeSpaceCategory"
+            "$ref": "#/components/schemas/KnowledgeSpaceCategory",
+            "description": "Content category code maintained in kb_space_category."
           }
         }
       },

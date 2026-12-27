@@ -13,5 +13,6 @@ export interface KnowledgeSpace {
   okfBundleInitialized: boolean;
   knowledgeMode?: KnowledgeAgentKnowledgeMode;
   scope?: KnowledgeSpaceScope;
+  /** Content category code maintained in kb_space_category. */
   category?: KnowledgeSpaceCategory;
 }

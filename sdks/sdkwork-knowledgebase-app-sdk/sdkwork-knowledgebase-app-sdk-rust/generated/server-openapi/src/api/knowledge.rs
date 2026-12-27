@@ -4,7 +4,7 @@ use crate::api::base::{RequestHeaders};
 use crate::api::paths::app_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{ChangeKnowledgeWikiSourceFileVisibilityRequest, ConsumeGroupKnowledgebaseLaunchTicketRequest, CreateKnowledgeDocumentRequest, CreateKnowledgeDocumentVersionRequest, CreateKnowledgeSpaceContextBindingRequest, CreateKnowledgeSpaceRequest, GrantKnowledgeSpaceMemberRequest, GroupKnowledgebaseLaunchTarget, IngestionJob, KnowledgeAgentBinding, KnowledgeAgentBindingRequest, KnowledgeAgentChatRequest, KnowledgeAgentChatResponse, KnowledgeAgentProfile, KnowledgeAgentProfileRequest, KnowledgeBrowserListData, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeDriveImportRequest, KnowledgeDriveImportResult, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderCatalog, KnowledgeGitImportRequest, KnowledgeGitImportResult, KnowledgeGitSyncRequest, KnowledgeGitSyncResult, KnowledgeIngestRequest, KnowledgeMarketSubscriptionRequest, KnowledgeMarketSubscriptionResult, KnowledgeMediaTaskRequest, KnowledgeMediaTaskResult, KnowledgeOkfBundleFile, KnowledgeOkfConceptRevisionList, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceContextBinding, KnowledgeSpaceProviderSelection, KnowledgeWechatAppletList, KnowledgeWechatArticlesPreviewRequest, KnowledgeWechatArticlesPublishRequest, KnowledgeWechatOfficialAccountList, KnowledgeWechatOperationResult, KnowledgeWechatReplaceAppletsRequest, KnowledgeWechatReplaceOfficialAccountsRequest, KnowledgeWikiPublication, KnowledgeWikiPublicationVersionCommandRequest, KnowledgeWikiSourceFileCommandResult, KnowledgeWikiSourceFileVersionCommandRequest, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfConceptSummary, OkfConceptSummaryList, OkfConceptUpsertRequest, OkfContextPackRequest, OkfFileAnswerRequest, OkfIndexDocument, OkfLogDocument, OkfProfileDocument, OkfQualityRun, OkfQualityRunRequest, OkfQueryRequest, OkfQueryResult, PublishKnowledgeWikiSourceFileRequest, SdkWorkCommandData, UpdateKnowledgeSpaceContextBindingRequest, UpdateKnowledgeSpaceProviderRequest, UpdateKnowledgeSpaceRequest};
+use crate::models::{ChangeKnowledgeWikiSourceFileVisibilityRequest, ConsumeGroupKnowledgebaseLaunchTicketRequest, CreateKnowledgeDocumentRequest, CreateKnowledgeDocumentVersionRequest, CreateKnowledgeSpaceCategoryRequest, CreateKnowledgeSpaceContextBindingRequest, CreateKnowledgeSpaceRequest, GrantKnowledgeSpaceMemberRequest, GroupKnowledgebaseLaunchTarget, IngestionJob, KnowledgeAgentBinding, KnowledgeAgentBindingRequest, KnowledgeAgentChatRequest, KnowledgeAgentChatResponse, KnowledgeAgentProfile, KnowledgeAgentProfileRequest, KnowledgeBrowserListData, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeDriveImportRequest, KnowledgeDriveImportResult, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderCatalog, KnowledgeGitImportRequest, KnowledgeGitImportResult, KnowledgeGitSyncRequest, KnowledgeGitSyncResult, KnowledgeIngestRequest, KnowledgeMarketSubscriptionRequest, KnowledgeMarketSubscriptionResult, KnowledgeMediaTaskRequest, KnowledgeMediaTaskResult, KnowledgeOkfBundleFile, KnowledgeOkfConceptRevisionList, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceCategoryRecord, KnowledgeSpaceContextBinding, KnowledgeSpaceProviderSelection, KnowledgeWechatAppletList, KnowledgeWechatArticlesPreviewRequest, KnowledgeWechatArticlesPublishRequest, KnowledgeWechatOfficialAccountList, KnowledgeWechatOperationResult, KnowledgeWechatReplaceAppletsRequest, KnowledgeWechatReplaceOfficialAccountsRequest, KnowledgeWikiPublication, KnowledgeWikiPublicationVersionCommandRequest, KnowledgeWikiSourceFileCommandResult, KnowledgeWikiSourceFileVersionCommandRequest, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfConceptSummary, OkfConceptSummaryList, OkfConceptUpsertRequest, OkfContextPackRequest, OkfFileAnswerRequest, OkfIndexDocument, OkfLogDocument, OkfProfileDocument, OkfQualityRun, OkfQualityRunRequest, OkfQueryRequest, OkfQueryResult, PublishKnowledgeWikiSourceFileRequest, SdkWorkCommandData, UpdateKnowledgeSpaceCategoryRequest, UpdateKnowledgeSpaceContextBindingRequest, UpdateKnowledgeSpaceProviderRequest, UpdateKnowledgeSpaceRequest};
 
 #[derive(Clone)]
 pub struct KnowledgeApi {
@@ -592,6 +592,40 @@ impl KnowledgeApi {
     pub async fn spaces_provider_update(&self, space_id: &str, body: &UpdateKnowledgeSpaceProviderRequest) -> Result<KnowledgeSpaceProviderSelection, SdkworkError> {
         let path = app_path(&format!("/knowledge/spaces/{}/provider", serialize_path_parameter(space_id, PathParameterSpec::new("spaceId", "simple", false))));
         self.client.put(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// List knowledge space categories
+    pub async fn space_categories_list(&self, cursor: Option<&str>, page_size: Option<i64>) -> Result<serde_json::Value, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+        ]);
+        let path = append_query_string(app_path(&"/knowledge/space_categories".to_string()), &query);
+        self.client.get(&path, None, None).await
+    }
+
+    /// Create a knowledge space category
+    pub async fn space_categories_create(&self, body: &CreateKnowledgeSpaceCategoryRequest) -> Result<KnowledgeSpaceCategoryRecord, SdkworkError> {
+        let path = app_path(&"/knowledge/space_categories".to_string());
+        self.client.post(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// Retrieve a knowledge space category
+    pub async fn space_categories_retrieve(&self, category_id: &str) -> Result<KnowledgeSpaceCategoryRecord, SdkworkError> {
+        let path = app_path(&format!("/knowledge/space_categories/{}", serialize_path_parameter(category_id, PathParameterSpec::new("categoryId", "simple", false))));
+        self.client.get(&path, None, None).await
+    }
+
+    /// Update a knowledge space category
+    pub async fn space_categories_update(&self, category_id: &str, body: &UpdateKnowledgeSpaceCategoryRequest) -> Result<KnowledgeSpaceCategoryRecord, SdkworkError> {
+        let path = app_path(&format!("/knowledge/space_categories/{}", serialize_path_parameter(category_id, PathParameterSpec::new("categoryId", "simple", false))));
+        self.client.patch(&path, Some(body), None, None, Some("application/json")).await
+    }
+
+    /// Delete a knowledge space category
+    pub async fn space_categories_delete(&self, category_id: &str) -> Result<(), SdkworkError> {
+        let path = app_path(&format!("/knowledge/space_categories/{}", serialize_path_parameter(category_id, PathParameterSpec::new("categoryId", "simple", false))));
+        self.client.delete(&path, None, None).await
     }
 
 }

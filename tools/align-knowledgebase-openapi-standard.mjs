@@ -33,6 +33,26 @@ const backendOpenApiPath = path.join(
 );
 
 const appOperations = [
+  list('get', '/app/v3/api/knowledge/space_categories', {
+    operationId: 'spaceCategories.list',
+    itemRef: '#/components/schemas/KnowledgeSpaceCategoryRecord',
+  }),
+  resource('post', '/app/v3/api/knowledge/space_categories', {
+    operationId: 'spaceCategories.create',
+    status: '201',
+    itemRef: '#/components/schemas/KnowledgeSpaceCategoryRecord',
+  }),
+  resource('get', '/app/v3/api/knowledge/space_categories/{categoryId}', {
+    operationId: 'spaceCategories.retrieve',
+    itemRef: '#/components/schemas/KnowledgeSpaceCategoryRecord',
+  }),
+  resource('patch', '/app/v3/api/knowledge/space_categories/{categoryId}', {
+    operationId: 'spaceCategories.update',
+    itemRef: '#/components/schemas/KnowledgeSpaceCategoryRecord',
+  }),
+  noContent('delete', '/app/v3/api/knowledge/space_categories/{categoryId}', {
+    operationId: 'spaceCategories.delete',
+  }),
   resource('post', '/app/v3/api/knowledge/group_launches/consume', {
     operationId: 'groupLaunches.consume',
     itemRef: '#/components/schemas/GroupKnowledgebaseLaunchTarget',

@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "28bc1ec0ea2fcbb4b309521d9ca690c58f0b4071cb121ed3b958781ead5a206d"
+      "sha256": "dd5a8a002bae1af88b687404bb3552fda880e0d96f1742fd6651cf27cfeb6be4"
     },
     {
       "path": "src/api/paths.ts",
@@ -151,12 +151,16 @@
       "sha256": "23a44c2b0400f1b72e8bf343892bfd52f4ee90e8703f6e489b980faf89f730f9"
     },
     {
+      "path": "src/types/create-knowledge-space-category-request.ts",
+      "sha256": "5bd4f025051b1e83c9b279650126bb0f2a2e3253eb01d01f9036813b50971ca8"
+    },
+    {
       "path": "src/types/create-knowledge-space-context-binding-request.ts",
       "sha256": "4f09a56b8e663752797656aa19114e5792047f246d938d882e6eace9098c9c5e"
     },
     {
       "path": "src/types/create-knowledge-space-request.ts",
-      "sha256": "f1b01138f93373c29c526ca8c8e4f359b61a5d85a5abd39b5bcb9dd4cf84728b"
+      "sha256": "39595e3ec6a0db08d68da5f6fff384e9634a81d7f17243d3e35c0535cbfa856b"
     },
     {
       "path": "src/types/documents-content-list-response.ts",
@@ -220,7 +224,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "15336e977ac6eab089f970aa0269dc68513b632185cd7d524c10f270cd677ae6"
+      "sha256": "ec1ab94a26e97c6904aaeb0725cf7af61b7c15ba097e6484a9ebaa875e26ed5a"
     },
     {
       "path": "src/types/ingestion-job-state.ts",
@@ -483,8 +487,12 @@
       "sha256": "7b4216f85cbbfd51061d3aef7cc0200fbb91aa32e3e65a56d3d8bf42be4b32b1"
     },
     {
+      "path": "src/types/knowledge-space-category-record.ts",
+      "sha256": "ffccb6ce051b8a55792f2e5157a80f111d81dc29db5492ee502856581ff9b49f"
+    },
+    {
       "path": "src/types/knowledge-space-category.ts",
-      "sha256": "573ba763ec1687177f3119474bf0549090bbcc6bbaf878c1b6045ea3561c1b7b"
+      "sha256": "7dacf22a5a9823b03a820d547ce7453c8cc2873d52e0e3df4ecfa2b13c444294"
     },
     {
       "path": "src/types/knowledge-space-context-binding.ts",
@@ -516,7 +524,7 @@
     },
     {
       "path": "src/types/knowledge-space.ts",
-      "sha256": "44bcc0ead685c7cb8257f11ef1209411b58f4c37a307f9d08edaf124152b0344"
+      "sha256": "a6077242c697eb197a000cbaac57417b6d116243fc7ded817c657f9e9b93a03e"
     },
     {
       "path": "src/types/knowledge-wechat-applet-list.ts",
@@ -791,6 +799,22 @@
       "sha256": "f5e30be72be3d1aebd8200627bfac368f10cdd69d2271d24e6b4a2d7edf97fb7"
     },
     {
+      "path": "src/types/space-categories-create-response201.ts",
+      "sha256": "158e892f2aebd1f3190cb7c88550042018383b37768de7f93d2e202b57fdcc60"
+    },
+    {
+      "path": "src/types/space-categories-list-response.ts",
+      "sha256": "c9fa0b78147883938322fc3a2229ab7deb3401bc9dfb4895ccbd538a2919c25b"
+    },
+    {
+      "path": "src/types/space-categories-retrieve-response.ts",
+      "sha256": "ddec00ae8f73999702c622f8507da2acdaf975feee58dc08e784f71c25238b5b"
+    },
+    {
+      "path": "src/types/space-categories-update-response.ts",
+      "sha256": "b28214b33c569cc21cbc5346dc119205fbb8874cdd68e5db6ad3ba2f1ea6976b"
+    },
+    {
       "path": "src/types/spaces-browser-list-response.ts",
       "sha256": "61a130d384ab11700c6e45c26901380a85aea17657e92f1dca46355488bae6c5"
     },
@@ -835,6 +859,10 @@
       "sha256": "0a4706b9f28e9f40ac211b2600ee164042ac7dc35888fa13d9a016456979695d"
     },
     {
+      "path": "src/types/update-knowledge-space-category-request.ts",
+      "sha256": "55e55108092193d539b702cfd8898c7e798984bc8889645ccbb9c16048507898"
+    },
+    {
       "path": "src/types/update-knowledge-space-context-binding-request.ts",
       "sha256": "c4db55f65e5ba395c878a1b31d1e29d5a4fd81ce7604bf58158d6d8fa023ff75"
     },
@@ -844,7 +872,7 @@
     },
     {
       "path": "src/types/update-knowledge-space-request.ts",
-      "sha256": "341f424a0de0392011dab3f290679d6ce882b3a0e2c47f97b35dc282e849f3d9"
+      "sha256": "a6bddbebe3063307b2c0591e37b66abf50ae41a7d51fc736bf2e19b8c2a95f80"
     },
     {
       "path": "src/types/wechat-applets-list-response.ts",

@@ -9,7 +9,7 @@
     "protocol": "http",
     "packageName": "sdkwork-knowledgebase-backend-sdk-generated-rust"
   },
-  "changeFingerprint": "9e0bf12698b154831a2bf5c7fbbca2a6743734fdf0ac017d758dfdd43a2f6978",
+  "changeFingerprint": "e0479feefcbcec8d4a42236bf1dd500ac97e1a2ae99ce980fc4eeb7e323a2b94",
   "changes": {
     "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [

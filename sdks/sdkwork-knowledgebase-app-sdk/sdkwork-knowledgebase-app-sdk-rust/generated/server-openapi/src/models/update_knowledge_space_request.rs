@@ -11,6 +11,7 @@ pub struct UpdateKnowledgeSpaceRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
 
+    /// Reclassifies the space to another category code that exists in kb_space_category.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
 }

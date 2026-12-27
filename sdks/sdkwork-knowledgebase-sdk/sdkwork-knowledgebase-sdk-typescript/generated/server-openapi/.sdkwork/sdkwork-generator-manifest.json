@@ -260,7 +260,7 @@
     },
     {
       "path": "src/types/knowledge-space-category.ts",
-      "sha256": "573ba763ec1687177f3119474bf0549090bbcc6bbaf878c1b6045ea3561c1b7b"
+      "sha256": "7dacf22a5a9823b03a820d547ce7453c8cc2873d52e0e3df4ecfa2b13c444294"
     },
     {
       "path": "src/types/knowledge-space-provider-selection.ts",
@@ -276,7 +276,7 @@
     },
     {
       "path": "src/types/knowledge-space.ts",
-      "sha256": "44bcc0ead685c7cb8257f11ef1209411b58f4c37a307f9d08edaf124152b0344"
+      "sha256": "a6077242c697eb197a000cbaac57417b6d116243fc7ded817c657f9e9b93a03e"
     },
     {
       "path": "src/types/page-info.ts",

@@ -1,2 +1,2 @@
-/** Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base. */
-export type KnowledgeSpaceCategory = 'general' | 'news' | 'article' | 'blog' | 'report' | 'academic' | 'copywriting' | 'documentation' | 'guide' | 'faq' | 'policy' | 'note' | 'novel' | 'book' | 'script' | 'poetry';
+/** Knowledge space category code maintained independently in kb_space_category. The built-in defaults are general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, and poetry; custom categories are supported through the space category CRUD API. */
+export type KnowledgeSpaceCategory = string;

@@ -5,6 +5,6 @@ export interface CreateKnowledgeSpaceRequest {
   name: string;
   description?: string | null;
   scope?: KnowledgeSpaceScope;
-  /** Content category used by automation and skills to select the matching knowledge base. Defaults to general. */
+  /** Content category code maintained in kb_space_category. Defaults to general when omitted and must exist in the caller's category catalog. */
   category?: KnowledgeSpaceCategory;
 }

@@ -28,7 +28,7 @@ pub struct KnowledgeSpace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
 
-    /// Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base.
+    /// Knowledge space category code maintained independently in kb_space_category. The built-in defaults are general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, and poetry; custom categories are supported through the space category CRUD API.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
 }

@@ -12,7 +12,7 @@
   "mode": "apply",
   "hasChanges": true,
   "hasDestructiveChanges": false,
-  "changeFingerprint": "21609a0ce512627dac4987051f40037566114693de54f0535a6b38be084de6ac",
+  "changeFingerprint": "dc68bb0fa3b792f26eb40b0ed73c277d6e9ed695fe41bd792a07fae4b7796472",
   "changeImpact": {
     "schemaVersion": 1,
     "areas": [
@@ -22,7 +22,8 @@
       {
         "area": "models",
         "paths": [
-          "src/types/knowledge-space-category.ts"
+          "src/types/knowledge-space-category.ts",
+          "src/types/knowledge-space.ts"
         ]
       }
     ],
@@ -148,16 +149,17 @@
   "syncSummary": {
     "dryRun": false,
     "controlPlaneEnabled": true,
-    "writtenFiles": 1,
+    "writtenFiles": 2,
     "skippedScaffoldFiles": 2,
-    "skippedUnchangedGeneratedFiles": 80,
+    "skippedUnchangedGeneratedFiles": 79,
     "deletedGeneratedFiles": 0,
     "changeSummaryPath": ".sdkwork/sdkwork-generator-changes.json",
-    "changeFingerprint": "21609a0ce512627dac4987051f40037566114693de54f0535a6b38be084de6ac",
+    "changeFingerprint": "dc68bb0fa3b792f26eb40b0ed73c277d6e9ed695fe41bd792a07fae4b7796472",
     "changes": {
       "createdGeneratedFiles": [],
       "updatedGeneratedFiles": [
-        "src/types/knowledge-space-category.ts"
+        "src/types/knowledge-space-category.ts",
+        "src/types/knowledge-space.ts"
       ],
       "unchangedGeneratedFiles": [
         "bin/publish-core.mjs",
@@ -225,7 +227,6 @@
         "src/types/knowledge-space-provider-selection.ts",
         "src/types/knowledge-space-scope.ts",
         "src/types/knowledge-space-status.ts",
-        "src/types/knowledge-space.ts",
         "src/types/page-info.ts",
         "src/types/problem-detail.ts",
         "src/types/provider-catalog-retrieve-response.ts",
@@ -258,7 +259,8 @@
         {
           "area": "models",
           "paths": [
-            "src/types/knowledge-space-category.ts"
+            "src/types/knowledge-space-category.ts",
+            "src/types/knowledge-space.ts"
           ]
         }
       ],

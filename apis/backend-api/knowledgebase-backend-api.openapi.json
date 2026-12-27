@@ -8345,7 +8345,7 @@
           },
           "category": {
             "$ref": "#/components/schemas/KnowledgeSpaceCategory",
-            "description": "Content category used by automation and skills to select the matching knowledge base. Defaults to general."
+            "description": "Content category code maintained in kb_space_category. Defaults to general when omitted and must exist in the caller's category catalog."
           }
         }
       },
@@ -8417,25 +8417,9 @@
       },
       "KnowledgeSpaceCategory": {
         "type": "string",
-        "enum": [
-          "general",
-          "news",
-          "article",
-          "blog",
-          "report",
-          "academic",
-          "copywriting",
-          "documentation",
-          "guide",
-          "faq",
-          "policy",
-          "note",
-          "novel",
-          "book",
-          "script",
-          "poetry"
-        ],
-        "description": "Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base."
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Knowledge space category code maintained independently in kb_space_category. The built-in defaults are general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, and poetry; custom categories are supported through the space category CRUD API."
       },
       "KnowledgeIngestRequest": {
         "type": "object",

@@ -5,5 +5,6 @@ export interface UpdateKnowledgeSpaceRequest {
   name?: string | null;
   description?: string | null;
   scope?: KnowledgeSpaceScope | null;
+  /** Reclassifies the space to another category code that exists in kb_space_category. */
   category?: KnowledgeSpaceCategory | null;
 }

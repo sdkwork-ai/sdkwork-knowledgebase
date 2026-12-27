@@ -132,6 +132,9 @@ export type { UpdateKnowledgeSpaceProviderRequest } from './update-knowledge-spa
 export type { KnowledgeSpaceProviderSelection } from './knowledge-space-provider-selection';
 export type { KnowledgeEngineDescriptor } from './knowledge-engine-descriptor';
 export type { KnowledgeEngineProviderCatalog } from './knowledge-engine-provider-catalog';
+export type { KnowledgeSpaceCategoryRecord } from './knowledge-space-category-record';
+export type { CreateKnowledgeSpaceCategoryRequest } from './create-knowledge-space-category-request';
+export type { UpdateKnowledgeSpaceCategoryRequest } from './update-knowledge-space-category-request';
 export type { GroupLaunchesConsumeResponse } from './group-launches-consume-response';
 export type { SpacesListResponse } from './spaces-list-response';
 export type { SpacesCreateResponse201 } from './spaces-create-response201';
@@ -201,3 +204,7 @@ export type { WikiSourceFilesListResponse } from './wiki-source-files-list-respo
 export type { ProviderCatalogRetrieveResponse } from './provider-catalog-retrieve-response';
 export type { SpacesProviderBindingsListResponse } from './spaces-provider-bindings-list-response';
 export type { SpacesProviderUpdateResponse } from './spaces-provider-update-response';
+export type { SpaceCategoriesListResponse } from './space-categories-list-response';
+export type { SpaceCategoriesCreateResponse201 } from './space-categories-create-response201';
+export type { SpaceCategoriesRetrieveResponse } from './space-categories-retrieve-response';
+export type { SpaceCategoriesUpdateResponse } from './space-categories-update-response';
