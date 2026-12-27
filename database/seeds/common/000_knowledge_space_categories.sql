@@ -29,11 +29,6 @@ INSERT INTO kb_space_category (
   (535000000000000014, 'edca716a-a1fd-4a8e-9075-efbba2a4a669', 100001, 0, 'book', 'Book', 'Books, ebooks, and long-form manuscripts', 130, 1, 0, TIMESTAMPTZ '2026-12-27T00:00:00+08:00', TIMESTAMPTZ '2026-12-27T00:00:00+08:00', 0),
   (535000000000000015, 'e8479cbf-543a-47f9-bd95-06e1f9aba9d5', 100001, 0, 'script', 'Script', 'Screenplays, scripts, and dramatic dialogue', 140, 1, 0, TIMESTAMPTZ '2026-12-27T00:00:00+08:00', TIMESTAMPTZ '2026-12-27T00:00:00+08:00', 0),
   (535000000000000016, '71450de2-c1a0-4a85-8f57-8d066df8fc90', 100001, 0, 'poetry', 'Poetry', 'Poetry and verse', 150, 1, 0, TIMESTAMPTZ '2026-12-27T00:00:00+08:00', TIMESTAMPTZ '2026-12-27T00:00:00+08:00', 0)
-ON CONFLICT (tenant_id, organization_id, code) DO UPDATE SET
-  name = EXCLUDED.name,
-  description = EXCLUDED.description,
-  sort_order = EXCLUDED.sort_order,
-  is_system = EXCLUDED.is_system,
-  updated_at = EXCLUDED.updated_at;
+ON CONFLICT (tenant_id, organization_id, code) DO NOTHING;
 
 COMMIT;

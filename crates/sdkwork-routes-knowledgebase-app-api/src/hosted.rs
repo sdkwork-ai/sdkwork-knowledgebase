@@ -92,7 +92,9 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         context: KnowledgeAppRequestContext,
         cursor: Option<String>,
         page_size: Option<u32>,
-    ) -> ApiResult<SdkWorkPageData<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory>> {
+    ) -> ApiResult<
+        SdkWorkPageData<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory>,
+    > {
         crate::hosted_access::list_space_categories_with_context(
             &self.runtime,
             &context,
@@ -116,8 +118,12 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         context: KnowledgeAppRequestContext,
         category_id: u64,
     ) -> ApiResult<sdkwork_knowledgebase_contract::space_category::KnowledgeSpaceCategory> {
-        crate::hosted_access::retrieve_space_category_with_context(&self.runtime, &context, category_id)
-            .await
+        crate::hosted_access::retrieve_space_category_with_context(
+            &self.runtime,
+            &context,
+            category_id,
+        )
+        .await
     }
 
     async fn update_space_category(
@@ -140,8 +146,12 @@ impl KnowledgeSpaceAppService for HostedSpaceService {
         context: KnowledgeAppRequestContext,
         category_id: u64,
     ) -> ApiResult<()> {
-        crate::hosted_access::delete_space_category_with_context(&self.runtime, &context, category_id)
-            .await
+        crate::hosted_access::delete_space_category_with_context(
+            &self.runtime,
+            &context,
+            category_id,
+        )
+        .await
     }
 
     async fn create_space(

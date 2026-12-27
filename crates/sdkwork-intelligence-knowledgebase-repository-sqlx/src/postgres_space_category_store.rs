@@ -590,7 +590,9 @@ impl KnowledgeSpaceCategoryStore for PostgresKnowledgeSpaceCategoryStore {
     }
 }
 
-fn category_from_row(row: &AnyRow) -> Result<KnowledgeSpaceCategory, KnowledgeSpaceCategoryStoreError> {
+fn category_from_row(
+    row: &AnyRow,
+) -> Result<KnowledgeSpaceCategory, KnowledgeSpaceCategoryStoreError> {
     let is_system: i64 = row.try_get("is_system").map_err(category_sqlx_error)?;
     Ok(KnowledgeSpaceCategory {
         id: space_from_i64("id", row.try_get("id").map_err(category_sqlx_error)?)?,
@@ -608,26 +610,28 @@ fn category_from_row(row: &AnyRow) -> Result<KnowledgeSpaceCategory, KnowledgeSp
 }
 
 fn bool_code(value: bool) -> i64 {
-    if value { 1 } else { 0 }
+    if value {
+        1
+    } else {
+        0
+    }
 }
 
 fn space_to_i64(field: &str, value: u64) -> Result<i64, KnowledgeSpaceCategoryStoreError> {
     i64::try_from(value).map_err(|_| {
-        KnowledgeSpaceCategoryStoreError::Internal(format!(
-            "value out of range for {field}"
-        ))
+        KnowledgeSpaceCategoryStoreError::Internal(format!("value out of range for {field}"))
     })
 }
 
 fn space_from_i64(field: &str, value: i64) -> Result<u64, KnowledgeSpaceCategoryStoreError> {
     u64::try_from(value).map_err(|_| {
-        KnowledgeSpaceCategoryStoreError::Internal(format!(
-            "negative value read for {field}"
-        ))
+        KnowledgeSpaceCategoryStoreError::Internal(format!("negative value read for {field}"))
     })
 }
 
-fn category_id_error(error: crate::id::KnowledgeIdGeneratorError) -> KnowledgeSpaceCategoryStoreError {
+fn category_id_error(
+    error: crate::id::KnowledgeIdGeneratorError,
+) -> KnowledgeSpaceCategoryStoreError {
     KnowledgeSpaceCategoryStoreError::Internal(error.to_string())
 }
 

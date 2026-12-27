@@ -1764,7 +1764,6 @@ DECLARE
 BEGIN
     FOR table_name IN
         SELECT unnest(ARRAY[
-            'kb_space_category',
             'kb_space',
             'kb_source',
             'kb_drive_object_ref',

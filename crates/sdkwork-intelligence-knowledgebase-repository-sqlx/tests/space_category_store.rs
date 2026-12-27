@@ -205,7 +205,10 @@ async fn sqlite_category_store_provisions_defaults_and_supports_full_crud() {
 
     // Unreferenced custom categories can be deleted.
     let disposable = store
-        .create_category(Some(ORGANIZATION_ID), create_record("disposable", "Disposable"))
+        .create_category(
+            Some(ORGANIZATION_ID),
+            create_record("disposable", "Disposable"),
+        )
         .await
         .expect("create disposable category");
     store
@@ -220,8 +223,7 @@ async fn sqlite_category_store_provisions_defaults_and_supports_full_crud() {
     ));
 
     // Lanes are isolated: another organization store does not see this lane's rows.
-    let other_store =
-        PostgresKnowledgeSpaceCategoryStore::new(pool.clone(), TENANT_ID, 8);
+    let other_store = PostgresKnowledgeSpaceCategoryStore::new(pool.clone(), TENANT_ID, 8);
     other_store
         .ensure_default_categories(Some(8), 42)
         .await
@@ -231,5 +233,7 @@ async fn sqlite_category_store_provisions_defaults_and_supports_full_crud() {
         .await
         .expect("list other organization lane");
     assert_eq!(other_lane.len(), DEFAULT_KNOWLEDGE_SPACE_CATEGORIES.len());
-    assert!(other_lane.iter().all(|category| category.code != "briefing"));
+    assert!(other_lane
+        .iter()
+        .all(|category| category.code != "briefing"));
 }

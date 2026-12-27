@@ -25,9 +25,9 @@ use sdkwork_knowledgebase_contract::{
         CreateKnowledgeSpaceCategoryRequest, KnowledgeSpaceCategory,
         UpdateKnowledgeSpaceCategoryRequest,
     },
-    GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace,
-    KnowledgeSpaceMember, KnowledgeSpaceMemberRole, KnowledgeSpaceMemberSubjectType,
-    KnowledgeSpaceScope, UpdateKnowledgeSpaceRequest,
+    GrantKnowledgeSpaceMemberRequest, KnowledgeDocument, KnowledgeSpace, KnowledgeSpaceMember,
+    KnowledgeSpaceMemberRole, KnowledgeSpaceMemberSubjectType, KnowledgeSpaceScope,
+    UpdateKnowledgeSpaceRequest,
 };
 use sdkwork_utils_rust::{is_blank, SdkWorkPageData};
 use std::collections::HashSet;
