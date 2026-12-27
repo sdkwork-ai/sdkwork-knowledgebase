@@ -12,7 +12,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 };
 use sdkwork_knowledgebase_contract::{
     KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPackRequest,
-    KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeSpaceScope,
+    KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeSpaceCategory, KnowledgeSpaceScope,
     ListKnowledgeBrowserRequest,
 };
 use sdkwork_knowledgebase_mcp_service::{
@@ -252,7 +252,13 @@ async fn list_spaces(
     ok_list_json(
         state
             .api
-            .list_spaces(context, query.cursor, query.page_size, query.scope)
+            .list_spaces(
+                context,
+                query.cursor,
+                query.page_size,
+                query.scope,
+                query.category,
+            )
             .await,
     )
 }
@@ -406,6 +412,7 @@ struct ListDocumentsQuery {
 #[serde(deny_unknown_fields)]
 struct ListSpacesQuery {
     scope: Option<KnowledgeSpaceScope>,
+    category: Option<KnowledgeSpaceCategory>,
     cursor: Option<String>,
     #[serde(rename = "page_size")]
     page_size: Option<u32>,

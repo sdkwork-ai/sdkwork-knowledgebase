@@ -25,6 +25,7 @@ export type { PageInfo } from './page-info';
 export type { KnowledgeDocumentContent } from './knowledge-document-content';
 export type { KnowledgeDocumentVersion } from './knowledge-document-version';
 export type { KnowledgeSpaceScope } from './knowledge-space-scope';
+export type { KnowledgeSpaceCategory } from './knowledge-space-category';
 export type { KnowledgeSpace } from './knowledge-space';
 export type { KnowledgeSpaceStatus } from './knowledge-space-status';
 export type { KnowledgeAgentKnowledgeMode } from './knowledge-agent-knowledge-mode';

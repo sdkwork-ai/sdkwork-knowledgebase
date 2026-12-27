@@ -1608,6 +1608,7 @@ impl KnowledgeBackendApi for HostedBackendApi {
                 normalized_page_size,
                 scope,
                 None,
+                None,
             )
             .await
             .map_err(|error| map_internal(error.to_string()))?;

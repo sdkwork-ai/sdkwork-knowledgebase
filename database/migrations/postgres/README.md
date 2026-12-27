@@ -68,3 +68,11 @@ Ordered corrections for already-initialized environments:
   Provider implementation and optional credential reference. The table is folded
   into the baseline, so fresh installs receive it during baseline initialization
   and the idempotent `CREATE` statements are no-ops there.
+- `0011_knowledge_space_category.up.sql` — add `kb_space.category` classifying each
+  space with the schema.org/knowledge-management aligned content taxonomy (`general`, `news`,
+  `article`, `blog`, `report`, `academic`, `copywriting`, `documentation`, `guide`, `faq`,
+  `policy`, `note`, `novel`, `book`, `script`, `poetry`), with the
+  `(tenant_id, organization_id, category, status)` index backing the server-side category
+  filter used by automation and skills. The column and index are folded into the
+  baseline, so fresh installs receive them during baseline initialization and the
+  idempotent `ALTER`/`CREATE INDEX` are no-ops there. Legacy rows default to `general`.

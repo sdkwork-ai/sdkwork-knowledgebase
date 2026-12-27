@@ -25,7 +25,8 @@
     "standard": {
       "common": [
         "001_bootstrap.sql",
-        "002_agent_catalog.sql"
+        "002_agent_catalog.sql",
+        "003_writing_space_categories.sql"
       ],
       "locales": {
         "zh-CN": [

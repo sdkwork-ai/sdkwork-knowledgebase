@@ -1,6 +1,6 @@
 ---
 name: knowledge-article-writing
-description: "Use when the user asks to write or save a Markdown article, or create or update a wiki concept page, in a knowledge base."
+description: "Use when the user asks to write or save content such as news, an article, documentation, a report, a book, a script, a novel, or poetry, or create or update a wiki concept page, in a knowledge base; resolves a category knowledge base automatically when no space id is given."
 owner: "sdkwork-knowledgebase"
 module: "sdkwork-knowledgebase"
 standards: AGENT_SKILLS_SPEC.md, SKILL_CAPABILITY_PROTOCOL_SPEC.md, PRIVACY_SPEC.md
@@ -17,7 +17,12 @@ document or concept identity.
 
 Use this skill when the user asks to:
 
-- write or save a new Markdown article into a named knowledge base;
+- write or save a new Markdown news item, article, documentation page, report, or novel chapter
+  into a named knowledge base;
+- write into the matching category knowledge base when the user does not name a specific
+  knowledge base (`category`: `general`, `news`, `article`, `blog`, `report`, `academic`,
+  `copywriting`, `documentation`, `guide`, `faq`, `policy`, `note`, `novel`, `book`, `script`,
+  or `poetry`; defaults to `article`);
 - create or update a wiki concept page with Markdown content;
 - finish an article ingestion that already returned an ingest id.
 
@@ -29,7 +34,10 @@ Do not use this skill for:
 
 ## Inputs
 
-- The target space name or id and the article title.
+- The target space name or id, or a supported content `category` when the user does not
+  specify a concrete space; the skill selects the newest accessible space in that category and
+  fails with `knowledge.space_not_found` when none exists.
+- The article title.
 - The Markdown body, preserved as supplied unless the user asks for an editorial rewrite.
 - For an in-place wiki update, an existing `conceptId`; otherwise the skill derives one from the
   title as defined in `references/request-contract.md`.
@@ -42,11 +50,14 @@ Do not use this skill for:
 
 ## Workflow
 
-1. Resolve the target space. Run `node scripts/spaces.mjs` with `{}` when the user has not supplied
-   an id. Match a user-named space against returned names; ask when the target is ambiguous. Never
-   invent a numeric space id.
-2. For an article, confirm the space, title, and content, then run `node scripts/run.mjs` with
-   `{spaceId, title, markdown}` and optional `visibility`, `idempotencyKey`, or `poll`.
+1. Resolve the target space. When the user supplied an id, use it. Otherwise pass the requested
+   `category` (or let the skill default to `article`) and let the script select the newest
+   accessible space in that category. Run `node scripts/spaces.mjs` with `{category}` to inspect
+   matching spaces or match a user-named space against returned names; ask when the target is
+   ambiguous. Never invent a numeric space id.
+2. For an article, confirm the category or space, title, and content, then run
+   `node scripts/run.mjs` with `{title, markdown}` plus either `spaceId` or `category` and
+   optional `visibility`, `idempotencyKey`, or `poll`.
 3. Read the response. A still-running ingestion returns `unavailable` with
    `knowledge.ingest_still_running` and `details.ingestId`; call `node scripts/retrieve.mjs` with
    that `ingestId`, the same `spaceId` and `title`, and the same optional `visibility`. Do not start

@@ -1,0 +1,2 @@
+/** Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base. */
+export type KnowledgeSpaceCategory = 'general' | 'news' | 'article' | 'blog' | 'report' | 'academic' | 'copywriting' | 'documentation' | 'guide' | 'faq' | 'policy' | 'note' | 'novel' | 'book' | 'script' | 'poetry';

@@ -12,7 +12,7 @@
   "generatedFiles": [
     {
       "path": "bin/publish-core.mjs",
-      "sha256": "a47e95119bf3eafcbcb2102f7024c147f967924e4e3f343d1a29effb4b6765df"
+      "sha256": "6c2553df857f332f1a19e552f24b3320632d898eea5bd7a75fa5dc13a84b141b"
     },
     {
       "path": "bin/publish.ps1",
@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledgebase-internal-wiki.ts",
-      "sha256": "0d3cf0739c663c4d6b6608ff43d0181b81cb0408add2f6ab3ca624fcaefff95b"
+      "sha256": "3bbf871435527e836650b430fce1fd9901170bfb1cdf09b4617853f21f58611f"
     },
     {
       "path": "src/api/paths.ts",
@@ -72,7 +72,7 @@
     },
     {
       "path": "src/http/client.ts",
-      "sha256": "b8676ea00512ec8e38fe35ea5df9c3783cd7232d0b207ad75e7c12872702e14f"
+      "sha256": "2f752d32c2f80826c9ced6de4f7cc51102a1bfca4e818ee118c6daa658a683f8"
     },
     {
       "path": "src/http/index.ts",

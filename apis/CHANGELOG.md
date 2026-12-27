@@ -1,5 +1,21 @@
 # SDKWork Knowledgebase API Changelog
 
+## 2026-12-27 — Knowledge space content categories
+
+- **Content category on knowledge spaces**: `KnowledgeSpace`, `spaces.create`,
+  and `spaces.update` now carry `category` (`general`, `news`, `article`, `blog`,
+  `report`, `academic`, `copywriting`, `documentation`, `guide`, `faq`, `policy`,
+  `note`, `novel`, `book`, `script`, `poetry`; defaults to `general`).
+  `spaces.list` accepts an optional `category` filter on the app-api and open-api
+  surfaces so automation, Skills, and MCP can resolve the matching knowledge base
+  without a concrete space id.
+- **Automation / Skills / MCP selection**: when a caller omits `spaceId`,
+  `knowledge-article-writing` and MCP `knowledge.documents.ingest` resolve the
+  newest accessible space in the requested category (Skills default to
+  `article`); MCP `knowledge.spaces.list` exposes the same category filter.
+- The app/open/backend SDK families were regenerated with the new enum and
+  fields; existing operations keep their names and envelopes.
+
 ## 2026-12-16 — Backend-api space creation
 
 - **Backend-api `spaces.create`** (`POST /backend/v3/api/knowledge/spaces`):

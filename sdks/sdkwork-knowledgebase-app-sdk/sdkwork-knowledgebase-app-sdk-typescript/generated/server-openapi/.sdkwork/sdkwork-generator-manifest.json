@@ -60,7 +60,7 @@
     },
     {
       "path": "src/api/knowledge.ts",
-      "sha256": "74c2e413c893eb22a78056cd5ab98a07b498ead826fd69862a9def777da00fc9"
+      "sha256": "28bc1ec0ea2fcbb4b309521d9ca690c58f0b4071cb121ed3b958781ead5a206d"
     },
     {
       "path": "src/api/paths.ts",
@@ -72,7 +72,7 @@
     },
     {
       "path": "src/http/client.ts",
-      "sha256": "f0e93f51af678aadaf96d3e4b26e2224cb5f551b3f4651980630bbe1c7f1ceac"
+      "sha256": "6c57a21ccb6093c5ed07b49bbe7f7bfef29dc23bbaef6f0c7430b00391227e56"
     },
     {
       "path": "src/http/index.ts",
@@ -156,7 +156,7 @@
     },
     {
       "path": "src/types/create-knowledge-space-request.ts",
-      "sha256": "353204bc7a2e4861f0ac3ca937320c48ce599c7e513579069bfa0732560ca137"
+      "sha256": "f1b01138f93373c29c526ca8c8e4f359b61a5d85a5abd39b5bcb9dd4cf84728b"
     },
     {
       "path": "src/types/documents-content-list-response.ts",
@@ -220,7 +220,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "8370d341ec26b53173d471b6749de642ed4574d21478476b3f8421a0b10793a7"
+      "sha256": "15336e977ac6eab089f970aa0269dc68513b632185cd7d524c10f270cd677ae6"
     },
     {
       "path": "src/types/ingestion-job-state.ts",
@@ -483,6 +483,10 @@
       "sha256": "7b4216f85cbbfd51061d3aef7cc0200fbb91aa32e3e65a56d3d8bf42be4b32b1"
     },
     {
+      "path": "src/types/knowledge-space-category.ts",
+      "sha256": "573ba763ec1687177f3119474bf0549090bbcc6bbaf878c1b6045ea3561c1b7b"
+    },
+    {
       "path": "src/types/knowledge-space-context-binding.ts",
       "sha256": "c5b9daac5efeef719e788bc792bc1c563faa14261f39674187b044cfc24c5853"
     },
@@ -512,7 +516,7 @@
     },
     {
       "path": "src/types/knowledge-space.ts",
-      "sha256": "10ae9fb0d1da516b79f4925a3fa9e5f408dbec1a9ed8a68ee9d67674ca3853eb"
+      "sha256": "44bcc0ead685c7cb8257f11ef1209411b58f4c37a307f9d08edaf124152b0344"
     },
     {
       "path": "src/types/knowledge-wechat-applet-list.ts",
@@ -840,7 +844,7 @@
     },
     {
       "path": "src/types/update-knowledge-space-request.ts",
-      "sha256": "61925820be024f8883242b269718feac2a9791103e05841da43963850858a3fc"
+      "sha256": "341f424a0de0392011dab3f290679d6ce882b3a0e2c47f97b35dc282e849f3d9"
     },
     {
       "path": "src/types/wechat-applets-list-response.ts",

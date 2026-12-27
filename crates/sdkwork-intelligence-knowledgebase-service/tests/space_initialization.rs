@@ -46,6 +46,7 @@ async fn creating_space_initializes_okf_bundle_standard_files_through_drive() {
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap();
@@ -93,6 +94,7 @@ async fn creating_space_binds_dedicated_drive_knowledge_space_before_okf_initial
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap();
@@ -142,6 +144,7 @@ async fn drive_space_provisioning_requires_context_before_creating_space_record(
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap_err();
@@ -181,6 +184,7 @@ async fn drive_space_provisioning_failure_does_not_leave_half_initialized_space(
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap_err();
@@ -220,6 +224,7 @@ async fn okf_bundle_initialization_failure_releases_created_drive_space_and_loca
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap_err();
@@ -266,6 +271,7 @@ async fn creating_bound_space_initializes_browser_visible_okf_drive_nodes() {
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap();
@@ -321,6 +327,7 @@ async fn creating_external_space_ensures_drive_permission_anchor_without_okf_bun
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::External),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap();
@@ -360,6 +367,7 @@ async fn workspace_backed_initialization_requires_drive_space_binding() {
             owner_subject_id: Some("test-owner".to_string()),
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::default()),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .unwrap_err();
@@ -429,6 +437,7 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
             okf_bundle_initialized: false,
             knowledge_mode: record.knowledge_mode,
             scope: record.scope,
+            category: record.category,
         };
         self.spaces.lock().unwrap().push(space.clone());
         Ok(space)

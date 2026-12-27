@@ -151,6 +151,9 @@ Teams need a knowledge platform that combines structured documentation, retrieva
 - `docs/product/requirements/REQ-2026-0721-live-wiki-cloud-publication.md`
 - `docs/architecture/decisions/ADR-20260721-live-mounted-wiki-publication.md`
 - `docs/product/requirements/REQ-2026-0731-wechat-config-input-boundaries.md`
+- `docs/product/requirements/REQ-2026-1227-knowledge-space-categories.md` - industry-aligned
+  content categories (16 schema.org/KM genres) for space creation, Skill category selection,
+  and automation/MCP saves without a concrete space id
 - `specs/okf-knowledge-bundle.spec.json` - OKF bundle layers, browser views, and raw source file list contract
 - `specs/live-wiki-publication.spec.json` - active Wiki eligibility, state, provider, routing, and freshness contract
 - `../sdkwork-specs/SECURITY_SPEC.md`, `IAM_SPEC.md`, `APP_SDK_INTEGRATION_SPEC.md`

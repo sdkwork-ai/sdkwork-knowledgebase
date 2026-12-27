@@ -136,7 +136,7 @@
     },
     {
       "path": "src/models/create_knowledge_space_request.rs",
-      "sha256": "6fff84b130b7ba96c9ddcedad001c6c7aabbd19c25bd0f056df35ba13aa31e3f"
+      "sha256": "c49adeeda7837c1eb2075dca50f87b302df15e3c487f6b8040cd7a3601859cc3"
     },
     {
       "path": "src/models/export_knowledge_audit_events_request.rs",
@@ -380,7 +380,7 @@
     },
     {
       "path": "src/models/knowledge_space.rs",
-      "sha256": "0a0702890bc9b92481f23cac8ac8620989aade697943e3058e9d2d2d0b050c02"
+      "sha256": "161fa2d27dbd0edb79472cdbeecc32a79f3b084a375b3b7e86c16cac1f19d06d"
     },
     {
       "path": "src/models/knowledge_tenant_quota_status.rs",

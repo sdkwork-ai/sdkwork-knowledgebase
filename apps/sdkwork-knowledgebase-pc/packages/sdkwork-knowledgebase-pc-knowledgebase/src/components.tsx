@@ -26,7 +26,7 @@ import {
 import { KnowledgeBaseList } from './KnowledgeBaseList';
 import { KnowledgeFileList } from './KnowledgeFileList';
 import { EditorPanel } from './EditorPanel';
-import { CreateKbModal } from './CreateKbModal';
+import { CreateKbModal, type CreateKbCategory } from './CreateKbModal';
 import { PublishModal } from './PublishModal';
 import { ContentPublishSurface } from './ContentPublishSurface';
 import { KnowledgeBaseSettingsModal } from './KnowledgeBaseSettingsModal';
@@ -218,6 +218,7 @@ export function KnowledgeBaseApp({
   const [wechatPublishDocs, setWechatPublishDocs] = useState<DocumentMeta[] | null>(null);
   const [newKbTitle, setNewKbTitle] = useState('');
   const [newKbType, setNewKbType] = useState<'team' | 'personal' | 'public'>('personal');
+  const [newKbCategory, setNewKbCategory] = useState<CreateKbCategory>('general');
   const [newKbIcon, setNewKbIcon] = useState('📘');
   const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
   const [gitModalMode, setGitModalMode] = useState<'import' | 'sync' | null>(null);
@@ -617,6 +618,7 @@ export function KnowledgeBaseApp({
       title: newKbTitle,
       icon: newKbIcon,
       type: newKbType,
+      category: newKbCategory,
     };
     try {
       const createdKb = await DocumentService.createKnowledgeBase(newKbParams);
@@ -631,6 +633,7 @@ export function KnowledgeBaseApp({
       }));
       setNewKbTitle('');
       setNewKbIcon('📘');
+      setNewKbCategory('general');
       setIsCreateKbModalOpen(false);
     } catch (e) {
       toastKnowledgebaseError(e, t);
@@ -1000,6 +1003,7 @@ export function KnowledgeBaseApp({
         <CreateKbModal 
           newKbTitle={newKbTitle} setNewKbTitle={setNewKbTitle}
           newKbType={newKbType} setNewKbType={setNewKbType}
+          newKbCategory={newKbCategory} setNewKbCategory={setNewKbCategory}
           newKbIcon={newKbIcon} setNewKbIcon={setNewKbIcon}
           onCancel={() => setIsCreateKbModalOpen(false)}
           onCreate={handleCreateKb}

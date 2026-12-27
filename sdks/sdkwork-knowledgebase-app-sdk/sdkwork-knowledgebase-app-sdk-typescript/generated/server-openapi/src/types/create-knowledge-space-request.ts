@@ -1,4 +1,5 @@
 import type { KnowledgeAgentKnowledgeMode } from './knowledge-agent-knowledge-mode';
+import type { KnowledgeSpaceCategory } from './knowledge-space-category';
 import type { KnowledgeSpaceScope } from './knowledge-space-scope';
 
 export interface CreateKnowledgeSpaceRequest {
@@ -7,4 +8,6 @@ export interface CreateKnowledgeSpaceRequest {
   /** When omitted, the tenant/organization default Provider selects the initial knowledge mode. Provide a value to override it explicitly. */
   knowledgeMode?: KnowledgeAgentKnowledgeMode;
   scope?: KnowledgeSpaceScope;
+  /** Content category used by automation and skills to select the matching knowledge base. Defaults to general. */
+  category?: KnowledgeSpaceCategory;
 }

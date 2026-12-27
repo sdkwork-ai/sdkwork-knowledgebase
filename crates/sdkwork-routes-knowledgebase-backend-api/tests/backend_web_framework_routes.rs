@@ -528,6 +528,7 @@ impl KnowledgeBackendApi for OkBackendApi {
             okf_bundle_initialized: false,
             knowledge_mode: Default::default(),
             scope: request.scope,
+            category: request.category,
         })
     }
 

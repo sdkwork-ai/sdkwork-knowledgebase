@@ -66,7 +66,7 @@ export class KnowledgebaseInternalWikiWikiPublicationsContentsApi {
 
 /** Retrieve one bounded pinned public Wiki representation */
   async retrieve(publicationUuid: string, contentHandle: string, requestOptions?: ApiRequestOptions): Promise<Blob> {
-    return this.client.request<Blob>(customApiPath(`/knowledgebase/wiki_publications/${serializePathParameter(publicationUuid, { name: 'publicationUuid', style: 'simple', explode: false })}/contents/${serializePathParameter(contentHandle, { name: 'contentHandle', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'data' });
+    return this.client.request<Blob>(customApiPath(`/knowledgebase/wiki_publications/${serializePathParameter(publicationUuid, { name: 'publicationUuid', style: 'simple', explode: false })}/contents/${serializePathParameter(contentHandle, { name: 'contentHandle', style: 'simple', explode: false })}`), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'data', binaryResponse: true });
   }
 }
 

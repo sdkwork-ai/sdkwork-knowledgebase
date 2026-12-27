@@ -1,3 +1,4 @@
+import type { KnowledgeSpaceCategory } from './knowledge-space-category';
 import type { KnowledgeSpaceScope } from './knowledge-space-scope';
 import type { KnowledgeSpaceStatus } from './knowledge-space-status';
 
@@ -10,4 +11,5 @@ export interface KnowledgeSpace {
   status: KnowledgeSpaceStatus;
   okfBundleInitialized: boolean;
   scope?: KnowledgeSpaceScope;
+  category?: KnowledgeSpaceCategory;
 }

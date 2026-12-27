@@ -4,6 +4,7 @@ export type { UpdateKnowledgeSpaceRequest } from './update-knowledge-space-reque
 export type { KnowledgeSpace } from './knowledge-space';
 export type { KnowledgeSpaceStatus } from './knowledge-space-status';
 export type { KnowledgeSpaceScope } from './knowledge-space-scope';
+export type { KnowledgeSpaceCategory } from './knowledge-space-category';
 export type { KnowledgeIngestRequest } from './knowledge-ingest-request';
 export type { IngestionJob } from './ingestion-job';
 export type { IngestionJobState } from './ingestion-job-state';

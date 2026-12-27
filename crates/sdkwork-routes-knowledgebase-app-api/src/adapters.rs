@@ -436,9 +436,10 @@ impl KnowledgeAppApi for FullAppApi {
         cursor: Option<String>,
         page_size: Option<u32>,
         scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
+        category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
     ) -> ApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>> {
         self.space
-            .list_spaces(context, cursor, page_size, scope)
+            .list_spaces(context, cursor, page_size, scope, category)
             .await
     }
 

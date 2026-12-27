@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS kb_space (
     created_by BIGINT NOT NULL DEFAULT 0,
     scope VARCHAR(32) NOT NULL DEFAULT 'personal'
         CHECK (scope IN ('personal', 'team', 'public', 'enterprise')),
+    category VARCHAR(32) NOT NULL DEFAULT 'general'
+        CHECK (category IN (
+            'general', 'news', 'article', 'blog', 'report', 'academic', 'copywriting',
+            'documentation', 'guide', 'faq', 'policy', 'note', 'novel', 'book', 'script', 'poetry'
+        )),
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     version BIGINT NOT NULL DEFAULT 0
@@ -50,6 +55,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_kb_space_drive_space
 
 CREATE INDEX IF NOT EXISTS idx_kb_space_scope
     ON kb_space (tenant_id, organization_id, scope, status);
+
+CREATE INDEX IF NOT EXISTS idx_kb_space_category
+    ON kb_space (tenant_id, organization_id, category, status);
 
 CREATE TABLE IF NOT EXISTS kb_source (
     id BIGINT PRIMARY KEY,

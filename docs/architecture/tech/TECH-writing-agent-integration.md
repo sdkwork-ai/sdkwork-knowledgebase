@@ -90,14 +90,19 @@ Expected live gate (`database/verification/agent_catalog_checks.sql`):
 composition slots, 64 knowledge spaces, 64 memory spaces, 18 MCP servers, 16
 MCP categories, and 18 draft MCP connectors.
 
-| Agent | Knowledge space | `policy_json.spaceId` |
-| --- | --- | --- |
-| `agent.writing.novelist` | `knowledge.base.writing-novelist` | `533000000000000059` |
-| `agent.writing.book.author` | `knowledge.base.writing-book-author` | `533000000000000060` |
-| `agent.writing.news.reporter` | `knowledge.base.writing-news-reporter` | `533000000000000061` |
-| `agent.writing.article.writer` | `knowledge.base.writing-article-writer` | `533000000000000062` |
-| `agent.writing.copywriter` | `knowledge.base.writing-copywriter` | `533000000000000063` |
-| `agent.writing.editor` | `knowledge.base.writing-editor` | `533000000000000064` |
+| Agent | Knowledge space | `policy_json.spaceId` | Space category |
+| --- | --- | --- | --- |
+| `agent.writing.novelist` | `knowledge.base.writing-novelist` | `533000000000000059` | `novel` |
+| `agent.writing.book.author` | `knowledge.base.writing-book-author` | `533000000000000060` | `book` |
+| `agent.writing.news.reporter` | `knowledge.base.writing-news-reporter` | `533000000000000061` | `news` |
+| `agent.writing.article.writer` | `knowledge.base.writing-article-writer` | `533000000000000062` | `article` |
+| `agent.writing.copywriter` | `knowledge.base.writing-copywriter` | `533000000000000063` | `copywriting` |
+| `agent.writing.editor` | `knowledge.base.writing-editor` | `533000000000000064` | `general` |
+
+The seed (`database/seeds/common/003_writing_space_categories.sql`) assigns those categories.
+Automation, Skills, and MCP resolve the matching category knowledge base instead of hard-coding
+a space id; see
+[REQ-2026-1227-knowledge-space-categories.md](../../product/requirements/REQ-2026-1227-knowledge-space-categories.md).
 
 The Knowledgebase seed, the memory seed (`534000000000000059..064`), and the MCP
 seed (`mcp.sdkwork.writing-sources`, `mcp.sdkwork.knowledgebase-notes`) carry the

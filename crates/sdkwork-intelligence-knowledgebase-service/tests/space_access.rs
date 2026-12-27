@@ -25,8 +25,8 @@ use sdkwork_intelligence_knowledgebase_service::space::{
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::space::{
-    CreateKnowledgeSpaceRequest, KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
-    UpdateKnowledgeSpaceRequest,
+    CreateKnowledgeSpaceRequest, KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope,
+    KnowledgeSpaceStatus, UpdateKnowledgeSpaceRequest,
 };
 use std::sync::Mutex;
 
@@ -97,6 +97,7 @@ async fn a_granted_reader_reaches_reads_but_not_owner_operations() {
                 name: Some("Renamed".to_string()),
                 description: None,
                 scope: None,
+                category: None,
             },
         )
         .await
@@ -220,6 +221,7 @@ async fn creating_a_space_records_the_authenticated_creator() {
             owner_subject_id: None,
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: Default::default(),
+            category: Default::default(),
         })
         .await
         .expect("create a personal knowledge space");
@@ -247,10 +249,12 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
             owner_subject_id: None,
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: KnowledgeSpaceScope::Public,
+            category: KnowledgeSpaceCategory::News,
         })
         .await
         .expect("create a public knowledge space");
     assert_eq!(created.scope, KnowledgeSpaceScope::Public);
+    assert_eq!(created.category, KnowledgeSpaceCategory::News);
 
     *store.space.lock().unwrap() = created;
 
@@ -263,11 +267,13 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
                 name: None,
                 description: None,
                 scope: Some(KnowledgeSpaceScope::Enterprise),
+                category: Some(KnowledgeSpaceCategory::Novel),
             },
         )
         .await
         .expect("the creator-owner must be able to reclassify its space");
     assert_eq!(updated.scope, KnowledgeSpaceScope::Enterprise);
+    assert_eq!(updated.category, KnowledgeSpaceCategory::Novel);
 }
 
 fn space_id() -> u64 {
@@ -286,6 +292,7 @@ fn space(created_by: u64, drive_space_id: Option<&str>) -> KnowledgeSpace {
         okf_bundle_initialized: false,
         knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
         scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
+        category: Default::default(),
     }
 }
 
@@ -357,6 +364,7 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
         space.description = record.description;
         space.knowledge_mode = record.knowledge_mode;
         space.scope = record.scope;
+        space.category = record.category;
         Ok(space.clone())
     }
 
@@ -396,6 +404,9 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
         space.description = record.description.or_else(|| space.description.clone());
         if let Some(scope) = record.scope {
             space.scope = scope;
+        }
+        if let Some(category) = record.category {
+            space.category = category;
         }
         Ok(space.clone())
     }

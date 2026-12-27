@@ -23,7 +23,7 @@ function createHarness() {
     "const operationId = request.target.operationId",
     "const mode = process.env.SKILL_TEST_MODE",
     "const ok = (result) => process.stdout.write(JSON.stringify({ protocolVersion: '1.0', requestId: request.requestId, status: 'ok', result }))",
-    "const space = { id: '15', name: 'Support', description: 'Support policies', scope: 'team', status: 'active' }",
+    "const space = { id: '15', name: 'Support', description: 'Support policies', scope: 'team', category: 'article', status: 'active' }",
     "if (mode === 'auth-required') {",
     "  process.stdout.write(JSON.stringify({ protocolVersion: '1.0', requestId: request.requestId, status: 'auth-required', error: { code: 'iam.login_required', message: 'Sign in to continue.', retryable: false } }))",
     "} else if (operationId === 'spaces.list') {",
@@ -95,6 +95,63 @@ test("knowledge-base-search lists spaces and performs one mapped retrieval", () 
     assert.deepEqual(requests[1].input.body.methods, ["hybrid"]);
     assert.equal(requests[1].input.body.includeCitations, true);
     assert.equal(Object.hasOwn(requests[1], "idempotencyKey"), false);
+  } finally {
+    rmSync(harness.root, { recursive: true, force: true });
+  }
+});
+
+test("knowledge-base-search spaces script filters by content category", () => {
+  const harness = createHarness();
+  try {
+    const spaces = output(run(harness, "knowledge-base-search", "spaces.mjs", { category: "news" }));
+    assert.equal(spaces.status, "ok");
+    assert.equal(spaces.result.items[0].category, "article");
+    const requests = captured(harness);
+    assert.equal(requests[0].target.operationId, "spaces.list");
+    assert.equal(requests[0].input.query.category, "news");
+  } finally {
+    rmSync(harness.root, { recursive: true, force: true });
+  }
+});
+
+test("knowledge-article-writing auto-selects the category knowledge base when spaceId is omitted", () => {
+  const harness = createHarness();
+  try {
+    const response = output(run(harness, "knowledge-article-writing", "run.mjs", {
+      category: "news",
+      title: "Returns policy",
+      markdown: "# Returns policy\n\nStocks rose today.",
+      idempotencyKey: "news-key-1",
+    }));
+    assert.equal(response.status, "ok");
+    assert.equal(response.result.spaceId, "15");
+    assert.equal(response.result.resolvedBy, "category");
+    assert.equal(response.result.category, "news");
+    const requests = captured(harness);
+    assert.deepEqual(requests.map((request) => request.target.operationId), [
+      "spaces.list",
+      "ingests.create",
+      "ingests.retrieve",
+      "documents.list",
+    ]);
+    assert.equal(requests[0].input.query.category, "news");
+    assert.equal(requests[1].input.body.spaceId, "15");
+  } finally {
+    rmSync(harness.root, { recursive: true, force: true });
+  }
+});
+
+test("knowledge-article-writing defaults category resolution to article when no spaceId is given", () => {
+  const harness = createHarness();
+  try {
+    const response = output(run(harness, "knowledge-article-writing", "run.mjs", {
+      title: "Returns policy",
+      markdown: "# Returns policy\n\nBody.",
+    }));
+    assert.equal(response.status, "ok");
+    assert.equal(response.result.resolvedBy, "category");
+    assert.equal(response.result.category, "article");
+    assert.equal(captured(harness)[0].input.query.category, "article");
   } finally {
     rmSync(harness.root, { recursive: true, force: true });
   }

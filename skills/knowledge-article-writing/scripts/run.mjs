@@ -6,15 +6,17 @@ import { emitResponse, invokeCapability, localError, readJsonInput } from './lib
 import {
   InputError,
   KNOWLEDGE_SDK,
+  SPACE_CATEGORIES,
   finishIngestion,
   optionalEnum,
   optionalText,
   pollOptions,
   readInputObject,
   requiredText,
+  resolveSpaceContext,
 } from './lib/article-flow.mjs'
 
-const ALLOWED = ['spaceId', 'title', 'markdown', 'visibility', 'idempotencyKey', 'poll']
+const ALLOWED = ['spaceId', 'category', 'title', 'markdown', 'visibility', 'idempotencyKey', 'poll']
 const VISIBILITIES = ['private', 'space', 'organization', 'public']
 
 async function main() {
@@ -31,13 +33,27 @@ async function main() {
   }
   try {
     const input = readInputObject(raw, ALLOWED)
-    const spaceId = requiredText(input, 'spaceId', 'knowledge.space_id_required')
     const title = requiredText(input, 'title', 'knowledge.title_required')
     const markdown = requiredText(input, 'markdown', 'knowledge.markdown_required')
+    const category = optionalEnum(input, 'category', SPACE_CATEGORIES)
     const visibility = optionalEnum(input, 'visibility', VISIBILITIES)
     const idempotencyKey = optionalText(input, 'idempotencyKey') ?? randomUUID()
     if (idempotencyKey.length > 256) throw new InputError('knowledge.invalid_idempotency_key', 'idempotencyKey is too long.')
     const poll = pollOptions(input)
+
+    const explicitSpaceId = input.spaceId === undefined
+      ? undefined
+      : requiredText(input, 'spaceId', 'knowledge.space_id_required')
+    const resolved = await resolveSpaceContext({
+      spaceId: explicitSpaceId,
+      category,
+      defaultCategory: 'article',
+    })
+    if (resolved.response !== undefined) {
+      emitResponse(resolved.response)
+      return
+    }
+    const spaceId = resolved.spaceId
 
     const created = await invokeCapability({
       sdk: KNOWLEDGE_SDK,
@@ -57,6 +73,9 @@ async function main() {
     const settled = await finishIngestion({ ingestId, spaceId, title, visibility, poll })
     if (settled.status === 'ok') {
       settled.result.idempotencyKey = idempotencyKey
+      settled.result.resolvedBy = resolved.resolvedBy
+      if (resolved.category !== undefined) settled.result.category = resolved.category
+      if (resolved.spaceName !== undefined) settled.result.spaceName = resolved.spaceName
     } else {
       settled.error = { ...settled.error, details: { ...(settled.error.details ?? {}), idempotencyKey } }
     }

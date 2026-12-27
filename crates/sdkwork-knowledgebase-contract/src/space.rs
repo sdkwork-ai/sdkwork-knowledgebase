@@ -18,6 +18,10 @@ pub struct CreateKnowledgeSpaceRequest {
     /// when the caller does not declare one.
     #[serde(default)]
     pub scope: KnowledgeSpaceScope,
+    /// Content category used by automation and skills to select the matching
+    /// knowledge base. Defaults to `general` for older clients.
+    #[serde(default)]
+    pub category: KnowledgeSpaceCategory,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +33,100 @@ pub struct UpdateKnowledgeSpaceRequest {
     /// the service already requires the Owner role before applying updates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<KnowledgeSpaceScope>,
+    /// Reclassifies the space's content category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<KnowledgeSpaceCategory>,
+}
+
+/// Content category of a knowledge space. Automation and skills use it to
+/// select the matching knowledge base without requiring a concrete space id.
+///
+/// The taxonomy aligns knowledgebase genre categories with schema.org
+/// `CreativeWork` subtypes (NewsArticle, BlogPosting, Report, ScholarlyArticle,
+/// TechArticle, HowTo, FAQPage, Book, Script, etc.) and common enterprise
+/// knowledge-management content types (policy, procedure/guide, note, FAQ).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KnowledgeSpaceCategory {
+    /// Unclassified knowledge base (legacy default).
+    #[default]
+    General,
+    /// News and current-affairs reporting.
+    News,
+    /// Articles, features, and essays.
+    Article,
+    /// Blog posts and personal/community commentary.
+    Blog,
+    /// Research, business, technical, or case-study reports.
+    Report,
+    /// Academic papers, theses, and scholarly output.
+    Academic,
+    /// Marketing, advertising, and commercial copy.
+    Copywriting,
+    /// Product, technical, and reference documentation.
+    Documentation,
+    /// How-to guides, tutorials, playbooks, and procedures.
+    Guide,
+    /// Frequently asked questions and reusable Q&A.
+    Faq,
+    /// Policies, standards, regulations, and compliance rules.
+    Policy,
+    /// Notes, memos, and meeting minutes.
+    Note,
+    /// Novels and long-form fiction.
+    Novel,
+    /// Books, ebooks, and long-form manuscripts.
+    Book,
+    /// Screenplays, scripts, and dramatic dialogue.
+    Script,
+    /// Poetry and verse.
+    Poetry,
+}
+
+impl KnowledgeSpaceCategory {
+    pub const ALL: [Self; 16] = [
+        Self::General,
+        Self::News,
+        Self::Article,
+        Self::Blog,
+        Self::Report,
+        Self::Academic,
+        Self::Copywriting,
+        Self::Documentation,
+        Self::Guide,
+        Self::Faq,
+        Self::Policy,
+        Self::Note,
+        Self::Novel,
+        Self::Book,
+        Self::Script,
+        Self::Poetry,
+    ];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::General => "general",
+            Self::News => "news",
+            Self::Article => "article",
+            Self::Blog => "blog",
+            Self::Report => "report",
+            Self::Academic => "academic",
+            Self::Copywriting => "copywriting",
+            Self::Documentation => "documentation",
+            Self::Guide => "guide",
+            Self::Faq => "faq",
+            Self::Policy => "policy",
+            Self::Note => "note",
+            Self::Novel => "novel",
+            Self::Book => "book",
+            Self::Script => "script",
+            Self::Poetry => "poetry",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|category| category.as_str() == value)
+    }
 }
 
 /// Ownership and publishing scope of a knowledge space. The scope decides
@@ -101,6 +199,10 @@ pub struct KnowledgeSpace {
     /// payloads without the field decode as `personal`.
     #[serde(default)]
     pub scope: KnowledgeSpaceScope,
+    /// Content category (see [`KnowledgeSpaceCategory`]). Older payloads
+    /// without the field decode as `general`.
+    #[serde(default)]
+    pub category: KnowledgeSpaceCategory,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

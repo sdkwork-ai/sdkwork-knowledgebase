@@ -5,6 +5,10 @@ import { emitResponse, invokeCapability, localError, readJsonInput } from './lib
 
 const SDK = '@sdkwork/knowledgebase-app-sdk'
 const SCOPES = new Set(['personal', 'team', 'public', 'enterprise'])
+const CATEGORIES = new Set([
+  'general', 'news', 'article', 'blog', 'report', 'academic', 'copywriting',
+  'documentation', 'guide', 'faq', 'policy', 'note', 'novel', 'book', 'script', 'poetry',
+])
 
 async function main() {
   if (process.argv.includes('--help')) {
@@ -23,13 +27,17 @@ async function main() {
     return
   }
   for (const key of Object.keys(raw)) {
-    if (key !== 'scope' && key !== 'pageSize') {
+    if (key !== 'scope' && key !== 'pageSize' && key !== 'category') {
       emitResponse(localError('invalid-input', 'knowledge.unknown_field', `Unknown input field: ${key}`, false, { field: key }))
       return
     }
   }
   if (raw.scope !== undefined && !SCOPES.has(raw.scope)) {
     emitResponse(localError('invalid-input', 'knowledge.invalid_scope', 'scope is not a supported knowledge space scope.', false, { field: 'scope' }))
+    return
+  }
+  if (raw.category !== undefined && !CATEGORIES.has(raw.category)) {
+    emitResponse(localError('invalid-input', 'knowledge.invalid_category', 'category is not a supported knowledge space category.', false, { field: 'category' }))
     return
   }
   if (raw.pageSize !== undefined && (!Number.isInteger(raw.pageSize) || raw.pageSize < 1 || raw.pageSize > 200)) {
@@ -46,6 +54,7 @@ async function main() {
       input: {
         query: {
           ...(raw.scope === undefined ? {} : { scope: raw.scope }),
+          ...(raw.category === undefined ? {} : { category: raw.category }),
           pageSize: raw.pageSize ?? 200,
           ...(cursor === undefined ? {} : { cursor }),
         },
@@ -65,6 +74,7 @@ async function main() {
       name: space.name,
       ...(space.description === undefined || space.description === null ? {} : { description: space.description }),
       ...(space.scope === undefined ? {} : { scope: space.scope }),
+      ...(space.category === undefined ? {} : { category: space.category }),
       ...(space.status === undefined ? {} : { status: space.status }),
       ...(space.driveSpaceId === undefined || space.driveSpaceId === null ? {} : { driveSpaceId: space.driveSpaceId }),
     })))

@@ -3,11 +3,31 @@ import { isBlank } from '@sdkwork/utils';
 import { X, Plus, GitBranch, FolderGit2, BookPlus, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+export type CreateKbCategory =
+  | 'general'
+  | 'news'
+  | 'article'
+  | 'blog'
+  | 'report'
+  | 'academic'
+  | 'copywriting'
+  | 'documentation'
+  | 'guide'
+  | 'faq'
+  | 'policy'
+  | 'note'
+  | 'novel'
+  | 'book'
+  | 'script'
+  | 'poetry';
+
 export interface CreateKbModalProps {
   newKbTitle: string;
   setNewKbTitle: (val: string) => void;
   newKbType: 'team' | 'personal' | 'public';
   setNewKbType: (val: 'team' | 'personal' | 'public') => void;
+  newKbCategory: CreateKbCategory;
+  setNewKbCategory: (val: CreateKbCategory) => void;
   newKbIcon: string;
   setNewKbIcon: (val: string) => void;
   onCancel: () => void;
@@ -19,6 +39,7 @@ const predefinedIcons = ['📘', '📗', '📕', '📙', '📓', '📁', '🌟',
 export function CreateKbModal({
   newKbTitle, setNewKbTitle,
   newKbType, setNewKbType,
+  newKbCategory, setNewKbCategory,
   newKbIcon, setNewKbIcon,
   onCancel, onCreate
 }: CreateKbModalProps) {
@@ -131,6 +152,39 @@ export function CreateKbModal({
                    ))}
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col space-y-2">
+            <label className="text-[13px] font-semibold text-[var(--color-kb-text-heading)]">{t('kbCategory')}</label>
+            <div className="grid grid-cols-4 gap-1.5 max-h-[140px] overflow-y-auto pr-1">
+              {([
+                ['general', 'categoryGeneral'],
+                ['news', 'categoryNews'],
+                ['article', 'categoryArticle'],
+                ['blog', 'categoryBlog'],
+                ['report', 'categoryReport'],
+                ['academic', 'categoryAcademic'],
+                ['copywriting', 'categoryCopywriting'],
+                ['documentation', 'categoryDocumentation'],
+                ['guide', 'categoryGuide'],
+                ['faq', 'categoryFaq'],
+                ['policy', 'categoryPolicy'],
+                ['note', 'categoryNote'],
+                ['novel', 'categoryNovel'],
+                ['book', 'categoryBook'],
+                ['script', 'categoryScript'],
+                ['poetry', 'categoryPoetry'],
+              ] as const).map(([value, labelKey]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setNewKbCategory(value)}
+                  className={`px-2 py-1.5 rounded-lg border text-[12px] font-semibold transition-all shadow-sm ${newKbCategory === value ? 'border-[var(--color-kb-accent)] bg-[var(--color-kb-accent)]/5 text-[var(--color-kb-accent)]' : 'border-[var(--color-kb-panel-border)] bg-[var(--color-kb-panel)] text-[var(--color-kb-text)] hover:bg-[var(--color-kb-panel-hover)]'}`}
+                >
+                  {t(labelKey)}
+                </button>
+              ))}
             </div>
           </div>
 

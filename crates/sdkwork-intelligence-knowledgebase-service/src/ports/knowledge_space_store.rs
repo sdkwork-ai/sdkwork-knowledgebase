@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::space::{KnowledgeSpace, KnowledgeSpaceScope};
+use sdkwork_knowledgebase_contract::space::{
+    KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope,
+};
 use thiserror::Error;
 
 #[async_trait]
@@ -163,6 +165,8 @@ pub struct CreateKnowledgeSpaceRecord {
     pub created_by: u64,
     /// Ownership/publishing scope of the new space.
     pub scope: KnowledgeSpaceScope,
+    /// Content category of the new space.
+    pub category: KnowledgeSpaceCategory,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,6 +175,7 @@ pub struct UpdateKnowledgeSpaceRecord {
     pub description: Option<String>,
     pub knowledge_mode: Option<KnowledgeAgentKnowledgeMode>,
     pub scope: Option<KnowledgeSpaceScope>,
+    pub category: Option<KnowledgeSpaceCategory>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

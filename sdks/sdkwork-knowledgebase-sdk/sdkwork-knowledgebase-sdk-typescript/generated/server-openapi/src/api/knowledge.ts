@@ -1,7 +1,7 @@
 import { customApiPath } from './paths';
 import type { ApiRequestOptions, HttpClient } from '../http/client';
 
-import type { IngestionJob, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog, KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceProviderSelection, KnowledgeSpaceScope, PageInfo, UpdateKnowledgeSpaceProviderRequest } from '../types';
+import type { IngestionJob, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderBindingState, KnowledgeEngineProviderCatalog, KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceProviderSelection, KnowledgeSpaceScope, PageInfo, UpdateKnowledgeSpaceProviderRequest } from '../types';
 
 
 export class KnowledgeProviderCatalogApi {
@@ -88,6 +88,7 @@ export interface KnowledgeSpacesListParams {
   cursor?: string;
   pageSize?: number;
   scope?: KnowledgeSpaceScope;
+  category?: KnowledgeSpaceCategory;
 }
 
 export class KnowledgeSpacesApi {
@@ -110,6 +111,7 @@ export class KnowledgeSpacesApi {
       { name: 'cursor', value: params?.cursor, style: 'form', explode: true, allowReserved: false },
       { name: 'page_size', value: params?.pageSize, style: 'form', explode: true, allowReserved: false },
       { name: 'scope', value: params?.scope, style: 'form', explode: true, allowReserved: false },
+      { name: 'category', value: params?.category, style: 'form', explode: true, allowReserved: false },
     ]);
     return this.client.request<{ items: KnowledgeSpace[]; pageInfo: PageInfo; }>(appendQueryString(customApiPath(`/spaces`), query), { ...(requestOptions?.signal !== undefined ? { signal: requestOptions.signal } : {}), ...(requestOptions?.timeout !== undefined ? { timeout: requestOptions.timeout } : {}), method: 'GET' as any, sdkworkUnwrapKind: 'page' });
   }

@@ -15,6 +15,7 @@ use sdkwork_intelligence_knowledgebase_repository_sqlx::{
     PostgresKnowledgeOkfCandidateStore, PostgresKnowledgeSourceStore, PostgresKnowledgeSpaceStore,
 };
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_okf_candidate_store::KnowledgeOkfCandidateStore;
+use sdkwork_knowledgebase_contract::space::KnowledgeSpaceCategory;
 use sqlx::AnyPool;
 
 const TENANT_ID: u64 = 1;
@@ -186,7 +187,10 @@ async fn sqlite_space_list_defaults_newest_first_and_continues_with_cursor() {
     }
 
     let store = PostgresKnowledgeSpaceStore::new(pool.clone(), TENANT_ID, ORGANIZATION_ID);
-    let (first, next_cursor, has_more) = store.list_spaces_page(None, 2, None).await.unwrap();
+    let (first, next_cursor, has_more) = store
+        .list_spaces_page(None, 2, None, None)
+        .await
+        .unwrap();
     assert_eq!(
         first.iter().map(|item| item.id).collect::<Vec<_>>(),
         vec![322, 321]
@@ -194,13 +198,68 @@ async fn sqlite_space_list_defaults_newest_first_and_continues_with_cursor() {
     assert_eq!(next_cursor.as_deref(), Some("321"));
     assert!(has_more);
 
-    let (second, next_cursor, has_more) = store.list_spaces_page(Some(321), 2, None).await.unwrap();
+    let (second, next_cursor, has_more) = store
+        .list_spaces_page(Some(321), 2, None, None)
+        .await
+        .unwrap();
     assert_eq!(
         second.iter().map(|item| item.id).collect::<Vec<_>>(),
         vec![323]
     );
     assert_eq!(next_cursor, None);
     assert!(!has_more);
+}
+
+#[tokio::test]
+async fn sqlite_space_list_filters_by_content_category() {
+    let pool = sqlite_fixture_pool().await;
+    for (id, category, created_at) in [
+        (331_i64, "news", "2026-01-02T00:00:00Z"),
+        (332_i64, "article", "2026-01-03T00:00:00Z"),
+        (333_i64, "news", "2026-01-01T00:00:00Z"),
+    ] {
+        sqlx::query(
+            r#"
+            INSERT INTO kb_space
+                (id, uuid, tenant_id, organization_id, name, status, category, created_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 1, ?, 0, ?, ?)
+            "#,
+        )
+        .bind(id)
+        .bind(format!("space-{id}"))
+        .bind(TENANT_ID as i64)
+        .bind(ORGANIZATION_ID as i64)
+        .bind(format!("Space {id}"))
+        .bind(category)
+        .bind(created_at)
+        .bind(created_at)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    let store = PostgresKnowledgeSpaceStore::new(pool.clone(), TENANT_ID, ORGANIZATION_ID);
+    let (news, _, _) = store
+        .list_spaces_page(None, 10, None, Some(KnowledgeSpaceCategory::News))
+        .await
+        .unwrap();
+    assert_eq!(
+        news.iter().map(|item| item.id).collect::<Vec<_>>(),
+        vec![331, 333]
+    );
+    assert!(news
+        .iter()
+        .all(|item| item.category == KnowledgeSpaceCategory::News));
+
+    let (articles, _, _) = store
+        .list_spaces_page(None, 10, None, Some(KnowledgeSpaceCategory::Article))
+        .await
+        .unwrap();
+    assert_eq!(
+        articles.iter().map(|item| item.id).collect::<Vec<_>>(),
+        vec![332]
+    );
+    assert_eq!(articles[0].category, KnowledgeSpaceCategory::Article);
 }
 
 #[tokio::test]

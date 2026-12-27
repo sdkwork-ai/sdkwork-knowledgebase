@@ -30,8 +30,11 @@ Do not use this skill for:
 ## Inputs
 
 - The user's query and language.
-- The target knowledge space ids. If the user names them instead of ids, list accessible spaces and
-  match names first.
+- The target knowledge space ids. If the user names them instead of ids, or gives only a
+  supported content category (general, news, article, blog, report, academic, copywriting,
+  documentation, guide, faq, policy, note, novel, book, script, poetry), list accessible spaces
+  with `scripts/spaces.mjs` (optional `category` filter) and match names or choose the returned
+  category space first.
 - Optional retrieval controls the user or runtime fixed: `topK`, retrieval `methods`, metadata
   filters, and context budget.
 - `references/request-contract.md` for the exact input, operation binding, and returned hit shape.
@@ -42,8 +45,9 @@ Do not use this skill for:
 ## Workflow
 
 1. Resolve the target spaces. Run `node scripts/spaces.mjs` with `{}` when the user has not supplied
-   ids. Match a user-named space only against returned names; ask when more than one could match.
-   Use only ids returned by the service or supplied by the user.
+   ids, or with `{category}` when the user names a news/article/novel/general category. Match a
+   user-named space only against returned names; ask when more than one could match. Use only ids
+   returned by the service or supplied by the user.
 2. Build the JSON input for `scripts/run.mjs` as described in `references/request-contract.md`.
    Do not add spaces merely because they are accessible.
 3. Run `node scripts/run.mjs` with the JSON on standard input. The script performs one retrieval; it

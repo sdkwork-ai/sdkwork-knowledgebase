@@ -269,12 +269,14 @@ function mapBrowserNodeToDocument(node: KnowledgeBrowserNode, kbId: string): Doc
 function buildKnowledgeBase(
   space: RegisteredKnowledgebaseSpace,
   name: string,
+  category?: KnowledgeBase['category'],
 ): KnowledgeBase {
   return {
     id: String(space.spaceId),
     title: name,
     icon: space.icon ?? '📘',
     type: space.kbType,
+    category,
     avatar: space.avatar,
   };
 }
@@ -432,7 +434,9 @@ export async function getKnowledgeBases(): Promise<KnowledgeBaseGroups> {
     }
     if (result.status === 'fulfilled') {
       retainedSpaceCount += 1;
-      grouped[entry.kbType].push(buildKnowledgeBase(entry, result.value.name));
+      grouped[entry.kbType].push(
+        buildKnowledgeBase(entry, result.value.name, result.value.category),
+      );
       return;
     }
     // A failed retrieve is transient by default (gateway restart, network
@@ -482,6 +486,7 @@ export async function createKnowledgeBase(
     name: kb.title?.trim() || 'Untitled',
     description: null,
     ...(kb.type === 'team' ? { scope: 'team' as const } : {}),
+    ...(kb.category !== undefined ? { category: kb.category } : {}),
   });
   bindKnowledgebaseUploadSpace(created.id);
 
@@ -503,6 +508,7 @@ export async function createKnowledgeBase(
     title: created.name,
     icon: entry.icon,
     type: kbType,
+    category: created.category ?? kb.category,
     ...modelSettings,
     ...permissionSettings,
   };
@@ -553,6 +559,7 @@ export async function updateKnowledgeBase(
     title: refreshedSpace.name,
     icon: registry?.icon ?? '📘',
     type: registry?.kbType ?? 'personal',
+    category: refreshedSpace.category,
     avatar: registry?.avatar,
     ...modelSettings,
     ...permissionSettings,

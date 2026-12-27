@@ -9,16 +9,12 @@
     "protocol": "http",
     "packageName": "sdkwork-knowledgebase-backend-sdk-generated-rust"
   },
-  "changeFingerprint": "53a432f0d735fc55aed21f477c1bb7c12b26e0c2bca14dc480307727223be9cf",
+  "changeFingerprint": "9e0bf12698b154831a2bf5c7fbbca2a6743734fdf0ac017d758dfdd43a2f6978",
   "changes": {
-    "createdGeneratedFiles": [
-      "src/models/knowledge_engine_descriptor.rs",
-      "src/models/knowledge_engine_provider_catalog.rs",
-      "src/models/provider_catalog_retrieve_response.rs"
-    ],
+    "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [
-      "src/api/knowledge.rs",
-      "src/models/mod.rs"
+      "src/models/create_knowledge_space_request.rs",
+      "src/models/knowledge_space.rs"
     ],
     "unchangedGeneratedFiles": [
       "bin/publish-core.mjs",
@@ -30,6 +26,7 @@
       "README.md",
       "sdkwork-sdk.json",
       "src/api/base.rs",
+      "src/api/knowledge.rs",
       "src/api/mod.rs",
       "src/api/paths.rs",
       "src/client.rs",
@@ -51,7 +48,6 @@
       "src/models/create_knowledge_engine_provider_credential_reference_request.rs",
       "src/models/create_knowledge_engine_provider_migration_operation_request.rs",
       "src/models/create_knowledge_source_request.rs",
-      "src/models/create_knowledge_space_request.rs",
       "src/models/export_knowledge_audit_events_request.rs",
       "src/models/field_error.rs",
       "src/models/group_knowledgebase_launch_capability.rs",
@@ -81,8 +77,10 @@
       "src/models/knowledge_drive_import_request.rs",
       "src/models/knowledge_drive_import_result.rs",
       "src/models/knowledge_drive_object_ref.rs",
+      "src/models/knowledge_engine_descriptor.rs",
       "src/models/knowledge_engine_provider_binding_page.rs",
       "src/models/knowledge_engine_provider_binding.rs",
+      "src/models/knowledge_engine_provider_catalog.rs",
       "src/models/knowledge_engine_provider_credential_reference_page.rs",
       "src/models/knowledge_engine_provider_credential_reference.rs",
       "src/models/knowledge_engine_provider_default.rs",
@@ -110,9 +108,9 @@
       "src/models/knowledge_source.rs",
       "src/models/knowledge_space_member_list.rs",
       "src/models/knowledge_space_member.rs",
-      "src/models/knowledge_space.rs",
       "src/models/knowledge_tenant_quota_status.rs",
       "src/models/knowledge_tenant_status.rs",
+      "src/models/mod.rs",
       "src/models/okf_bundle_export_create_response201.rs",
       "src/models/okf_bundle_export_request.rs",
       "src/models/okf_bundle_export_retrieve_response.rs",
@@ -152,6 +150,7 @@
       "src/models/page_info.rs",
       "src/models/problem_detail.rs",
       "src/models/provider_binding_version_command_request.rs",
+      "src/models/provider_catalog_retrieve_response.rs",
       "src/models/provider_credential_references_create_response201.rs",
       "src/models/provider_credential_references_list_response.rs",
       "src/models/provider_credential_references_retrieve_response.rs",
@@ -205,39 +204,30 @@
   "impact": {
     "schemaVersion": 1,
     "areas": [
-      "api-surface",
       "models"
     ],
     "details": [
       {
-        "area": "api-surface",
-        "paths": [
-          "src/api/knowledge.rs"
-        ]
-      },
-      {
         "area": "models",
         "paths": [
-          "src/models/knowledge_engine_descriptor.rs",
-          "src/models/knowledge_engine_provider_catalog.rs",
-          "src/models/mod.rs",
-          "src/models/provider_catalog_retrieve_response.rs"
+          "src/models/create_knowledge_space_request.rs",
+          "src/models/knowledge_space.rs"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models. Verification is required."
+    "summary": "Detected impact areas: models. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: models. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -255,7 +245,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-backend-sdk\\sdkwork-knowledgebase-backend-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [

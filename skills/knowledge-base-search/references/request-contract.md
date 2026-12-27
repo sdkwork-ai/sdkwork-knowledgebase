@@ -22,11 +22,12 @@ Reads one JSON object on standard input. Unknown fields are rejected.
 | Field | Required | Mapping |
 |---|---|---|
 | `scope` | no | One of `personal`, `team`, `public`, `enterprise` -> `input.query.scope`. |
+| `category` | no | One of `general`, `news`, `article`, `blog`, `report`, `academic`, `copywriting`, `documentation`, `guide`, `faq`, `policy`, `note`, `novel`, `book`, `script`, `poetry` -> `input.query.category`. |
 | `pageSize` | no | Integer from 1 to 200 -> `input.query.pageSize`; the script follows `cursor` until `hasMore` is false. |
 
 It calls only `spaces.list`. The normalized `result.items` entries contain `id`, `name`,
-`description`, `scope`, `status`, and `driveSpaceId` when returned by the service. Use an `id`
-from this list as a value in `spaceIds` below.
+`description`, `scope`, `category`, `status`, and `driveSpaceId` when returned by the service.
+Use an `id` from this list as a value in `spaceIds` below.
 
 ## `scripts/run.mjs`
 

@@ -18,7 +18,7 @@ use sdkwork_knowledgebase_contract::group_space::{
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::space::{
-    KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+    KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope, KnowledgeSpaceStatus,
 };
 use sdkwork_utils_rust::{is_blank, sha256_hash};
 use sqlx::{AnyPool, Row};
@@ -2384,6 +2384,7 @@ async fn insert_group_space(
         okf_bundle_initialized: false,
         knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
         scope: KnowledgeSpaceScope::Team,
+        category: KnowledgeSpaceCategory::General,
     })
 }
 
@@ -3153,7 +3154,7 @@ async fn fetch_binding_space(
     };
     let row = sqlx::query(
         r#"
-        SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+        SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
         FROM kb_space
         WHERE tenant_id = $1 AND organization_id = $2 AND id = $3
         "#,
@@ -3433,6 +3434,15 @@ fn group_space_from_row(
             )))
         }
     };
+    let category_value: Option<String> =
+        row.try_get("category").map_err(group_sqlx_error)?;
+    let category = KnowledgeSpaceCategory::parse(category_value.as_deref().unwrap_or("general"))
+        .ok_or_else(|| {
+            KnowledgeGroupSpaceBindingStoreError::Internal(format!(
+                "unsupported knowledge space category: {}",
+                category_value.as_deref().unwrap_or_default()
+            ))
+        })?;
     Ok(KnowledgeSpace {
         id: group_from_i64("id", row.try_get("id").map_err(group_sqlx_error)?)?,
         uuid: row.try_get("uuid").map_err(group_sqlx_error)?,
@@ -3450,6 +3460,7 @@ fn group_space_from_row(
             != 0,
         knowledge_mode,
         scope,
+        category,
     })
 }
 

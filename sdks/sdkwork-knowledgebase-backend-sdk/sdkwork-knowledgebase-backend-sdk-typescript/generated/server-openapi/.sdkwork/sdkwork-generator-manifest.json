@@ -72,7 +72,7 @@
     },
     {
       "path": "src/http/client.ts",
-      "sha256": "f1ea217a297c06829738cc98bb177cd4427b0e5c647dab6accf2047134ce9765"
+      "sha256": "259ea49a0b3c1bc3dac8778c7e918b90b4e6b2b1cde80ba8cf9ba4b60fabd315"
     },
     {
       "path": "src/http/index.ts",
@@ -148,7 +148,7 @@
     },
     {
       "path": "src/types/create-knowledge-space-request.ts",
-      "sha256": "0e3d1d21112eb8806a7222e811f316426d68726198a827911594961b5bd44825"
+      "sha256": "6c798f8574861a95b425c73811021645cdd9f15b469ec842b6bab70a519ab92b"
     },
     {
       "path": "src/types/export-knowledge-audit-events-request.ts",
@@ -168,7 +168,7 @@
     },
     {
       "path": "src/types/index.ts",
-      "sha256": "3584a40eb4d2efe709b6a018ba1601d2d13df7bd96a95853bd2d491fd0b7eaa6"
+      "sha256": "1cef935ac3e6926f32daeece63f82406ea86ece1150a938dba0b08bc86480414"
     },
     {
       "path": "src/types/indexes-create-response201.ts",
@@ -439,6 +439,10 @@
       "sha256": "48f309985c93e288405ad2fe1e607d1fd9d1a0f601f9fe98f4db108f7cc31934"
     },
     {
+      "path": "src/types/knowledge-space-category.ts",
+      "sha256": "573ba763ec1687177f3119474bf0549090bbcc6bbaf878c1b6045ea3561c1b7b"
+    },
+    {
       "path": "src/types/knowledge-space-member-list.ts",
       "sha256": "23dcc1c2e975bcc9448035da53b293531a60397575afbbcba4a01beb82cc0e43"
     },
@@ -464,7 +468,7 @@
     },
     {
       "path": "src/types/knowledge-space.ts",
-      "sha256": "fe6ff6a4f034ebe65783047c6a810cc4814dd21fe13956b06e614773c9838d72"
+      "sha256": "0f4a2d29606e72e241610426a2a9ecb5dc18c7ea004cafe3c1307fe22d4a2ee5"
     },
     {
       "path": "src/types/knowledge-tenant-quota-status.ts",

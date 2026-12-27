@@ -3,6 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { PROTOCOL_VERSION, invokeCapability, localError } from './capability-bridge.mjs'
 
 export const KNOWLEDGE_SDK = '@sdkwork/knowledgebase-app-sdk'
+export const SPACE_CATEGORIES = [
+  'general', 'news', 'article', 'blog', 'report', 'academic', 'copywriting',
+  'documentation', 'guide', 'faq', 'policy', 'note', 'novel', 'book', 'script', 'poetry',
+]
+export const DEFAULT_SPACE_CATEGORY = 'article'
 
 export class InputError extends Error {
   constructor(code, message, details) {
@@ -52,6 +57,79 @@ export function optionalEnum(input, key, allowed) {
     throw new InputError('knowledge.invalid_field', `${key} is not an allowed value.`, { field: key })
   }
   return value
+}
+
+/**
+ * Resolves the target knowledge space. An explicit spaceId always wins;
+ * otherwise the newest accessible space in the requested category is selected.
+ */
+export async function resolveSpaceContext({ spaceId, category, defaultCategory = DEFAULT_SPACE_CATEGORY }) {
+  const explicitSpaceId = spaceId === undefined ? undefined : String(spaceId).trim()
+  if (explicitSpaceId !== undefined && explicitSpaceId !== '') {
+    return {
+      spaceId: explicitSpaceId,
+      resolvedBy: 'explicit',
+      ...(category === undefined ? {} : { category }),
+    }
+  }
+  const selectedCategory = category ?? defaultCategory
+  let cursor
+  for (let page = 0; page < 100; page += 1) {
+    const response = await invokeCapability({
+      sdk: KNOWLEDGE_SDK,
+      operationId: 'spaces.list',
+      input: {
+        query: {
+          category: selectedCategory,
+          pageSize: 200,
+          ...(cursor === undefined ? {} : { cursor }),
+        },
+      },
+    })
+    if (response.status !== 'ok') {
+      return { response, category: selectedCategory }
+    }
+    const result = response.result
+    if (result === null || typeof result !== 'object' || !Array.isArray(result.items)) {
+      return {
+        response: localError('failed', 'knowledge.invalid_spaces_response', 'The space-list response was invalid.'),
+        category: selectedCategory,
+      }
+    }
+    const match = result.items.find((item) => typeof item?.id === 'string' && item.id.trim() !== '')
+    if (match !== undefined) {
+      return {
+        spaceId: match.id.trim(),
+        resolvedBy: 'category',
+        category: selectedCategory,
+        spaceName: typeof match.name === 'string' ? match.name : undefined,
+      }
+    }
+    if (!result.pageInfo?.hasMore) {
+      return {
+        response: localError(
+          'not-found',
+          'knowledge.space_not_found',
+          `No accessible knowledge space has category '${selectedCategory}'. Create one with that category before saving.`,
+          false,
+          { category: selectedCategory },
+        ),
+        category: selectedCategory,
+      }
+    }
+    const next = result.pageInfo.nextCursor
+    if (typeof next !== 'string' || next === '' || next === cursor) {
+      return {
+        response: localError('failed', 'knowledge.invalid_spaces_response', 'The space-list cursor was invalid.'),
+        category: selectedCategory,
+      }
+    }
+    cursor = next
+  }
+  return {
+    response: localError('failed', 'knowledge.spaces_limit', 'There are more knowledge spaces than this script can safely list.'),
+    category: selectedCategory,
+  }
 }
 
 export function pollOptions(input) {

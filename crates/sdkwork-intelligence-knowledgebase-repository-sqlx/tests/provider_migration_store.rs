@@ -69,6 +69,7 @@ async fn provider_migration_is_idempotent_claimed_versioned_and_reversible() {
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::External,
+            category: Default::default(),
         })
         .await
         .expect("create space");
@@ -392,6 +393,7 @@ async fn migration_fixture(
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::External,
+            category: Default::default(),
         })
         .await
         .expect("create space");

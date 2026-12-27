@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "23bc7d7c8ba0fb6680ca294fc32a6b944fa96ed46c2d1db005ba461c4430aa58"
+      "sha256": "b300f84d4aabef056638ad3a985842c2a3c6f0aeea406e6efda4acf46c9de648"
     },
     {
       "path": "src/api/mod.rs",
@@ -144,7 +144,7 @@
     },
     {
       "path": "src/models/create_knowledge_space_request.rs",
-      "sha256": "d55794ccba6bc06b07ce05ad790a6df834699a014e3e9eebb7a748274037576a"
+      "sha256": "2de6eaf4df6fa6d4cb4ba8a392f5b4788a90f23946d66ec0aea359d7dfb4ef9c"
     },
     {
       "path": "src/models/documents_content_list_response.rs",
@@ -408,7 +408,7 @@
     },
     {
       "path": "src/models/knowledge_space.rs",
-      "sha256": "181bfce9aa0dfe7d8d52fbba66d256c00bdf002bdfb69f388d950c0fdb90d8ce"
+      "sha256": "91ad7c3c18d36cf655549bc6b4f8002c3216aaaa5e3b2421e3c20b7c85d3b076"
     },
     {
       "path": "src/models/knowledge_wechat_applet_list.rs",
@@ -696,7 +696,7 @@
     },
     {
       "path": "src/models/update_knowledge_space_request.rs",
-      "sha256": "9eaf99f54e15afe6f056bc3a4e4f98000902cbb19e0694da7893ad92caf9105d"
+      "sha256": "1e4e20d5a60ee4c9b81092da28776f8cb26ed710bf68ff76037e289d9edeb101"
     },
     {
       "path": "src/models/wechat_applets_list_response.rs",

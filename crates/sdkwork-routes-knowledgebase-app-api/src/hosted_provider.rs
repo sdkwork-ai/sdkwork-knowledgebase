@@ -275,6 +275,7 @@ impl HostedProviderService {
                     description: None,
                     knowledge_mode: Some(knowledge_mode),
                     scope: None,
+                    category: None,
                 },
                 Some(self.runtime.organization_id()),
             )

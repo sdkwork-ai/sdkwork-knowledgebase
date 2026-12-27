@@ -1,5 +1,7 @@
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
-use sdkwork_knowledgebase_contract::{KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus};
+use sdkwork_knowledgebase_contract::{
+    KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+};
 
 #[test]
 fn create_space_omitted_knowledge_mode_defers_to_the_configured_default_provider() {
@@ -7,16 +9,22 @@ fn create_space_omitted_knowledge_mode_defers_to_the_configured_default_provider
         serde_json::from_value(serde_json::json!({"name": "Defaulted space"}))
             .expect("create-space request without knowledgeMode");
     assert_eq!(omitted.knowledge_mode, None);
+    assert_eq!(omitted.category, KnowledgeSpaceCategory::General);
 
     let explicit: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest =
         serde_json::from_value(
-            serde_json::json!({"name": "Explicit space", "knowledgeMode": "okf_bundle"}),
+            serde_json::json!({
+                "name": "Explicit space",
+                "knowledgeMode": "okf_bundle",
+                "category": "news"
+            }),
         )
         .expect("create-space request with knowledgeMode");
     assert_eq!(
         explicit.knowledge_mode,
         Some(KnowledgeAgentKnowledgeMode::OkfBundle)
     );
+    assert_eq!(explicit.category, KnowledgeSpaceCategory::News);
 }
 
 fn snowflake_space() -> KnowledgeSpace {
@@ -31,6 +39,7 @@ fn snowflake_space() -> KnowledgeSpace {
         okf_bundle_initialized: true,
         knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
         scope: KnowledgeSpaceScope::Enterprise,
+        category: KnowledgeSpaceCategory::Article,
     }
 }
 
@@ -47,6 +56,10 @@ fn knowledge_space_serializes_snowflake_id_as_json_string() {
         json.get("scope").and_then(|value| value.as_str()),
         Some("enterprise")
     );
+    assert_eq!(
+        json.get("category").and_then(|value| value.as_str()),
+        Some("article")
+    );
 }
 
 #[test]
@@ -62,11 +75,40 @@ fn knowledge_space_scope_defaults_to_personal_when_absent() {
     let space: KnowledgeSpace =
         serde_json::from_value(json).expect("deserialize knowledge space without scope");
     assert_eq!(space.scope, KnowledgeSpaceScope::Personal);
+    assert_eq!(space.category, KnowledgeSpaceCategory::General);
     assert_eq!(
         KnowledgeSpaceScope::parse("team"),
         Some(KnowledgeSpaceScope::Team)
     );
     assert_eq!(KnowledgeSpaceScope::parse("bogus"), None);
+    assert_eq!(
+        KnowledgeSpaceCategory::parse("novel"),
+        Some(KnowledgeSpaceCategory::Novel)
+    );
+    assert_eq!(
+        KnowledgeSpaceCategory::parse("documentation"),
+        Some(KnowledgeSpaceCategory::Documentation)
+    );
+    assert_eq!(
+        KnowledgeSpaceCategory::parse("copywriting"),
+        Some(KnowledgeSpaceCategory::Copywriting)
+    );
+    assert_eq!(KnowledgeSpaceCategory::parse("bogus"), None);
+    assert_eq!(KnowledgeSpaceCategory::ALL.len(), 16);
+    for category in KnowledgeSpaceCategory::ALL {
+        assert_eq!(KnowledgeSpaceCategory::parse(category.as_str()), Some(category));
+    }
+}
+
+#[test]
+fn update_space_accepts_category_reclassification() {
+    let request: sdkwork_knowledgebase_contract::UpdateKnowledgeSpaceRequest =
+        serde_json::from_value(serde_json::json!({"category": "novel"}))
+            .expect("update-space request with category");
+    assert_eq!(request.category, Some(KnowledgeSpaceCategory::Novel));
+    assert_eq!(request.name, None);
+    assert_eq!(request.description, None);
+    assert_eq!(request.scope, None);
 }
 
 #[test]

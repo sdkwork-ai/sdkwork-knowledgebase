@@ -52,12 +52,31 @@ export interface FolderNode {
   tags?: string[];
 }
 
+export type KnowledgeBaseCategory =
+  | 'general'
+  | 'news'
+  | 'article'
+  | 'blog'
+  | 'report'
+  | 'academic'
+  | 'copywriting'
+  | 'documentation'
+  | 'guide'
+  | 'faq'
+  | 'policy'
+  | 'note'
+  | 'novel'
+  | 'book'
+  | 'script'
+  | 'poetry';
+
 export interface KnowledgeBase {
   id: string;
   title: string;
   icon?: string;
   avatar?: string;
   type?: 'team' | 'personal' | 'public';
+  category?: KnowledgeBaseCategory;
   provider?: string;
   modelName?: string;
   temperature?: number;

@@ -379,7 +379,13 @@ async fn list_spaces(
     ok_list_json(
         state
             .api
-            .list_spaces(context, query.cursor, query.page_size, query.scope)
+            .list_spaces(
+                context,
+                query.cursor,
+                query.page_size,
+                query.scope,
+                query.category,
+            )
             .await,
     )
 }
@@ -1794,6 +1800,7 @@ struct ListSpacesQuery {
     #[serde(rename = "page_size")]
     page_size: Option<u32>,
     scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
+    category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
 }
 
 #[derive(Debug, Deserialize)]

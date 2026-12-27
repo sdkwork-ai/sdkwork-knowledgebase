@@ -11,7 +11,7 @@ use sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::{
 use sdkwork_knowledgebase_contract::okf_bundle_file::{KnowledgeOkfBundleFile, OkfBundleFileKind};
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::space::{
-    KnowledgeSpace, KnowledgeSpaceScope, KnowledgeSpaceStatus,
+    KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope, KnowledgeSpaceStatus,
 };
 use sdkwork_utils_rust::is_blank;
 use sqlx::{any::AnyRow, AnyPool, Row};
@@ -143,7 +143,7 @@ impl PostgresKnowledgeSpaceStore {
         let limit = i64::from(limit.clamp(1, 500));
         let rows = sqlx::query(
             r#"
-            SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             FROM kb_space
             WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
               AND NOT EXISTS (
@@ -173,8 +173,9 @@ impl PostgresKnowledgeSpaceStore {
         cursor: Option<u64>,
         page_size: u32,
         scope: Option<KnowledgeSpaceScope>,
+        category: Option<KnowledgeSpaceCategory>,
     ) -> Result<(Vec<KnowledgeSpace>, Option<String>, bool), KnowledgeSpaceStoreError> {
-        self.list_spaces_page_in_organization(None, cursor, page_size, scope, None)
+        self.list_spaces_page_in_organization(None, cursor, page_size, scope, None, category)
             .await
     }
 
@@ -194,6 +195,7 @@ impl PostgresKnowledgeSpaceStore {
         page_size: u32,
         scope: Option<KnowledgeSpaceScope>,
         created_by: Option<u64>,
+        category: Option<KnowledgeSpaceCategory>,
     ) -> Result<(Vec<KnowledgeSpace>, Option<String>, bool), KnowledgeSpaceStoreError> {
         let tenant_id = space_to_i64("tenant_id", self.tenant_id)?;
         let effective_organization_id = self.effective_organization_id(organization_id);
@@ -206,6 +208,7 @@ impl PostgresKnowledgeSpaceStore {
         // Empty string disables the filter: `scope = ''` never matches a row,
         // and the `$n = ''` arm keeps one prepared shape for unfiltered pages.
         let scope_code = scope.map(space_scope_code).unwrap_or("");
+        let category_code = category.map(space_category_code).unwrap_or("");
         let created_by_filter = match created_by {
             Some(value) => space_to_i64("created_by", value)?,
             None => 0,
@@ -219,6 +222,7 @@ impl PostgresKnowledgeSpaceStore {
                 cursor_id,
                 fetch_limit,
                 scope_code,
+                category_code,
                 created_by_filter,
             )
             .await?
@@ -234,6 +238,7 @@ impl PostgresKnowledgeSpaceStore {
                     cursor_id,
                     fetch_limit,
                     scope_code,
+                    category_code,
                     created_by_filter,
                 )
                 .await?;
@@ -263,6 +268,7 @@ impl PostgresKnowledgeSpaceStore {
         cursor_id: Option<i64>,
         fetch_limit: i64,
         scope_code: &str,
+        category_code: &str,
         created_by_filter: i64,
     ) -> Result<Vec<AnyRow>, KnowledgeSpaceStoreError>
     where
@@ -273,7 +279,7 @@ impl PostgresKnowledgeSpaceStore {
         if let Some(after_id) = cursor_id {
             sqlx::query(
                 r#"
-                SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+                SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
                 FROM kb_space
                 WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
                   AND (
@@ -287,6 +293,7 @@ impl PostgresKnowledgeSpaceStore {
                   )
                   AND ($6 = '' OR scope = $6)
                   AND ($7 = 0 OR created_by = $7)
+                  AND ($8 = '' OR category = $8)
                   AND NOT EXISTS (
                         SELECT 1
                         FROM kb_group_knowledge_space_binding group_binding
@@ -305,17 +312,19 @@ impl PostgresKnowledgeSpaceStore {
             .bind(fetch_limit)
             .bind(scope_code)
             .bind(created_by_filter)
+            .bind(category_code)
             .fetch_all(executor)
             .await
             .map_err(space_sqlx_error)
         } else {
             sqlx::query(
                 r#"
-                SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+                SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
                 FROM kb_space
                 WHERE tenant_id = $1 AND organization_id = $2 AND status = $3
                   AND ($5 = '' OR scope = $5)
                   AND ($6 = 0 OR created_by = $6)
+                  AND ($7 = '' OR category = $7)
                   AND NOT EXISTS (
                         SELECT 1
                         FROM kb_group_knowledge_space_binding group_binding
@@ -333,6 +342,7 @@ impl PostgresKnowledgeSpaceStore {
             .bind(fetch_limit)
             .bind(scope_code)
             .bind(created_by_filter)
+            .bind(category_code)
             .fetch_all(executor)
             .await
             .map_err(space_sqlx_error)
@@ -429,10 +439,11 @@ impl PostgresKnowledgeSpaceStore {
                 created_at,
                 updated_at,
                 version,
-                scope
+                scope,
+                category
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, {created_at_expr}, {updated_at_expr}, $14, $15)
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, {created_at_expr}, {updated_at_expr}, $14, $15, $16)
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -451,6 +462,7 @@ impl PostgresKnowledgeSpaceStore {
             .bind(&now)
             .bind(INITIAL_VERSION)
             .bind(space_scope_code(record.scope))
+            .bind(space_category_code(record.category))
             .fetch_one(executor)
             .await
             .map_err(space_sqlx_error)?;
@@ -514,7 +526,7 @@ impl PostgresKnowledgeSpaceStore {
     {
         let row = sqlx::query(
             r#"
-            SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             FROM kb_space
             WHERE tenant_id = $1 AND organization_id = $2 AND id = $3 AND status = $4
               AND NOT EXISTS (
@@ -620,9 +632,10 @@ impl PostgresKnowledgeSpaceStore {
             SET name = COALESCE($1, name), description = COALESCE($2, description),
                 scope = COALESCE($8, scope),
                 knowledge_mode = COALESCE($9, knowledge_mode),
+                category = COALESCE($10, category),
                 updated_at = {updated_at_expr}, version = version + 1
             WHERE tenant_id = $4 AND organization_id = $5 AND id = $6 AND status = $7
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -635,6 +648,7 @@ impl PostgresKnowledgeSpaceStore {
             .bind(ACTIVE_STATUS)
             .bind(record.scope.map(space_scope_code))
             .bind(record.knowledge_mode.map(space_knowledge_mode_code))
+            .bind(record.category.map(space_category_code))
             .fetch_one(executor)
             .await
             .map_err(|error| space_fetch_error(space_id, error))?;
@@ -707,7 +721,7 @@ impl PostgresKnowledgeSpaceStore {
             SET okf_bundle_initialized = 1, updated_at = {updated_at_expr}, version = version + 1
             WHERE tenant_id = $2 AND organization_id = $3 AND id = $4
               AND status IN ($5, $6)
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -757,7 +771,7 @@ impl PostgresKnowledgeSpaceStore {
             WHERE tenant_id = $3 AND organization_id = $4 AND id = $5
               AND status IN ($6, $7)
               AND (drive_space_id IS NULL OR drive_space_id = $1)
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = match sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -1013,7 +1027,7 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
                       AND group_binding.organization_id = kb_space.organization_id
                       AND group_binding.space_id = kb_space.id
               )
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -1106,7 +1120,7 @@ impl KnowledgeSpaceStore for PostgresKnowledgeSpaceStore {
                       AND group_binding.lifecycle_state = 'active'
                       AND group_binding.acl_projection_state = 'active'
               )
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -1161,7 +1175,7 @@ impl PostgresKnowledgeSpaceStore {
                       AND group_binding.organization_id = kb_space.organization_id
                       AND group_binding.space_id = kb_space.id
               )
-            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            RETURNING id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             "#,
         );
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
@@ -1245,7 +1259,7 @@ impl PostgresKnowledgeSpaceStore {
         let organization_id = space_to_i64("organization_id", self.organization_id)?;
         let row = sqlx::query(
             r#"
-            SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope
+            SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
             FROM kb_space
             WHERE tenant_id = $1 AND organization_id = $2 AND status = $3 AND okf_bundle_initialized = 1
               AND NOT EXISTS (
@@ -1610,11 +1624,28 @@ fn space_from_row(row: &AnyRow) -> Result<KnowledgeSpace, KnowledgeSpaceStoreErr
         okf_bundle_initialized: okf_bundle_initialized != 0,
         knowledge_mode: space_knowledge_mode_from_row(row)?,
         scope: space_scope_from_row(row)?,
+        category: space_category_from_row(row)?,
     })
 }
 
 fn space_scope_code(scope: KnowledgeSpaceScope) -> &'static str {
     scope.as_str()
+}
+
+fn space_category_code(category: KnowledgeSpaceCategory) -> &'static str {
+    category.as_str()
+}
+
+fn space_category_from_row(
+    row: &AnyRow,
+) -> Result<KnowledgeSpaceCategory, KnowledgeSpaceStoreError> {
+    let value: Option<String> = row.try_get("category").map_err(space_sqlx_error)?;
+    KnowledgeSpaceCategory::parse(value.as_deref().unwrap_or("general")).ok_or_else(|| {
+        KnowledgeSpaceStoreError::Internal(format!(
+            "unsupported category value: {}",
+            value.as_deref().unwrap_or_default()
+        ))
+    })
 }
 
 fn space_scope_from_row(row: &AnyRow) -> Result<KnowledgeSpaceScope, KnowledgeSpaceStoreError> {

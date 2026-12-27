@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { CreateKbModal } from './CreateKbModal';
+import { CreateKbModal, type CreateKbCategory } from './CreateKbModal';
 import { PublishModal } from './PublishModal';
 import { KnowledgeBaseSettingsModal } from './KnowledgeBaseSettingsModal';
 import { KnowledgeBaseMarketModal } from './KnowledgeBaseMarketModal';
@@ -18,6 +18,8 @@ export interface KnowledgeBaseAppModalsProps {
   setNewKbTitle: (title: string) => void;
   newKbType: 'team' | 'personal' | 'public';
   setNewKbType: (type: 'team' | 'personal' | 'public') => void;
+  newKbCategory: CreateKbCategory;
+  setNewKbCategory: (category: CreateKbCategory) => void;
   newKbIcon: string;
   setNewKbIcon: (icon: string) => void;
   onCreateKb: () => void | Promise<void>;
@@ -54,6 +56,8 @@ export function KnowledgeBaseAppModals(props: KnowledgeBaseAppModalsProps) {
     setNewKbTitle,
     newKbType,
     setNewKbType,
+    newKbCategory,
+    setNewKbCategory,
     newKbIcon,
     setNewKbIcon,
     onCreateKb,
@@ -88,6 +92,8 @@ export function KnowledgeBaseAppModals(props: KnowledgeBaseAppModalsProps) {
           setNewKbTitle={setNewKbTitle}
           newKbType={newKbType}
           setNewKbType={setNewKbType}
+          newKbCategory={newKbCategory}
+          setNewKbCategory={setNewKbCategory}
           newKbIcon={newKbIcon}
           setNewKbIcon={setNewKbIcon}
           onCancel={() => setIsCreateKbModalOpen(false)}

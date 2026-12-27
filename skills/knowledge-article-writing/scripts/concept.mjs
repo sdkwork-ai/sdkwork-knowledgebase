@@ -5,13 +5,16 @@ import { emitResponse, invokeCapability, localError, readJsonInput } from './lib
 import {
   InputError,
   KNOWLEDGE_SDK,
+  SPACE_CATEGORIES,
   optionalBoolean,
+  optionalEnum,
   optionalText,
   readInputObject,
   requiredText,
+  resolveSpaceContext,
 } from './lib/article-flow.mjs'
 
-const ALLOWED = ['spaceId', 'title', 'markdown', 'conceptId', 'publish']
+const ALLOWED = ['spaceId', 'category', 'title', 'markdown', 'conceptId', 'publish']
 
 function hashKey(value) {
   let hash = 0x811c9dc5
@@ -41,11 +44,24 @@ async function main() {
   }
   try {
     const input = readInputObject(raw, ALLOWED)
-    const spaceId = requiredText(input, 'spaceId', 'knowledge.space_id_required')
     const title = requiredText(input, 'title', 'knowledge.title_required')
     const markdown = requiredText(input, 'markdown', 'knowledge.markdown_required')
+    const category = optionalEnum(input, 'category', SPACE_CATEGORIES)
     const conceptId = optionalText(input, 'conceptId') ?? conceptIdForTitle(title)
     const publish = optionalBoolean(input, 'publish') ?? false
+    const explicitSpaceId = input.spaceId === undefined
+      ? undefined
+      : requiredText(input, 'spaceId', 'knowledge.space_id_required')
+    const resolved = await resolveSpaceContext({
+      spaceId: explicitSpaceId,
+      category,
+      defaultCategory: 'article',
+    })
+    if (resolved.response !== undefined) {
+      emitResponse(resolved.response)
+      return
+    }
+    const spaceId = resolved.spaceId
     const response = await invokeCapability({
       sdk: KNOWLEDGE_SDK,
       operationId: 'okf.concepts.update',
@@ -68,6 +84,8 @@ async function main() {
         conceptId: summary.conceptId,
         title: summary.title,
         spaceId,
+        resolvedBy: resolved.resolvedBy,
+        ...(resolved.category === undefined ? {} : { category: resolved.category }),
         state: publish ? 'published' : 'draft',
         ...(summary.updatedAt === undefined ? {} : { updatedAt: summary.updatedAt }),
       },

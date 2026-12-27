@@ -647,6 +647,7 @@ async fn native_space_mode_is_not_overridden_by_provider_binding() {
                     okf_bundle_initialized: false,
                     knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
                     scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
+                    category: Default::default(),
                 },
             )]),
         }),
@@ -921,6 +922,7 @@ fn external_space(space_id: u64) -> KnowledgeSpace {
         okf_bundle_initialized: false,
         knowledge_mode: KnowledgeAgentKnowledgeMode::External,
         scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
+        category: Default::default(),
     }
 }
 

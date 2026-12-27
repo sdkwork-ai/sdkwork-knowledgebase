@@ -9,8 +9,8 @@ operations. This reference records only this skill's binding.
 
 | Operation | Use | Side effect |
 |---|---|---|
-| `spaces.list` | List accessible spaces for choosing a target | None |
-| `ingests.create` | Create a new Markdown article by ingestion | Creates a document; requires body `idempotencyKey` |
+| `spaces.list` | List accessible spaces for choosing a target or resolving a category | None |
+| `ingests.create` | Create a new Markdown document by ingestion | Creates a document; requires body `idempotencyKey` |
 | `ingests.retrieve` | Read and refresh one ingestion job | None |
 | `documents.list` | Find the document produced by a successful ingestion | None |
 | `documents.update` | Apply the requested visibility after successful ingestion | Updates document metadata |
@@ -23,9 +23,16 @@ The other operations do not accept an idempotency key here.
 ## Space Selection
 
 `node scripts/spaces.mjs` accepts only optional `scope` (`personal`, `team`, `public`,
-`enterprise`) and optional `pageSize` (1-200). It calls `spaces.list` with generated query fields
-`scope`, `pageSize`, and `cursor`, follows every page, and returns normalized spaces. Use only a
-returned `id` as a space id.
+`enterprise`), optional `category` (`general`, `news`, `article`, `blog`, `report`, `academic`,
+`copywriting`, `documentation`, `guide`, `faq`, `policy`, `note`, `novel`, `book`, `script`,
+`poetry`), and optional `pageSize` (1-200). It calls `spaces.list` with generated query fields
+`scope`, `category`, `pageSize`, and `cursor`, follows every page, and returns normalized spaces
+including `category`. Use only a returned `id` as a space id.
+
+When `scripts/run.mjs` or `scripts/concept.mjs` receives no `spaceId`, it calls `spaces.list`
+with the requested `category` (default `article` for this skill) and selects the newest returned
+space. When no space matches the category it returns `not-found` /
+`knowledge.space_not_found` with `details.category` and does not write.
 
 ## Article Creation
 
@@ -33,7 +40,8 @@ returned `id` as a space id.
 
 | Field | Required | Mapping |
 |---|---|---|
-| `spaceId` | yes | Non-empty string -> `body.spaceId`. Use a returned id. |
+| `spaceId` | no | Non-empty string -> `body.spaceId`. Use a returned id. When omitted, `category` selects the target space. |
+| `category` | no | Supported knowledge-space category -> `spaces.list` query `category`. Defaults to `article` when `spaceId` is omitted. |
 | `title` | yes | Non-empty string -> `body.title`. |
 | `markdown` | yes | Non-empty string -> `body.payloadMarkdown`. |
 | `idempotencyKey` | no | Non-empty string up to 256 characters -> `body.idempotencyKey`; generated when absent. Reuse it only for retries of the same article. |
@@ -85,7 +93,8 @@ optional visibility update. It never calls `ingests.create`.
 
 | Field | Required | Mapping |
 |---|---|---|
-| `spaceId` | yes | Non-empty string -> `body.spaceId`. |
+| `spaceId` | no | Non-empty string -> `body.spaceId`. When omitted, `category` selects the target space. |
+| `category` | no | Supported knowledge-space category -> `spaces.list` query `category`. Defaults to `article` when `spaceId` is omitted. |
 | `title` | yes | Non-empty string; used to derive a concept id when absent. |
 | `markdown` | yes | Non-empty string -> `body.markdown`. |
 | `conceptId` | no | Non-empty string -> `body.conceptId`; when omitted the script uses the lowercase slug of the title (non-alphanumeric runs become `-`, 64-character cap), or `article-<8-hex FNV-1a>` for an empty slug. |

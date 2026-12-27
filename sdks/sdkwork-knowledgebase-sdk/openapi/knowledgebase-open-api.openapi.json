@@ -1377,6 +1377,15 @@
             "schema": {
               "$ref": "#/components/schemas/KnowledgeSpaceScope"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/KnowledgeSpaceCategory"
+            },
+            "description": "Optional content category filter. Supported categories: general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, poetry."
           }
         ],
         "security": [
@@ -3391,6 +3400,28 @@
           "enterprise"
         ]
       },
+      "KnowledgeSpaceCategory": {
+        "type": "string",
+        "enum": [
+          "general",
+          "news",
+          "article",
+          "blog",
+          "report",
+          "academic",
+          "copywriting",
+          "documentation",
+          "guide",
+          "faq",
+          "policy",
+          "note",
+          "novel",
+          "book",
+          "script",
+          "poetry"
+        ],
+        "description": "Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base."
+      },
       "KnowledgeSpace": {
         "type": "object",
         "required": [
@@ -3436,6 +3467,9 @@
           },
           "scope": {
             "$ref": "#/components/schemas/KnowledgeSpaceScope"
+          },
+          "category": {
+            "$ref": "#/components/schemas/KnowledgeSpaceCategory"
           }
         }
       },

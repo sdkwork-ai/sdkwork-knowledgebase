@@ -176,6 +176,7 @@ async fn postgres_ingest_quota_advisory_lock_is_atomic_when_database_url_configu
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+            category: Default::default(),
         })
         .await
         .expect("create postgres quota fixture space");
@@ -544,6 +545,7 @@ async fn postgres_create_space_when_database_url_configured() {
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
+            category: Default::default(),
         })
         .await
         .expect("create knowledge space on postgres");
@@ -576,6 +578,7 @@ async fn postgres_organization_lane_isolates_spaces_when_database_url_configured
                 created_by: creator_id,
                 scope: Default::default(),
                 knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+                category: Default::default(),
             },
             Some(caller_organization_id),
         )
@@ -589,6 +592,7 @@ async fn postgres_organization_lane_isolates_spaces_when_database_url_configured
             50,
             None,
             Some(creator_id),
+            None,
         )
         .await
         .expect("list caller organization lane");
@@ -598,7 +602,7 @@ async fn postgres_organization_lane_isolates_spaces_when_database_url_configured
     );
 
     let (bound_items, _, _) = store
-        .list_spaces_page_in_organization(Some(1), None, 50, None, Some(creator_id))
+        .list_spaces_page_in_organization(Some(1), None, 50, None, Some(creator_id), None)
         .await
         .expect("list deployment lane");
     assert!(
@@ -625,6 +629,7 @@ async fn postgres_organization_lane_isolates_spaces_when_database_url_configured
                 description: None,
                 knowledge_mode: None,
                 scope: None,
+                category: None,
             },
         )
         .await
@@ -659,6 +664,7 @@ async fn postgres_browser_projection_batches_document_status_when_database_url_c
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+            category: Default::default(),
         })
         .await
         .expect("create browser projection space on postgres");
@@ -743,6 +749,7 @@ async fn postgres_rls_hides_rows_without_session_scope_when_database_url_configu
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+            category: Default::default(),
         })
         .await
         .expect("create space under tenant 1");
@@ -845,6 +852,7 @@ async fn postgres_ingest_to_retrieval_round_trip_when_database_url_configured() 
             created_by: 0,
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
+            category: Default::default(),
         })
         .await
         .expect("create e2e space");

@@ -196,6 +196,15 @@
             "schema": {
               "$ref": "#/components/schemas/KnowledgeSpaceScope"
             }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/KnowledgeSpaceCategory"
+            },
+            "description": "Optional content category filter. Supported categories: general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, poetry."
           }
         ],
         "security": [
@@ -11506,6 +11515,10 @@
           },
           "scope": {
             "$ref": "#/components/schemas/KnowledgeSpaceScope"
+          },
+          "category": {
+            "$ref": "#/components/schemas/KnowledgeSpaceCategory",
+            "description": "Content category used by automation and skills to select the matching knowledge base. Defaults to general."
           }
         }
       },
@@ -11529,6 +11542,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/KnowledgeSpaceScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeSpaceCategory"
               },
               {
                 "type": "null"
@@ -11582,6 +11605,9 @@
           },
           "scope": {
             "$ref": "#/components/schemas/KnowledgeSpaceScope"
+          },
+          "category": {
+            "$ref": "#/components/schemas/KnowledgeSpaceCategory"
           }
         }
       },
@@ -11602,6 +11628,28 @@
           "public",
           "enterprise"
         ]
+      },
+      "KnowledgeSpaceCategory": {
+        "type": "string",
+        "enum": [
+          "general",
+          "news",
+          "article",
+          "blog",
+          "report",
+          "academic",
+          "copywriting",
+          "documentation",
+          "guide",
+          "faq",
+          "policy",
+          "note",
+          "novel",
+          "book",
+          "script",
+          "poetry"
+        ],
+        "description": "Content category of a knowledge space, aligned with schema.org CreativeWork subtypes and common knowledge-management content types. Automation and skills use it to select the matching knowledge base."
       },
       "KnowledgeIngestRequest": {
         "type": "object",

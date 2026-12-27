@@ -200,6 +200,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                     knowledge_mode: request.knowledge_mode.unwrap_or_default(),
                     created_by: self.creator_id.unwrap_or_default(),
                     scope: request.scope,
+                    category: request.category,
                 },
                 self.organization_id,
             )
@@ -296,9 +297,13 @@ impl<'a> KnowledgeSpaceService<'a> {
             ));
         }
 
-        if request.name.is_none() && request.description.is_none() && request.scope.is_none() {
+        if request.name.is_none()
+            && request.description.is_none()
+            && request.scope.is_none()
+            && request.category.is_none()
+        {
             return Err(KnowledgeSpaceServiceError::InvalidRequest(
-                "at least one of name, description, or scope is required".to_string(),
+                "at least one of name, description, scope, or category is required".to_string(),
             ));
         }
 
@@ -310,6 +315,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                     description: request.description,
                     knowledge_mode: None,
                     scope: request.scope,
+                    category: request.category,
                 },
                 self.organization_id,
             )
