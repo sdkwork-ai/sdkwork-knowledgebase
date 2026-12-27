@@ -68,11 +68,15 @@ Ordered corrections for already-initialized environments:
   Provider implementation and optional credential reference. The table is folded
   into the baseline, so fresh installs receive it during baseline initialization
   and the idempotent `CREATE` statements are no-ops there.
-- `0011_knowledge_space_category.up.sql` — add `kb_space.category` classifying each
-  space with the schema.org/knowledge-management aligned content taxonomy (`general`, `news`,
-  `article`, `blog`, `report`, `academic`, `copywriting`, `documentation`, `guide`, `faq`,
-  `policy`, `note`, `novel`, `book`, `script`, `poetry`), with the
-  `(tenant_id, organization_id, category, status)` index backing the server-side category
-  filter used by automation and skills. The column and index are folded into the
-  baseline, so fresh installs receive them during baseline initialization and the
-  idempotent `ALTER`/`CREATE INDEX` are no-ops there. Legacy rows default to `general`.
+- `0011_knowledge_space_category.up.sql` — add the independent
+  tenant/organization-scoped `kb_space_category` catalog with `code`, `name`, `description`,
+  `sort_order`, and `is_system` maintenance columns, unique `(tenant_id, organization_id,
+  code)` and UUID indexes, a sort index, and `FORCE ROW LEVEL SECURITY` with the standard
+  `organization_isolation` policy. Add `kb_space.category VARCHAR(64) NOT NULL DEFAULT
+  'general'` without a fixed CHECK list, plus the `(tenant_id, organization_id, category,
+  status)` index backing the server-side filter used by automation and skills. Default
+  system categories are seeded idempotently by
+  `database/seeds/common/000_knowledge_space_categories.sql`, while the category CRUD
+  service and store provision and maintain rows per lane. The table, policy, column, and
+  indexes are folded into the baseline, so fresh installs receive them during baseline
+  initialization and the idempotent `CREATE`/`ALTER` statements are no-ops there.

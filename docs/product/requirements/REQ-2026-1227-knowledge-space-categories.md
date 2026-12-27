@@ -90,8 +90,11 @@ fixture mirrors both through `tests/fixtures/database/sqlite/migrations/
 ## Verification
 
 - `cargo test -p sdkwork-knowledgebase-contract`
+- `cargo test -p sdkwork-intelligence-knowledgebase-service --lib space_category`
 - `cargo test -p sdkwork-intelligence-knowledgebase-repository-sqlx --test sqlite_fixture_parity`
 - `cargo test -p sdkwork-intelligence-knowledgebase-repository-sqlx --test space_category_store`
+- `cargo test -p sdkwork-routes-knowledgebase-app-api --test space_category_routes`
 - `node --test tests/skill-capabilities.test.mjs`
 - `pnpm --dir apps/sdkwork-knowledgebase-pc run lint`
+- `pnpm --dir apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-knowledgebase test -- knowledgeSpaceCategoryService`
 - `pnpm api:materialize:check`
