@@ -490,7 +490,7 @@ impl KnowledgeMcpBackend for McpTestBackend {
         _context: KnowledgeMcpRequestContext,
         _cursor: Option<String>,
         _page_size: Option<u32>,
-        _category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+        _category: Option<String>,
     ) -> Result<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>, KnowledgeMcpBackendError> {
         Err(mcp_unused())
     }

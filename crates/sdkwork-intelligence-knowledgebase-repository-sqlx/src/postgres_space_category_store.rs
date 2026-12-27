@@ -79,8 +79,8 @@ impl PostgresKnowledgeSpaceCategoryStore {
         created_by: i64,
     ) -> Result<(), KnowledgeSpaceCategoryStoreError> {
         let now = utc_sql_timestamp_text().map_err(KnowledgeSpaceCategoryStoreError::Internal)?;
-        let created_at_expr = self.timestamp_dialect.sql_timestamp_expr("$11");
-        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$12");
+        let created_at_expr = self.timestamp_dialect.sql_timestamp_expr("$9");
+        let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$10");
         let query = format!(
             r#"
             INSERT INTO kb_space_category (

@@ -12,7 +12,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 };
 use sdkwork_knowledgebase_contract::{
     KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeContextPackRequest,
-    KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeSpaceCategory, KnowledgeSpaceScope,
+    KnowledgeIngestRequest, KnowledgeRetrievalRequest, KnowledgeSpaceScope,
     ListKnowledgeBrowserRequest,
 };
 use sdkwork_knowledgebase_mcp_service::{
@@ -412,7 +412,7 @@ struct ListDocumentsQuery {
 #[serde(deny_unknown_fields)]
 struct ListSpacesQuery {
     scope: Option<KnowledgeSpaceScope>,
-    category: Option<KnowledgeSpaceCategory>,
+    category: Option<String>,
     cursor: Option<String>,
     #[serde(rename = "page_size")]
     page_size: Option<u32>,

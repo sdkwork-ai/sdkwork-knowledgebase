@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use sdkwork_knowledgebase_contract::{
     IngestionJob, KnowledgeContextPack, KnowledgeContextPackRequest, KnowledgeDocument,
     KnowledgeDocumentContent, KnowledgeIngestRequest, KnowledgeRetrievalRequest,
-    KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceCategory,
+    KnowledgeRetrievalResult, KnowledgeSpace,
 };
 use sdkwork_utils_rust::SdkWorkPageData;
 
@@ -46,7 +46,7 @@ pub trait KnowledgeMcpBackend: Send + Sync + 'static {
         context: KnowledgeMcpRequestContext,
         cursor: Option<String>,
         page_size: Option<u32>,
-        category: Option<KnowledgeSpaceCategory>,
+        category: Option<String>,
     ) -> Result<SdkWorkPageData<KnowledgeSpace>, KnowledgeMcpBackendError>;
 
     async fn list_documents(

@@ -16,6 +16,9 @@ use sdkwork_knowledgebase_contract::{
     context_binding::{
         CreateKnowledgeSpaceContextBindingRequest, UpdateKnowledgeSpaceContextBindingRequest,
     },
+    space_category::{
+        CreateKnowledgeSpaceCategoryRequest, UpdateKnowledgeSpaceCategoryRequest,
+    },
     ChangeKnowledgeWikiSourceFileVisibilityRequest, CreateKnowledgeDocumentRequest,
     CreateKnowledgeDocumentVersionRequest, CreateKnowledgeSpaceRequest,
     GrantKnowledgeSpaceMemberRequest, KnowledgeAgentBindingRequest, KnowledgeAgentChatRequest,
@@ -177,6 +180,16 @@ fn build_business_router(api: Arc<dyn KnowledgeAppApi>) -> Router {
         .route(
             paths::SPACE,
             get(retrieve_space).patch(update_space).delete(delete_space),
+        )
+        .route(
+            paths::SPACE_CATEGORIES,
+            get(list_space_categories).post(create_space_category),
+        )
+        .route(
+            paths::SPACE_CATEGORY,
+            get(retrieve_space_category)
+                .patch(update_space_category)
+                .delete(delete_space_category),
         )
         .route(paths::PROVIDER_CATALOG, get(retrieve_provider_catalog))
         .route(
@@ -397,6 +410,74 @@ async fn create_space(
 ) -> Result<Response, ApiProblem> {
     let context = require_app_context(context)?;
     created_json(state.api.create_space(context, request).await)
+}
+
+async fn list_space_categories(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    OriginalUri(uri): OriginalUri,
+    CheckedQuery(query): CheckedQuery<ListSpaceCategoriesQuery>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    reject_forbidden_pagination_aliases(uri.query())?;
+    ok_list_json(
+        state
+            .api
+            .list_space_categories(context, query.cursor, query.page_size)
+            .await,
+    )
+}
+
+async fn create_space_category(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    Json(request): Json<CreateKnowledgeSpaceCategoryRequest>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    created_json(state.api.create_space_category(context, request).await)
+}
+
+async fn retrieve_space_category(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    Path(category_id): Path<u64>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    ok_json(
+        state
+            .api
+            .retrieve_space_category(context, category_id)
+            .await,
+    )
+}
+
+async fn update_space_category(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    Path(category_id): Path<u64>,
+    Json(request): Json<UpdateKnowledgeSpaceCategoryRequest>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    ok_json(
+        state
+            .api
+            .update_space_category(context, category_id, request)
+            .await,
+    )
+}
+
+async fn delete_space_category(
+    State(state): State<AppState>,
+    context: RequiredAppContext,
+    Path(category_id): Path<u64>,
+) -> Result<Response, ApiProblem> {
+    let context = require_app_context(context)?;
+    state
+        .api
+        .delete_space_category(context, category_id)
+        .await
+        .map_err(ApiProblem::from)?;
+    Ok(sdkwork_knowledgebase_observability::request_correlation::no_content_response())
 }
 
 async fn consume_group_launch_ticket(
@@ -1800,7 +1881,15 @@ struct ListSpacesQuery {
     #[serde(rename = "page_size")]
     page_size: Option<u32>,
     scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
-    category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+    category: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ListSpaceCategoriesQuery {
+    cursor: Option<String>,
+    #[serde(rename = "page_size")]
+    page_size: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -528,7 +528,7 @@ impl KnowledgeBackendApi for OkBackendApi {
             okf_bundle_initialized: false,
             knowledge_mode: Default::default(),
             scope: request.scope,
-            category: request.category,
+            category: request.category.unwrap_or_else(|| "general".to_string()),
         })
     }
 

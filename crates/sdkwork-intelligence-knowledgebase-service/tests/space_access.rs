@@ -25,7 +25,7 @@ use sdkwork_intelligence_knowledgebase_service::space::{
 };
 use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::space::{
-    CreateKnowledgeSpaceRequest, KnowledgeSpace, KnowledgeSpaceCategory, KnowledgeSpaceScope,
+    CreateKnowledgeSpaceRequest, KnowledgeSpace, KnowledgeSpaceScope,
     KnowledgeSpaceStatus, UpdateKnowledgeSpaceRequest,
 };
 use std::sync::Mutex;
@@ -249,12 +249,12 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
             owner_subject_id: None,
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: KnowledgeSpaceScope::Public,
-            category: KnowledgeSpaceCategory::News,
+            category: Some("news".to_string()),
         })
         .await
         .expect("create a public knowledge space");
     assert_eq!(created.scope, KnowledgeSpaceScope::Public);
-    assert_eq!(created.category, KnowledgeSpaceCategory::News);
+    assert_eq!(created.category, "news");
 
     *store.space.lock().unwrap() = created;
 
@@ -267,13 +267,13 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
                 name: None,
                 description: None,
                 scope: Some(KnowledgeSpaceScope::Enterprise),
-                category: Some(KnowledgeSpaceCategory::Novel),
+                category: Some("Novel".to_string()),
             },
         )
         .await
         .expect("the creator-owner must be able to reclassify its space");
     assert_eq!(updated.scope, KnowledgeSpaceScope::Enterprise);
-    assert_eq!(updated.category, KnowledgeSpaceCategory::Novel);
+    assert_eq!(updated.category, "novel");
 }
 
 fn space_id() -> u64 {
@@ -292,7 +292,7 @@ fn space(created_by: u64, drive_space_id: Option<&str>) -> KnowledgeSpace {
         okf_bundle_initialized: false,
         knowledge_mode: KnowledgeAgentKnowledgeMode::OkfBundle,
         scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
-        category: Default::default(),
+        category: "general".to_string(),
     }
 }
 

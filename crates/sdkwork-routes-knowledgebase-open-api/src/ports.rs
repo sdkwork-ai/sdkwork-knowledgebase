@@ -7,7 +7,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 use sdkwork_knowledgebase_contract::{
     IngestionJob, KnowledgeBrowserListData, KnowledgeContextPack, KnowledgeContextPackRequest,
     KnowledgeDocument, KnowledgeDocumentContent, KnowledgeDocumentVersion, KnowledgeIngestRequest,
-    KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace, KnowledgeSpaceCategory,
+    KnowledgeRetrievalRequest, KnowledgeRetrievalResult, KnowledgeSpace,
     KnowledgeSpaceScope, ListKnowledgeBrowserRequest,
 };
 use sdkwork_knowledgebase_mcp_service::KnowledgeMcpBackend;
@@ -42,7 +42,7 @@ pub trait KnowledgeOpenApi: Send + Sync + 'static {
         _cursor: Option<String>,
         _page_size: Option<u32>,
         _scope: Option<KnowledgeSpaceScope>,
-        _category: Option<KnowledgeSpaceCategory>,
+        _category: Option<String>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(ApiError::unsupported_operation("spaces.list"))
     }

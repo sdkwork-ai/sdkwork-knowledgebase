@@ -24,10 +24,12 @@ use sdkwork_intelligence_knowledgebase_service::{
         knowledge_retrieval_backend::KnowledgeRetrievalBackendError,
         knowledge_retrieval_trace_store::KnowledgeRetrievalTraceStoreError,
         knowledge_source_store::KnowledgeSourceStoreError,
+        knowledge_space_category_store::KnowledgeSpaceCategoryStoreError,
         knowledge_space_store::KnowledgeSpaceStoreError,
     },
     retrieval::KnowledgeRetrievalServiceError,
     space::KnowledgeSpaceServiceError,
+    space_category::KnowledgeSpaceCategoryServiceError,
     wechat::KnowledgeWechatServiceError,
     wechat::WechatCallbackError,
 };
@@ -363,6 +365,33 @@ impl From<KnowledgeSpaceServiceError> for ApiError {
             KnowledgeSpaceServiceError::InitializationCleanup { original, .. }
             | KnowledgeSpaceServiceError::DriveSpaceCleanup { original, .. } => {
                 Self::internal("knowledge_space_initialization_failed", original)
+            }
+        }
+    }
+}
+
+impl From<KnowledgeSpaceCategoryServiceError> for ApiError {
+    fn from(error: KnowledgeSpaceCategoryServiceError) -> Self {
+        match error {
+            KnowledgeSpaceCategoryServiceError::InvalidRequest(detail) => {
+                Self::invalid_request("invalid_knowledge_space_category_request", detail)
+            }
+            KnowledgeSpaceCategoryServiceError::Store(error) => Self::from(error),
+        }
+    }
+}
+
+impl From<KnowledgeSpaceCategoryStoreError> for ApiError {
+    fn from(error: KnowledgeSpaceCategoryStoreError) -> Self {
+        match error {
+            KnowledgeSpaceCategoryStoreError::Conflict(detail) => {
+                Self::conflict("knowledge_space_category_conflict", detail)
+            }
+            KnowledgeSpaceCategoryStoreError::NotFound(detail) => {
+                Self::not_found("knowledge_space_category_not_found", detail)
+            }
+            KnowledgeSpaceCategoryStoreError::Internal(detail) => {
+                Self::internal("knowledge_space_category_store_failed", detail)
             }
         }
     }

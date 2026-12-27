@@ -77,6 +77,31 @@ const HTTP_ROUTES: &[HttpRoute] = &[
     ),
     knowledge_read_route(
         HttpMethod::Get,
+        "/app/v3/api/knowledge/space_categories",
+        "spaceCategories.list",
+    ),
+    knowledge_abuse_route(
+        HttpMethod::Post,
+        "/app/v3/api/knowledge/space_categories",
+        "spaceCategories.create",
+    ),
+    knowledge_read_route(
+        HttpMethod::Get,
+        "/app/v3/api/knowledge/space_categories/{categoryId}",
+        "spaceCategories.retrieve",
+    ),
+    knowledge_route(
+        HttpMethod::Patch,
+        "/app/v3/api/knowledge/space_categories/{categoryId}",
+        "spaceCategories.update",
+    ),
+    knowledge_abuse_route(
+        HttpMethod::Delete,
+        "/app/v3/api/knowledge/space_categories/{categoryId}",
+        "spaceCategories.delete",
+    ),
+    knowledge_read_route(
+        HttpMethod::Get,
         "/app/v3/api/knowledge/provider_catalog",
         "providerCatalog.retrieve",
     ),

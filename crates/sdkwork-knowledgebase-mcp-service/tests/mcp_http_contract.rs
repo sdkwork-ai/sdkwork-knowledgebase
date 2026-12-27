@@ -38,7 +38,7 @@ impl KnowledgeMcpBackend for RecordingBackend {
         _context: KnowledgeMcpRequestContext,
         _cursor: Option<String>,
         _page_size: Option<u32>,
-        _category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+        _category: Option<String>,
     ) -> Result<SdkWorkPageData<KnowledgeSpace>, KnowledgeMcpBackendError> {
         Err(KnowledgeMcpBackendError::new("not_used", "not used"))
     }

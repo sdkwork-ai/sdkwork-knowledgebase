@@ -117,7 +117,7 @@ impl KnowledgeOpenApi for HostedOpenApi {
         cursor: Option<String>,
         page_size: Option<u32>,
         scope: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceScope>,
-        category: Option<sdkwork_knowledgebase_contract::KnowledgeSpaceCategory>,
+        category: Option<String>,
     ) -> OpenApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeSpace>> {
         self.ensure_tenant(&context)?;
         Self::map_error(

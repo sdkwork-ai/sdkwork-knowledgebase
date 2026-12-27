@@ -11,7 +11,7 @@ use rmcp::service::RequestContext;
 use rmcp::{RoleServer, ServerHandler};
 use sdkwork_knowledgebase_contract::{
     KnowledgeContextPackRequest, KnowledgeIngestRequest, KnowledgeRetrievalBinding,
-    KnowledgeRetrievalRequest, KnowledgeSpaceCategory,
+    KnowledgeRetrievalRequest,
 };
 use sdkwork_utils_rust::is_blank;
 use serde::de::Error as _;
@@ -37,24 +37,7 @@ const PERMISSION_RETRIEVALS_WRITE: &str = "knowledge.retrievals.write";
 const PERMISSION_CONTEXT_PACKS_WRITE: &str = "knowledge.context_packs.write";
 const PERMISSION_INGESTS_WRITE: &str = "knowledge.ingests.write";
 
-const SPACE_CATEGORY_SCHEMA: [&str; 16] = [
-    "general",
-    "news",
-    "article",
-    "blog",
-    "report",
-    "academic",
-    "copywriting",
-    "documentation",
-    "guide",
-    "faq",
-    "policy",
-    "note",
-    "novel",
-    "book",
-    "script",
-    "poetry",
-];
+const SPACE_CATEGORY_DESCRIPTION: &str = "Knowledge space category code maintained in kb_space_category. Built-in defaults are general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, and poetry; custom categories created through the space-category API are also accepted.";
 
 const TOOL_PERMISSIONS: &[(&str, &str)] = &[
     (TOOL_SPACES_LIST, PERMISSION_SPACES_READ),
@@ -130,7 +113,7 @@ fn tool_definitions() -> Vec<(Tool, &'static str)> {
                     "properties": {
                         "cursor": { "type": "string", "description": "Opaque cursor from a previous page." },
                         "pageSize": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Maximum number of spaces to return." },
-                        "category": { "type": "string", "enum": SPACE_CATEGORY_SCHEMA, "description": "Optional content category filter." }
+                        "category": { "type": "string", "description": format!("Optional category filter. {SPACE_CATEGORY_DESCRIPTION}") }
                     },
                     "additionalProperties": false
                 })),
@@ -209,12 +192,12 @@ fn tool_definitions() -> Vec<(Tool, &'static str)> {
         (
             Tool::new(
                 TOOL_INGEST,
-                "Ingest Markdown text into one accessible Knowledgebase space. Provide spaceId explicitly, or provide category so the server selects the newest accessible space in that category (general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, poetry). The server stores the source through the existing Drive-backed ingest pipeline and applies writer ACLs. Requires knowledge.ingests.write.",
+                "Ingest Markdown text into one accessible Knowledgebase space. Provide spaceId explicitly, or provide category so the server selects the newest accessible space in that category. Category codes are maintained independently in the knowledge space category catalog; the built-in defaults are general, news, article, blog, report, academic, copywriting, documentation, guide, faq, policy, note, novel, book, script, and poetry, and custom categories are accepted. The server stores the source through the existing Drive-backed ingest pipeline and applies writer ACLs. Requires knowledge.ingests.write.",
                 schema(json!({
                     "type": "object",
                     "properties": {
                         "spaceId": { "type": ["string", "integer"], "description": "Target Knowledge space id. When omitted, category selects the target space." },
-                        "category": { "type": "string", "enum": SPACE_CATEGORY_SCHEMA, "description": "Content category used to select the target space when spaceId is omitted." },
+                        "category": { "type": "string", "description": format!("Category maintained in kb_space_category used to select the target space when spaceId is omitted. {SPACE_CATEGORY_DESCRIPTION}") },
                         "title": { "type": "string", "minLength": 1, "description": "Document title." },
                         "payloadMarkdown": { "type": "string", "minLength": 1, "description": "Markdown content to ingest." },
                         "idempotencyKey": { "type": "string", "description": "Optional caller-provided idempotency key." },
@@ -485,7 +468,7 @@ struct ListSpacesInput {
     #[serde(default)]
     page_size: Option<u32>,
     #[serde(default)]
-    category: Option<KnowledgeSpaceCategory>,
+    category: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -607,7 +590,7 @@ struct IngestInput {
     #[serde(default, deserialize_with = "deserialize_optional_u64")]
     space_id: Option<u64>,
     #[serde(default)]
-    category: Option<KnowledgeSpaceCategory>,
+    category: Option<String>,
     title: String,
     payload_markdown: String,
     #[serde(default)]
@@ -650,11 +633,16 @@ async fn resolve_ingest_request(
     let space_id = match input.space_id {
         Some(space_id) => space_id,
         None => {
-            let category = input.category.ok_or_else(|| {
-                KnowledgeMcpBackendError::new("invalid_arguments", "category is required")
-            })?;
+            let category = input
+                .category
+                .as_deref()
+                .map(|value| value.trim().to_ascii_lowercase())
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    KnowledgeMcpBackendError::new("invalid_arguments", "category is required")
+                })?;
             let page = backend
-                .list_spaces(context.clone(), None, Some(50), Some(category))
+                .list_spaces(context.clone(), None, Some(50), Some(category.clone()))
                 .await?;
             page.items
                 .first()
@@ -664,7 +652,7 @@ async fn resolve_ingest_request(
                         "knowledge.space_not_found",
                         format!(
                             "No accessible knowledge space matches category '{}'.",
-                            category.as_str()
+                            category
                         ),
                     )
                 })?
@@ -704,7 +692,7 @@ mod tests {
         }))
         .expect("category-selected ingest input");
         assert_eq!(ingest.space_id, None);
-        assert_eq!(ingest.category, Some(KnowledgeSpaceCategory::News));
+        assert_eq!(ingest.category.as_deref(), Some("news"));
 
         let explicit: IngestInput = serde_json::from_value(json!({
             "spaceId": "42",
@@ -717,7 +705,12 @@ mod tests {
 
         let list: ListSpacesInput = serde_json::from_value(json!({ "category": "novel" }))
             .expect("category-filtered list input");
-        assert_eq!(list.category, Some(KnowledgeSpaceCategory::Novel));
+        assert_eq!(list.category.as_deref(), Some("novel"));
+
+        let custom: ListSpacesInput =
+            serde_json::from_value(json!({ "category": "custom-briefing" }))
+                .expect("custom category code must be accepted");
+        assert_eq!(custom.category.as_deref(), Some("custom-briefing"));
     }
 
     #[test]

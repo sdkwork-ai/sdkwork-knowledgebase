@@ -47,6 +47,31 @@ pub const ROUTES: &[RouteManifestEntry] = &[
     },
     RouteManifestEntry {
         method: "GET",
+        path: "/app/v3/api/knowledge/space_categories",
+        operation_id: "spaceCategories.list",
+    },
+    RouteManifestEntry {
+        method: "POST",
+        path: "/app/v3/api/knowledge/space_categories",
+        operation_id: "spaceCategories.create",
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/app/v3/api/knowledge/space_categories/{categoryId}",
+        operation_id: "spaceCategories.retrieve",
+    },
+    RouteManifestEntry {
+        method: "PATCH",
+        path: "/app/v3/api/knowledge/space_categories/{categoryId}",
+        operation_id: "spaceCategories.update",
+    },
+    RouteManifestEntry {
+        method: "DELETE",
+        path: "/app/v3/api/knowledge/space_categories/{categoryId}",
+        operation_id: "spaceCategories.delete",
+    },
+    RouteManifestEntry {
+        method: "GET",
         path: "/app/v3/api/knowledge/provider_catalog",
         operation_id: "providerCatalog.retrieve",
     },

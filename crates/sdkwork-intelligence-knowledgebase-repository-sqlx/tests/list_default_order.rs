@@ -15,7 +15,7 @@ use sdkwork_intelligence_knowledgebase_repository_sqlx::{
     PostgresKnowledgeOkfCandidateStore, PostgresKnowledgeSourceStore, PostgresKnowledgeSpaceStore,
 };
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_okf_candidate_store::KnowledgeOkfCandidateStore;
-use sdkwork_knowledgebase_contract::space::KnowledgeSpaceCategory;
+
 use sqlx::AnyPool;
 
 const TENANT_ID: u64 = 1;
@@ -240,7 +240,7 @@ async fn sqlite_space_list_filters_by_content_category() {
 
     let store = PostgresKnowledgeSpaceStore::new(pool.clone(), TENANT_ID, ORGANIZATION_ID);
     let (news, _, _) = store
-        .list_spaces_page(None, 10, None, Some(KnowledgeSpaceCategory::News))
+        .list_spaces_page(None, 10, None, Some("news"))
         .await
         .unwrap();
     assert_eq!(
@@ -249,17 +249,17 @@ async fn sqlite_space_list_filters_by_content_category() {
     );
     assert!(news
         .iter()
-        .all(|item| item.category == KnowledgeSpaceCategory::News));
+        .all(|item| item.category == "news"));
 
     let (articles, _, _) = store
-        .list_spaces_page(None, 10, None, Some(KnowledgeSpaceCategory::Article))
+        .list_spaces_page(None, 10, None, Some("article"))
         .await
         .unwrap();
     assert_eq!(
         articles.iter().map(|item| item.id).collect::<Vec<_>>(),
         vec![332]
     );
-    assert_eq!(articles[0].category, KnowledgeSpaceCategory::Article);
+    assert_eq!(articles[0].category, "article");
 }
 
 #[tokio::test]
