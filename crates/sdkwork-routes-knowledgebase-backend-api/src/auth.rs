@@ -67,6 +67,27 @@ pub fn require_backend_mutation_context(
     require_backend_context(state, context)
 }
 
+/// Extracts context for Provider administration operations whose data lane is
+/// resolved from the verified credential organization instead of the
+/// deployment-owned runtime organization.
+///
+/// The tenant must still match the configured runtime tenant and the caller
+/// must hold `knowledge.platform.manage`. The organization is intentionally
+/// not compared with the runtime organization: each organization owns its own
+/// Provider default, credential references, bindings and migrations, and an
+/// organization login with no Provider default reads the verified tenant's
+/// tenant-global (`organization_id = 0`) configuration as a declared read-only
+/// fallback.
+pub fn require_backend_provider_context(
+    state: &BackendState,
+    context: RequiredBackendContext,
+) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
+    let context = context.0;
+    ensure_runtime_tenant(state, &context)?;
+    ensure_knowledge_admin_permission(&context)?;
+    Ok(context)
+}
+
 /// Extracts and validates context for the organization-scoped space read
 /// surface (`spaces.list` / `spaces.members.list`).
 ///

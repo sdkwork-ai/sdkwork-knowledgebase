@@ -190,7 +190,8 @@ pub struct KnowledgeEngineProviderDefault {
     )]
     pub credential_reference_id: Option<u64>,
     /// `false` when the response is the built-in OKF fallback and no explicit
-    /// default has been persisted for this tenant/organization scope.
+    /// default has been persisted for the organization or the tenant-global
+    /// `organization_id = 0` scope.
     pub configured: bool,
     pub updated_by: Option<String>,
     pub updated_at: Option<String>,

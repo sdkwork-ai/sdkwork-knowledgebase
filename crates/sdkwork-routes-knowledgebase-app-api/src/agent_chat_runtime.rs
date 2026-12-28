@@ -65,11 +65,15 @@ impl KnowledgeRetrievalPlanResolver for RuntimeRetrievalPlanResolver {
 #[derive(Clone)]
 pub struct RuntimeSpaceModeResolver {
     runtime: KnowledgebaseRuntime,
+    organization_id: u64,
 }
 
 impl RuntimeSpaceModeResolver {
-    pub fn new(runtime: KnowledgebaseRuntime) -> Self {
-        Self { runtime }
+    pub fn new(runtime: KnowledgebaseRuntime, organization_id: u64) -> Self {
+        Self {
+            runtime,
+            organization_id,
+        }
     }
 }
 
@@ -81,7 +85,7 @@ impl KnowledgeSpaceModeResolver for RuntimeSpaceModeResolver {
     ) -> Result<KnowledgeAgentKnowledgeMode, String> {
         let space = self
             .runtime
-            .get_space_for_authorized_operation(space_id)
+            .get_space_for_authorized_operation_in_organization(self.organization_id, space_id)
             .await
             .map_err(|error| error.to_string())?;
         Ok(space.knowledge_mode)

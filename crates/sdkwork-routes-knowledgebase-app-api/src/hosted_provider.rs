@@ -58,7 +58,8 @@ impl HostedProviderService {
         page_size: Option<u32>,
     ) -> ApiResult<SdkWorkPageData<KnowledgeEngineProviderBinding>> {
         let page_size = page_size.unwrap_or(20).clamp(1, 200);
-        self.ensure_space_exists(space_id).await?;
+        let organization_id = context.organization_id.unwrap_or(0);
+        self.ensure_space_exists(space_id, organization_id).await?;
         let execution_context = self
             .runtime
             .knowledge_engine_execution_context(&context, vec![space_id])?;
@@ -96,7 +97,8 @@ impl HostedProviderService {
         space_id: u64,
         request: UpdateKnowledgeSpaceProviderRequest,
     ) -> ApiResult<KnowledgeSpaceProviderSelection> {
-        self.ensure_space_exists(space_id).await?;
+        let organization_id = context.organization_id.unwrap_or(0);
+        self.ensure_space_exists(space_id, organization_id).await?;
         let execution_context = self
             .runtime
             .knowledge_engine_execution_context(&context, vec![space_id])?;
@@ -128,9 +130,10 @@ impl HostedProviderService {
         }
 
         if descriptor.knowledge_mode == KnowledgeAgentKnowledgeMode::OkfBundle {
-            self.ensure_okf_bundle_initialized(space_id).await?;
+            self.ensure_okf_bundle_initialized(space_id, organization_id)
+                .await?;
         }
-        self.update_space_knowledge_mode(space_id, descriptor.knowledge_mode)
+        self.update_space_knowledge_mode(space_id, descriptor.knowledge_mode, organization_id)
             .await?;
 
         Ok(KnowledgeSpaceProviderSelection {
@@ -248,8 +251,12 @@ impl HostedProviderService {
                 .await
                 .map_err(ApiError::from)?
         };
-        self.update_space_knowledge_mode(space_id, KnowledgeAgentKnowledgeMode::External)
-            .await?;
+        self.update_space_knowledge_mode(
+            space_id,
+            KnowledgeAgentKnowledgeMode::External,
+            execution_context.organization_id,
+        )
+        .await?;
 
         Ok(KnowledgeSpaceProviderSelection {
             space_id,
@@ -265,6 +272,7 @@ impl HostedProviderService {
         &self,
         space_id: u64,
         knowledge_mode: KnowledgeAgentKnowledgeMode,
+        organization_id: u64,
     ) -> ApiResult<()> {
         self.runtime
             .space_store()
@@ -277,27 +285,31 @@ impl HostedProviderService {
                     scope: None,
                     category: None,
                 },
-                Some(self.runtime.organization_id()),
+                Some(organization_id),
             )
             .await
             .map(|_| ())
             .map_err(ApiError::from)
     }
 
-    async fn ensure_space_exists(&self, space_id: u64) -> ApiResult<()> {
+    async fn ensure_space_exists(&self, space_id: u64, organization_id: u64) -> ApiResult<()> {
         self.runtime
             .space_store()
-            .get_space_in_organization(space_id, Some(self.runtime.organization_id()))
+            .get_space_in_organization(space_id, Some(organization_id))
             .await
             .map(|_| ())
             .map_err(ApiError::from)
     }
 
-    async fn ensure_okf_bundle_initialized(&self, space_id: u64) -> ApiResult<()> {
+    async fn ensure_okf_bundle_initialized(
+        &self,
+        space_id: u64,
+        organization_id: u64,
+    ) -> ApiResult<()> {
         let space = self
             .runtime
             .space_store()
-            .get_space_in_organization(space_id, Some(self.runtime.organization_id()))
+            .get_space_in_organization(space_id, Some(organization_id))
             .await
             .map_err(ApiError::from)?;
         if space.okf_bundle_initialized {
@@ -315,10 +327,7 @@ impl HostedProviderService {
             })?;
         self.runtime
             .space_store()
-            .mark_okf_bundle_initialized_in_organization(
-                space_id,
-                Some(self.runtime.organization_id()),
-            )
+            .mark_okf_bundle_initialized_in_organization(space_id, Some(organization_id))
             .await
             .map_err(ApiError::from)?;
         Ok(())

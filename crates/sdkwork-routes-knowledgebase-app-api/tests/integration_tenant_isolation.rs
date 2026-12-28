@@ -165,6 +165,119 @@ async fn organization_scope_uses_the_verified_session_lane_when_runtime_org_conf
     assert_eq!(body["name"].as_str(), Some("verified-organization-space"));
 }
 
+#[ignore = "requires a PostgreSQL integration environment; the Knowledgebase server runtime requires PostgreSQL by architecture"]
+#[tokio::test]
+async fn agent_profile_binding_stays_in_the_verified_organization_lane() {
+    let _guard = tenant_isolation_test_lock().await;
+    let _org_env = TestEnvVarGuard::set("SDKWORK_KNOWLEDGEBASE_ORGANIZATION_ID", "100");
+    let Some(runtime) = test_runtime().await else {
+        eprintln!(
+            "skipping integration test: set SDKWORK_DATABASE_URL or DATABASE_URL to a postgres URL"
+        );
+        return;
+    };
+    let app = runtime.build_full_app_router();
+
+    for (label, organization_id) in [("tenant", None), ("organization", Some(200_u64))] {
+        let context = app_context(1, 42, organization_id);
+        let space_response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(paths::SPACES)
+                    .header("content-type", "application/json")
+                    .extension(context.clone())
+                    .body(Body::from(
+                        json!({ "name": format!("agent-lane-space-{label}") }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(space_response.status(), StatusCode::CREATED);
+        let space_body = response_body_json(space_response).await;
+        let space_id = json_u64_field(&space_body, "id").expect("created space id");
+
+        let profile_response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/app/v3/api/knowledge/agent_profiles")
+                    .header("content-type", "application/json")
+                    .extension(context.clone())
+                    .body(Body::from(
+                        json!({
+                            "tenantId": "1",
+                            "name": format!("agent-lane-profile-{label}"),
+                            "systemInstruction": "Answer with citations.",
+                            "modelProviderId": "provider.model.knowledgebase-contract",
+                            "modelId": "contract",
+                            "knowledgeMode": "rag",
+                            "status": "active"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(profile_response.status(), StatusCode::CREATED);
+        let profile_body = response_body_json(profile_response).await;
+        let profile_id = json_u64_field(&profile_body, "profileId").expect("profile id");
+
+        let binding_response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(format!(
+                        "/app/v3/api/knowledge/agent_profiles/{profile_id}/bindings"
+                    ))
+                    .header("content-type", "application/json")
+                    .extension(context.clone())
+                    .body(Body::from(
+                        json!({
+                            "tenantId": "1",
+                            "profileId": profile_id.to_string(),
+                            "spaceId": space_id.to_string(),
+                            "priority": 10,
+                            "enabled": true
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(binding_response.status(), StatusCode::CREATED);
+
+        let other_org = if organization_id.is_some() {
+            Some(201_u64)
+        } else {
+            Some(200_u64)
+        };
+        let hidden_response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::GET)
+                    .uri(format!("/app/v3/api/knowledge/agent_profiles/{profile_id}"))
+                    .extension(app_context(1, 42, other_org))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            hidden_response.status(),
+            StatusCode::NOT_FOUND,
+            "another organization lane must not resolve the profile"
+        );
+    }
+}
+
 /// Regression (PERMISSION_STANDARD_SPEC §Tenant-Default Organization Context): a personal
 /// (tenant-scope) session without organization context `MUST NOT` be rejected with
 /// 40304 `organization context is required` even when a runtime organization is configured.

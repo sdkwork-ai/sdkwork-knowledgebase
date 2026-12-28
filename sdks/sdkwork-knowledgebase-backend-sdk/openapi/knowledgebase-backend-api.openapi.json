@@ -7940,7 +7940,7 @@
         "x-sdkwork-data-scope": "organization",
         "operationId": "providerDefault.retrieve",
         "summary": "Retrieve the default knowledge Provider",
-        "description": "Retrieve the tenant/organization-scoped default Provider implementation, or the built-in OKF fallback when no explicit default is configured.",
+        "description": "Retrieve the effective default Provider implementation. An organization login reads its own organization-scoped default first and, when none is configured, falls back to the verified tenant's tenant-global organization_id = 0 default (credential references are never inherited). A TENANT login reads the tenant-global default. When neither tier is configured, the built-in OKF fallback is returned.",
         "parameters": [],
         "responses": {
           "200": {
@@ -8069,7 +8069,7 @@
         "x-sdkwork-data-scope": "organization",
         "operationId": "providerDefault.update",
         "summary": "Update the default knowledge Provider",
-        "description": "Set the Provider implementation a new knowledge space or Provider binding should start from. External Providers still require a tested and activated space binding before retrieval.",
+        "description": "Set the organization's own Provider implementation default (the tenant-global organization_id = 0 row for a TENANT login). An organization login always writes its own organization row and never mutates the tenant-global fallback row. External Providers still require a tested and activated space binding before retrieval.",
         "parameters": [],
         "requestBody": {
           "required": true,

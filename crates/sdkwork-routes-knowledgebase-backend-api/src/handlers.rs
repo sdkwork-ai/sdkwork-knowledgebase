@@ -26,7 +26,8 @@ use serde::Deserialize;
 
 use crate::{
     auth::{
-        require_backend_context, require_backend_mutation_context, require_backend_read_context,
+        require_backend_context, require_backend_mutation_context,
+        require_backend_provider_context, require_backend_read_context,
         require_backend_space_write_context, RequiredBackendContext,
     },
     error::{BackendApiProblem, BackendApiResult},
@@ -546,7 +547,7 @@ pub(crate) async fn retrieve_provider_health(
     State(state): State<BackendState>,
     context: RequiredBackendContext,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_json(state.api.retrieve_provider_health(&context).await)
 }
 
@@ -554,7 +555,7 @@ pub(crate) async fn retrieve_provider_default(
     State(state): State<BackendState>,
     context: RequiredBackendContext,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_json(state.api.retrieve_provider_default(&context).await)
 }
 
@@ -562,7 +563,7 @@ pub(crate) async fn retrieve_provider_catalog(
     State(state): State<BackendState>,
     context: RequiredBackendContext,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_json(state.api.retrieve_provider_catalog(&context).await)
 }
 
@@ -571,7 +572,7 @@ pub(crate) async fn update_provider_default(
     context: RequiredBackendContext,
     Json(request): Json<UpdateKnowledgeEngineProviderDefaultRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_mutation_context(&state, context, "providerDefault.update")?;
+    let context = require_backend_provider_context(&state, context)?;
     let expected_version = request.expected_version;
     let result = state.api.update_provider_default(&context, request).await;
     ok_json(
@@ -634,8 +635,7 @@ pub(crate) async fn create_provider_credential_reference(
     context: RequiredBackendContext,
     Json(request): Json<CreateKnowledgeEngineProviderCredentialReferenceRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "providerCredentialReferences.create")?;
+    let context = require_backend_provider_context(&state, context)?;
     let result = state
         .api
         .create_provider_credential_reference(&context, request)
@@ -665,7 +665,7 @@ pub(crate) async fn list_provider_credential_references(
     context: RequiredBackendContext,
     Query(query): Query<ListProviderCredentialReferencesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_list_json(
         state
             .api
@@ -685,7 +685,7 @@ pub(crate) async fn retrieve_provider_credential_reference(
     context: RequiredBackendContext,
     Path(credential_reference_id): Path<u64>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_json(
         state
             .api
@@ -700,8 +700,7 @@ pub(crate) async fn rotate_provider_credential_reference(
     Path(credential_reference_id): Path<u64>,
     Json(request): Json<RotateKnowledgeEngineProviderCredentialReferenceRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "providerCredentialReferences.rotate")?;
+    let context = require_backend_provider_context(&state, context)?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -733,8 +732,7 @@ pub(crate) async fn revoke_provider_credential_reference(
     Path(credential_reference_id): Path<u64>,
     Json(request): Json<RevokeKnowledgeEngineProviderCredentialReferenceRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "providerCredentialReferences.revoke")?;
+    let context = require_backend_provider_context(&state, context)?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -766,7 +764,7 @@ pub(crate) async fn list_provider_bindings(
     Path(space_id): Path<u64>,
     Query(query): Query<ListProviderBindingsQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_list_json(
         state
             .api
@@ -787,8 +785,7 @@ pub(crate) async fn create_provider_binding(
     Path(space_id): Path<u64>,
     Json(request): Json<CreateProviderBindingBody>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "spaces.providerBindings.create")?;
+    let context = require_backend_provider_context(&state, context)?;
     let result = state
         .api
         .create_provider_binding(
@@ -827,7 +824,7 @@ pub(crate) async fn retrieve_provider_binding(
     context: RequiredBackendContext,
     Path((space_id, binding_id)): Path<(u64, u64)>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_provider_context(&state, context)?;
     ok_json(
         state
             .api
@@ -842,8 +839,7 @@ pub(crate) async fn update_provider_binding(
     Path((space_id, binding_id)): Path<(u64, u64)>,
     Json(request): Json<UpdateKnowledgeEngineProviderBindingRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "spaces.providerBindings.update")?;
+    let context = require_backend_provider_context(&state, context)?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -877,7 +873,7 @@ macro_rules! provider_binding_command_handler {
             Path((space_id, binding_id)): Path<(u64, u64)>,
             Json(request): Json<ProviderBindingVersionCommandRequest>,
         ) -> Result<Response, BackendApiProblem> {
-            let context = require_backend_mutation_context(&state, context, $operation)?;
+            let context = require_backend_provider_context(&state, context)?;
             let expected_version = request.expected_version;
             let result = state
                 .api

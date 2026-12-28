@@ -75,6 +75,30 @@ impl PostgresKnowledgeAgentProfileStore {
         self.timestamp_dialect = SqlTimestampDialect::from_database_engine(database_engine);
         self
     }
+
+    /// Returns a clone bound to an explicit request organization lane.
+    ///
+    /// The deployment-owned organization stays untouched; each operation
+    /// switches its transaction-local PostgreSQL RLS organization setting so
+    /// the caller's verified TENANT (`0`) or ORGANIZATION lane is admitted and
+    /// all rows are read/written with that exact scope.
+    pub fn with_organization_lane(mut self, organization_id: u64) -> Self {
+        self.organization_id = organization_id;
+        self
+    }
+
+    async fn begin_organization_transaction(
+        &self,
+    ) -> Result<sqlx::Transaction<'_, sqlx::Any>, KnowledgeAgentProfileStoreError> {
+        let mut transaction = self.pool.begin().await.map_err(agent_sqlx_error)?;
+        sqlx::query("SELECT set_config($1, $2, true)")
+            .bind(crate::db::POSTGRES_ORGANIZATION_SESSION_KEY)
+            .bind(self.organization_id.to_string())
+            .execute(&mut *transaction)
+            .await
+            .map_err(agent_sqlx_error)?;
+        Ok(transaction)
+    }
 }
 
 #[async_trait]
@@ -101,6 +125,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         let created_at_expr = self.timestamp_dialect.sql_timestamp_expr("$19");
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$20");
         let returning_columns = profile_json_returning_columns();
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
             INSERT INTO kb_agent_profile (
@@ -167,9 +192,10 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(now)
         .bind(INITIAL_VERSION)
         .bind(created_by)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         let mut profile = profile_from_row(&row)?;
         profile.bindings = vec![];
@@ -206,6 +232,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         let answer_policy_expr = self.timestamp_dialect.sql_json_expr("$11");
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$15");
         let returning_columns = profile_json_returning_columns();
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
             UPDATE kb_agent_profile
@@ -262,10 +289,11 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(organization_id)
         .bind(profile_id_i64)
         .bind(agent_status_code(KnowledgeAgentStatus::Archived))
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?
         .ok_or(KnowledgeAgentProfileStoreError::NotFound(profile_id))?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         let mut profile = profile_from_row(&row)?;
         profile.bindings = self.list_bindings(profile_id).await?;
@@ -280,7 +308,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
 
         // Archive the profile and its bindings in one transaction so a partial failure can
         // never leave an active binding for an archived profile.
-        let mut transaction = self.pool.begin().await.map_err(agent_sqlx_error)?;
+        let mut transaction = self.begin_organization_transaction().await?;
 
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$2");
         let query = format!(
@@ -339,6 +367,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         let tenant_id = to_i64("tenant_id", self.tenant_id)?;
         let organization_id = to_i64("organization_id", self.organization_id)?;
         let profile_id_i64 = to_i64("profile_id", profile_id)?;
+        let mut transaction = self.begin_organization_transaction().await?;
 
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
@@ -364,9 +393,10 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(profile_id_i64)
         .bind(ACTIVE_ROW_STATUS)
         .bind(MAX_AGENT_BINDING_LIST_ROWS)
-        .fetch_all(&self.pool)
+        .fetch_all(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         rows.into_iter().map(binding_from_row).collect()
     }
@@ -390,6 +420,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
             .transpose()?
             .unwrap_or(0);
         let fetch_limit = i64::from(page_size) + 1;
+        let mut transaction = self.begin_organization_transaction().await?;
 
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
@@ -420,9 +451,10 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(ACTIVE_ROW_STATUS)
         .bind(after_id)
         .bind(fetch_limit)
-        .fetch_all(&self.pool)
+        .fetch_all(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         let mut items = rows
             .into_iter()
@@ -465,6 +497,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         let created_at_expr = self.timestamp_dialect.sql_timestamp_expr("$14");
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$15");
         let returning_columns = binding_json_returning_columns();
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
             INSERT INTO kb_agent_knowledge_binding (
@@ -515,9 +548,10 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(now.clone())
         .bind(now)
         .bind(INITIAL_VERSION)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         binding_from_row(row)
     }
@@ -548,6 +582,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         let document_filter_expr = self.timestamp_dialect.sql_json_expr("$3");
         let updated_at_expr = self.timestamp_dialect.sql_timestamp_expr("$8");
         let returning_columns = binding_json_returning_columns();
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
             UPDATE kb_agent_knowledge_binding
@@ -587,10 +622,11 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(profile_id_i64)
         .bind(binding_id_i64)
         .bind(ACTIVE_ROW_STATUS)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?
         .ok_or(KnowledgeAgentProfileStoreError::NotFound(binding_id))?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         binding_from_row(row)
     }
@@ -616,6 +652,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
             WHERE tenant_id = $3 AND organization_id = $4 AND profile_id = $5 AND id = $6 AND status = $7
             "#,
         );
+        let mut transaction = self.begin_organization_transaction().await?;
         let result = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
             .bind(DELETED_ROW_STATUS)
             .bind(now)
@@ -624,13 +661,14 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
             .bind(profile_id_i64)
             .bind(binding_id_i64)
             .bind(ACTIVE_ROW_STATUS)
-            .execute(&self.pool)
+            .execute(&mut *transaction)
             .await
             .map_err(agent_sqlx_error)?;
 
         if result.rows_affected() == 0 {
             return Err(KnowledgeAgentProfileStoreError::NotFound(binding_id));
         }
+        transaction.commit().await.map_err(agent_sqlx_error)?;
         Ok(())
     }
 
@@ -643,6 +681,7 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         let tenant_id_i64 = to_i64("tenant_id", tenant_id)?;
         let organization_id = to_i64("organization_id", self.organization_id)?;
         let space_id_i64 = to_i64("space_id", space_id)?;
+        let mut transaction = self.begin_organization_transaction().await?;
 
         let row = sqlx::query(
             r#"
@@ -657,9 +696,10 @@ impl KnowledgeAgentProfileStore for PostgresKnowledgeAgentProfileStore {
         .bind(organization_id)
         .bind(space_id_i64)
         .bind(ACTIVE_ROW_STATUS)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         Ok(row.and_then(|row| {
             let profile_id = row.get::<i64, _>("profile_id") as u64;
@@ -680,6 +720,7 @@ impl PostgresKnowledgeAgentProfileStore {
         let tenant_id = to_i64("tenant_id", self.tenant_id)?;
         let organization_id = to_i64("organization_id", self.organization_id)?;
         let profile_id_i64 = to_i64("profile_id", profile_id)?;
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             r#"
             SELECT
@@ -703,10 +744,11 @@ impl PostgresKnowledgeAgentProfileStore {
         .bind(organization_id)
         .bind(profile_id_i64)
         .bind(agent_status_code(KnowledgeAgentStatus::Archived))
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(agent_sqlx_error)?
         .ok_or(KnowledgeAgentProfileStoreError::NotFound(profile_id))?;
+        transaction.commit().await.map_err(agent_sqlx_error)?;
 
         profile_from_row(&row)
     }

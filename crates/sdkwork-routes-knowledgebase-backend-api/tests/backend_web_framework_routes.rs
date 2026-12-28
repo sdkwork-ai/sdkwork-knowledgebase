@@ -5,7 +5,10 @@ use axum::http::{Request as HttpRequest, StatusCode};
 use axum::middleware::{self, Next};
 use axum::Router;
 use sdkwork_iam_web_adapter::IamWebRequestContextResolver;
-use sdkwork_knowledgebase_contract::{CreateKnowledgeSpaceRequest, KnowledgeSource};
+use sdkwork_knowledgebase_contract::{
+    provider_binding::{KnowledgeEngineProviderCatalog, KnowledgeEngineProviderDefault},
+    CreateKnowledgeSpaceRequest, KnowledgeSource,
+};
 use sdkwork_routes_knowledgebase_backend_api::{
     backend_route_manifest, build_router_with_backend_api, manifest,
     wrap_router_with_web_framework, BackendApiResult, KnowledgeBackendApi,
@@ -373,6 +376,57 @@ async fn spaces_read_permission_does_not_authorize_mutation_surfaces() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
 
+#[tokio::test]
+async fn provider_management_accepts_verified_organization_outside_runtime_lane() {
+    // The deployment runtime organization is configuration for legacy
+    // deployment-bound admin routes only. Provider settings/preferences belong
+    // to the verified session organization lane (or tenant-global 0), so an
+    // authenticated organization administrator must not receive 40304 here.
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        Some(7_001),
+        vec!["knowledge.platform.manage".to_string()],
+    );
+
+    for path in [
+        "/backend/v3/api/knowledge/provider_default",
+        "/backend/v3/api/knowledge/provider_catalog",
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("GET")
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn legacy_admin_route_still_rejects_unmatched_runtime_organization() {
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        Some(7_001),
+        vec!["knowledge.platform.manage".to_string()],
+    );
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("GET")
+                .uri("/backend/v3/api/knowledge/sources")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+}
+
 fn install_test_audit_persistence() {
     // Mutation handlers audit successful operations; without an installed
     // persistence handler the audit write fails closed after the mutation.
@@ -548,5 +602,29 @@ impl KnowledgeBackendApi for OkBackendApi {
                 20,
             ),
         )
+    }
+
+    async fn retrieve_provider_default(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<KnowledgeEngineProviderDefault> {
+        Ok(KnowledgeEngineProviderDefault {
+            implementation_id: "engine.knowledge.okf.native".to_string(),
+            knowledge_mode: Default::default(),
+            credential_reference_id: None,
+            configured: false,
+            updated_by: None,
+            updated_at: None,
+            version: 0,
+        })
+    }
+
+    async fn retrieve_provider_catalog(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+    ) -> BackendApiResult<KnowledgeEngineProviderCatalog> {
+        Ok(KnowledgeEngineProviderCatalog {
+            providers: Vec::new(),
+        })
     }
 }

@@ -83,8 +83,10 @@ where
             .map_err(Into::into)
     }
 
-    /// Returns the explicit tenant/organization Provider default, or the
-    /// built-in OKF fallback when no default has been configured yet.
+    /// Returns the explicit organization Provider default, or the verified
+    /// tenant's tenant-global (`organization_id = 0`) Provider default when the
+    /// organization has not configured one yet. Returns the built-in OKF
+    /// fallback when neither tier has a persisted default.
     pub async fn get_provider_default(
         &self,
         context: &KnowledgeEngineExecutionContext,
@@ -108,10 +110,28 @@ where
         &self,
         context: &KnowledgeEngineExecutionContext,
     ) -> Result<KnowledgeEngineProviderDefault, KnowledgeEngineProviderBindingServiceError> {
-        let stored = self
-            .store
-            .get_provider_default(provider_scope(context))
-            .await?;
+        let scope = provider_scope(context);
+        let stored = match self.store.get_provider_default(scope).await? {
+            Some(stored) => Some(stored),
+            None if scope.organization_id != 0 => {
+                let tenant_global_scope = KnowledgeEngineProviderScope {
+                    tenant_id: scope.tenant_id,
+                    organization_id: 0,
+                };
+                self.store
+                    .get_provider_default(tenant_global_scope)
+                    .await?
+                    .map(|mut stored| {
+                        // Credential references are never a tenant-global
+                        // fallback domain (API_SPEC §10.4.2): inherit the
+                        // provider implementation and mode, not another
+                        // organization's credential binding.
+                        stored.credential_reference_id = None;
+                        stored
+                    })
+            }
+            None => None,
+        };
         match stored {
             Some(stored) => {
                 let descriptor = self.default_descriptor(&stored.implementation_id)?;

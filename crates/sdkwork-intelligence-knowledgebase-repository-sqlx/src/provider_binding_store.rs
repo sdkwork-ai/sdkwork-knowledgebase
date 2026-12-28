@@ -114,11 +114,8 @@ impl SqlxKnowledgeEngineProviderBindingStore {
             .await?;
         Ok(())
     }
-}
 
-#[async_trait]
-impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingStore {
-    async fn get_provider_default(
+    async fn get_provider_default_exact(
         &self,
         scope: KnowledgeEngineProviderScope,
     ) -> Result<
@@ -139,6 +136,37 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
             .map(stored_provider_default_from_row)
             .transpose()
     }
+}
+
+#[async_trait]
+impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingStore {
+    async fn get_provider_default(
+        &self,
+        scope: KnowledgeEngineProviderScope,
+    ) -> Result<
+        Option<StoredKnowledgeEngineProviderDefault>,
+        KnowledgeEngineProviderBindingStoreError,
+    > {
+        let exact = self.get_provider_default_exact(scope).await?;
+        if exact.is_some() || scope.organization_id == 0 {
+            return Ok(exact);
+        }
+        // Declared read-only tenant-global fallback (API_SPEC §10.4.2):
+        // the organization's own active row is primary; only when it does not
+        // exist is the verified tenant's organization_id = 0 row consulted.
+        // Credential references are never inherited across organizations.
+        self.get_provider_default_exact(KnowledgeEngineProviderScope {
+            tenant_id: scope.tenant_id,
+            organization_id: 0,
+        })
+        .await
+        .map(|fallback| {
+            fallback.map(|mut stored| {
+                stored.credential_reference_id = None;
+                stored
+            })
+        })
+    }
 
     async fn update_provider_default(
         &self,
@@ -150,9 +178,33 @@ impl KnowledgeEngineProviderBindingStore for SqlxKnowledgeEngineProviderBindingS
         validate_scope(scope)?;
         require_text("actor_id", actor_id, 128)?;
         require_text("implementation_id", &request.implementation_id, 128)?;
-        let existing = self.get_provider_default(scope).await?;
-        let existing_version = existing.as_ref().map(|value| value.version).unwrap_or(0);
-        if existing_version != request.expected_version {
+        let existing = self.get_provider_default_exact(scope).await?;
+        if let Some(existing) = existing.as_ref() {
+            if existing.version != request.expected_version {
+                return Err(KnowledgeEngineProviderBindingStoreError::Conflict(
+                    "Provider default version is stale".to_string(),
+                ));
+            }
+        } else if scope.organization_id != 0 {
+            // An organization without its own row reads the verified tenant's
+            // tenant-global default (organization_id = 0) through the declared
+            // read-only fallback. Saving it writes a new organization-owned row;
+            // accept either the inherited version surfaced by that read or the
+            // implicit zero version of a missing organization row.
+            let inherited_version = self
+                .get_provider_default_exact(KnowledgeEngineProviderScope {
+                    tenant_id: scope.tenant_id,
+                    organization_id: 0,
+                })
+                .await?
+                .map(|value| value.version);
+            if request.expected_version != 0 && Some(request.expected_version) != inherited_version
+            {
+                return Err(KnowledgeEngineProviderBindingStoreError::Conflict(
+                    "Provider default version is stale".to_string(),
+                ));
+            }
+        } else if request.expected_version != 0 {
             return Err(KnowledgeEngineProviderBindingStoreError::Conflict(
                 "Provider default version is stale".to_string(),
             ));

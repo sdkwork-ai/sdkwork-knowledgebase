@@ -19,10 +19,9 @@ use sdkwork_intelligence_knowledgebase_repository_sqlx::{
     PostgresKnowledgeOkfConceptLinkStore, PostgresKnowledgeOkfConceptStore,
     PostgresKnowledgeOutboxStore, PostgresKnowledgeRetrievalProfileStore,
     PostgresKnowledgeSourceStore, PostgresKnowledgeSpaceCategoryStore, PostgresKnowledgeSpaceStore,
-    PostgresMarkdownIndexMetadataStore,
-    PostgresOkfConceptRevisionMetadataStore, SnowflakeKnowledgeIdGenerator,
-    SqlxKnowledgeEngineProviderBindingStore, SqlxKnowledgeEngineProviderMigrationStore,
-    SqlxWikiPersistenceStore,
+    PostgresMarkdownIndexMetadataStore, PostgresOkfConceptRevisionMetadataStore,
+    SnowflakeKnowledgeIdGenerator, SqlxKnowledgeEngineProviderBindingStore,
+    SqlxKnowledgeEngineProviderMigrationStore, SqlxWikiPersistenceStore,
 };
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_memory_context::KnowledgeMemoryContextProvider;
 use sdkwork_knowledgebase_memory::{InProcessMemoryContextProvider, MemoryAppApiContextProvider};
@@ -206,8 +205,9 @@ use crate::{
         HostedGitImportService, HostedIngestService, HostedOkfService, HostedSpaceService,
     },
     hosted_access::{
-        ensure_runtime_tenant, require_actor_id, require_agent_binding_space_access_with_role,
-        require_agent_profile_manage_access, require_bindings_space_access, require_space_access,
+        effective_organization_id, ensure_runtime_tenant, require_actor_id,
+        require_agent_binding_space_access_with_role, require_agent_profile_manage_access,
+        require_bindings_space_access, require_space_access,
     },
     hosted_backend::HostedBackendApi,
     hosted_commerce::HostedCommerceService,
@@ -1628,13 +1628,17 @@ impl KnowledgebaseRuntime {
 
     pub async fn ensure_bindings_support_rag_retrieval(
         &self,
+        organization_id: u64,
         bindings: &[sdkwork_knowledgebase_contract::rag::KnowledgeRetrievalBinding],
     ) -> Result<(), crate::ApiError> {
         use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 
         for binding in bindings {
             let space = self
-                .get_space_for_authorized_operation(binding.space_id)
+                .get_space_for_authorized_operation_in_organization(
+                    organization_id,
+                    binding.space_id,
+                )
                 .await?;
             if space.knowledge_mode != KnowledgeAgentKnowledgeMode::Rag {
                 return Err(crate::ApiError::invalid_request(
@@ -1657,7 +1661,20 @@ impl KnowledgebaseRuntime {
         &self,
         space_id: u64,
     ) -> Result<sdkwork_knowledgebase_contract::space::KnowledgeSpace, crate::ApiError> {
-        match self.space_store().get_space(space_id).await {
+        self.get_space_for_authorized_operation_in_organization(self.organization_id, space_id)
+            .await
+    }
+
+    pub(crate) async fn get_space_for_authorized_operation_in_organization(
+        &self,
+        organization_id: u64,
+        space_id: u64,
+    ) -> Result<sdkwork_knowledgebase_contract::space::KnowledgeSpace, crate::ApiError> {
+        match self
+            .space_store()
+            .get_space_scoped(Some(organization_id), space_id)
+            .await
+        {
             Ok(space) => Ok(space),
             Err(generic_error) => self
                 .space_store()
@@ -2299,10 +2316,14 @@ impl HostedRetrievalService {
         &self,
         profile_id: u64,
         tenant_id: u64,
+        organization_id: u64,
     ) -> ApiResult<KnowledgeRetrievalProfile> {
-        let profile = self
+        let store = self
             .runtime
             .retrieval_profile_store()
+            .clone()
+            .with_organization_lane(organization_id);
+        let profile = store
             .get_profile(profile_id)
             .await
             .map_err(|error| match error {
@@ -2337,7 +2358,10 @@ impl HostedRetrievalService {
         ensure_runtime_tenant(&self.runtime, context)?;
         require_bindings_space_access(&self.runtime, context, &request.bindings).await?;
         self.runtime
-            .ensure_bindings_support_rag_retrieval(&request.bindings)
+            .ensure_bindings_support_rag_retrieval(
+                effective_organization_id(&self.runtime, context),
+                &request.bindings,
+            )
             .await
     }
 
@@ -2402,9 +2426,14 @@ impl KnowledgeRetrievalAppService for HostedRetrievalService {
         crate::tenant_quota_enforcement::ensure_tenant_retrieval_rate(context.tenant_id).await?;
         request = request.with_actor_id(context.actor_id);
         let profile = match request.retrieval_profile_id {
-            Some(profile_id) => {
-                Some(self.resolve_retrieval_profile(profile_id, context.tenant_id).await?)
-            }
+            Some(profile_id) => Some(
+                self.resolve_retrieval_profile(
+                    profile_id,
+                    context.tenant_id,
+                    effective_organization_id(&self.runtime, &context),
+                )
+                .await?,
+            ),
             None => None,
         };
         self.service()
@@ -2451,9 +2480,14 @@ impl KnowledgeRetrievalAppService for HostedRetrievalService {
             .with_tenant_id(context.tenant_id)
             .with_actor_id(context.actor_id);
         let profile = match request.retrieval_profile_id {
-            Some(profile_id) => {
-                Some(self.resolve_retrieval_profile(profile_id, context.tenant_id).await?)
-            }
+            Some(profile_id) => Some(
+                self.resolve_retrieval_profile(
+                    profile_id,
+                    context.tenant_id,
+                    effective_organization_id(&self.runtime, &context),
+                )
+                .await?,
+            ),
             None => None,
         };
         self.service()
@@ -2472,6 +2506,21 @@ impl HostedAgentService {
     fn new(runtime: KnowledgebaseRuntime) -> Self {
         Self { runtime }
     }
+
+    /// Binds the shared agent-profile store to the request's verified TENANT
+    /// (`0`) or ORGANIZATION lane. The store switches transaction-local RLS to
+    /// that lane so profile and binding rows are read/written with the same
+    /// organization as the spaces they reference.
+    fn agent_store_for(
+        &self,
+        context: &KnowledgeAppRequestContext,
+    ) -> PostgresKnowledgeAgentProfileStore {
+        self.runtime
+            .agent_store
+            .as_ref()
+            .clone()
+            .with_organization_lane(effective_organization_id(&self.runtime, context))
+    }
 }
 
 #[async_trait]
@@ -2482,8 +2531,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         request: KnowledgeAgentProfileRequest,
     ) -> ApiResult<KnowledgeAgentProfile> {
         ensure_runtime_tenant(&self.runtime, &context)?;
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         service
             .create_profile(
                 request
@@ -2499,8 +2549,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         context: KnowledgeAppRequestContext,
         profile_id: u64,
     ) -> ApiResult<KnowledgeAgentProfile> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2521,8 +2572,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         profile_id: u64,
         request: KnowledgeAgentProfileRequest,
     ) -> ApiResult<KnowledgeAgentProfile> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let existing = service
             .retrieve_profile(profile_id)
             .await
@@ -2545,8 +2597,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         context: KnowledgeAppRequestContext,
         profile_id: u64,
     ) -> ApiResult<()> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let existing = service
             .retrieve_profile(profile_id)
             .await
@@ -2566,8 +2619,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         context: KnowledgeAppRequestContext,
         profile_id: u64,
     ) -> ApiResult<KnowledgeAgentBindingList> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2589,8 +2643,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         cursor: Option<u64>,
         page_size: u32,
     ) -> ApiResult<sdkwork_utils_rust::SdkWorkPageData<KnowledgeAgentBinding>> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2620,8 +2675,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         profile_id: u64,
         request: KnowledgeAgentBindingRequest,
     ) -> ApiResult<KnowledgeAgentBinding> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2653,8 +2709,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         binding_id: u64,
         request: KnowledgeAgentBindingRequest,
     ) -> ApiResult<KnowledgeAgentBinding> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2689,8 +2746,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         profile_id: u64,
         binding_id: u64,
     ) -> ApiResult<()> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2714,8 +2772,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         profile_id: u64,
         request: KnowledgeRetrievalRequest,
     ) -> ApiResult<KnowledgeRetrievalResult> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2741,8 +2800,9 @@ impl KnowledgeAgentAppService for HostedAgentService {
         mut request: KnowledgeAgentChatRequest,
         credentials: AgentChatCredentials,
     ) -> ApiResult<KnowledgeAgentChatResponse> {
+        let store = self.agent_store_for(&context);
         let retrieval = self.runtime.retrieval_service();
-        let service = KnowledgeAgentService::new(self.runtime.agent_store.as_ref(), &retrieval);
+        let service = KnowledgeAgentService::new(&store, &retrieval);
         let profile = service
             .retrieve_profile(profile_id)
             .await
@@ -2787,15 +2847,22 @@ impl KnowledgeAgentAppService for HostedAgentService {
                 .ok()
                 .map(std::sync::Arc::new);
         let retrieval = self.runtime.retrieval_service();
-        let plan_resolver =
-            RuntimeRetrievalPlanResolver::new(self.runtime.retrieval_profile_store.clone());
-        let space_mode_resolver = RuntimeSpaceModeResolver::new(self.runtime.clone());
+        let request_organization_id = effective_organization_id(&self.runtime, &context);
+        let plan_resolver = RuntimeRetrievalPlanResolver::new(Arc::new(
+            self.runtime
+                .retrieval_profile_store
+                .as_ref()
+                .clone()
+                .with_organization_lane(request_organization_id),
+        ));
+        let space_mode_resolver =
+            RuntimeSpaceModeResolver::new(self.runtime.clone(), request_organization_id);
         let space_engine_client = Arc::new(RuntimeSpaceKnowledgeEngineClient::new(
             self.runtime.clone(),
             execution_context,
         ));
         let mut chat_service = KnowledgeAgentChatService::new(
-            self.runtime.agent_store.as_ref(),
+            &store,
             &retrieval,
             retrieval_client,
             okf_client,

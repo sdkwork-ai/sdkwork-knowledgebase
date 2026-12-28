@@ -18,7 +18,7 @@ use sdkwork_knowledgebase_contract::provider_binding::{
     ListKnowledgeEngineProviderCredentialReferencesRequest,
     RevokeKnowledgeEngineProviderCredentialReferenceRequest,
     RotateKnowledgeEngineProviderCredentialReferenceRequest,
-    UpdateKnowledgeEngineProviderBindingRequest,
+    UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest,
 };
 
 #[tokio::test]
@@ -404,6 +404,139 @@ async fn provider_credential_lifecycle_is_paginated_versioned_and_revocation_fai
     ));
 }
 
+#[tokio::test]
+async fn provider_default_is_organization_owned_and_accepts_inherited_tenant_version() {
+    let Some(pool) = provider_test_pool(100_004, 7_004).await else {
+        eprintln!("skipping provider default postgres test: set SDKWORK_DATABASE_URL or DATABASE_URL to a postgres url");
+        return;
+    };
+    let tenant_scope = KnowledgeEngineProviderScope {
+        tenant_id: 100_004,
+        organization_id: 0,
+    };
+    let organization_scope = KnowledgeEngineProviderScope {
+        tenant_id: 100_004,
+        organization_id: 7_004,
+    };
+    clean_provider_scope(&pool, tenant_scope.tenant_id, 0).await;
+    clean_provider_scope(
+        &pool,
+        organization_scope.tenant_id,
+        organization_scope.organization_id,
+    )
+    .await;
+    let store = SqlxKnowledgeEngineProviderBindingStore::new(pool);
+    let tenant_credential = store
+        .create_credential_reference(
+            tenant_scope,
+            "tenant-admin",
+            CreateKnowledgeEngineProviderCredentialReferenceRequest {
+                implementation_id: "engine.knowledge.external.ragflow".to_string(),
+                display_name: "Tenant RAGFlow credential".to_string(),
+                reference_locator: "env://SDKWORK_KNOWLEDGEBASE_PROVIDER_SECRET_RAGFLOW_API_KEY"
+                    .to_string(),
+            },
+        )
+        .await
+        .expect("create tenant credential reference");
+
+    let inserted = store
+        .update_provider_default(
+            tenant_scope,
+            "tenant-admin",
+            UpdateKnowledgeEngineProviderDefaultRequest {
+                implementation_id: "engine.knowledge.external.ragflow".to_string(),
+                credential_reference_id: Some(tenant_credential.id),
+                clear_credential_reference: false,
+                expected_version: 0,
+            },
+        )
+        .await
+        .expect("insert tenant-global provider default");
+    assert_eq!(inserted.version, 0);
+    let updated_tenant = store
+        .update_provider_default(
+            tenant_scope,
+            "tenant-admin",
+            UpdateKnowledgeEngineProviderDefaultRequest {
+                implementation_id: "engine.knowledge.external.ragflow".to_string(),
+                credential_reference_id: None,
+                clear_credential_reference: false,
+                expected_version: 0,
+            },
+        )
+        .await
+        .expect("update tenant-global provider default");
+    assert_eq!(updated_tenant.version, 1);
+    assert_eq!(
+        updated_tenant.credential_reference_id,
+        Some(tenant_credential.id)
+    );
+
+    let inherited = store
+        .get_provider_default(organization_scope)
+        .await
+        .expect("organization lookup falls back to tenant-global row")
+        .expect("tenant-global fallback row");
+    assert_eq!(
+        inherited.implementation_id,
+        "engine.knowledge.external.ragflow"
+    );
+    assert_eq!(inherited.version, 1);
+    assert_eq!(inherited.credential_reference_id, None);
+    let organization_row = store
+        .update_provider_default(
+            organization_scope,
+            "organization-admin",
+            UpdateKnowledgeEngineProviderDefaultRequest {
+                implementation_id: "engine.knowledge.external.dify".to_string(),
+                credential_reference_id: None,
+                clear_credential_reference: true,
+                expected_version: updated_tenant.version,
+            },
+        )
+        .await
+        .expect("save organization default using inherited tenant version fence");
+    assert_eq!(organization_row.version, 0);
+    assert_eq!(
+        organization_row.implementation_id,
+        "engine.knowledge.external.dify"
+    );
+    assert_eq!(
+        store
+            .get_provider_default(organization_scope)
+            .await
+            .expect("organization row")
+            .expect("organization row present")
+            .implementation_id,
+        "engine.knowledge.external.dify"
+    );
+    assert_eq!(
+        store
+            .get_provider_default(tenant_scope)
+            .await
+            .expect("tenant row")
+            .expect("tenant row retained")
+            .implementation_id,
+        "engine.knowledge.external.ragflow"
+    );
+    assert!(matches!(
+        store
+            .update_provider_default(
+                organization_scope,
+                "organization-admin",
+                UpdateKnowledgeEngineProviderDefaultRequest {
+                    implementation_id: "engine.knowledge.external.ragflow".to_string(),
+                    credential_reference_id: None,
+                    clear_credential_reference: true,
+                    expected_version: updated_tenant.version,
+                },
+            )
+            .await,
+        Err(KnowledgeEngineProviderBindingStoreError::Conflict(_))
+    ));
+}
+
 async fn create_tested_binding(
     store: &SqlxKnowledgeEngineProviderBindingStore,
     scope: KnowledgeEngineProviderScope,
@@ -452,6 +585,7 @@ async fn create_tested_binding(
 
 async fn clean_provider_scope(pool: &sqlx::AnyPool, tenant_id: u64, organization_id: u64) {
     for statement in [
+        "DELETE FROM kb_provider_default WHERE tenant_id = $1 AND organization_id = $2",
         "DELETE FROM kb_provider_binding WHERE tenant_id = $1 AND organization_id = $2",
         "DELETE FROM kb_provider_credential_reference WHERE tenant_id = $1 AND organization_id = $2",
         "DELETE FROM kb_source WHERE tenant_id = $1 AND organization_id = $2",

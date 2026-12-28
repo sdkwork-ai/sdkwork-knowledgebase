@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.organization-global-fallback",
+  "authority": {
+    "spec": "../../../../sdkwork-specs/API_SPEC.md",
+    "section": "10.4.2"
+  },
+  "declarations": [
+    {
+      "domain": "base-data",
+      "readOnly": true,
+      "operations": [
+        "providerDefault.retrieve",
+        "spaces.create"
+      ],
+      "resources": [
+        "kb_provider_default"
+      ],
+      "sources": [
+        "src/provider_binding_store.rs"
+      ],
+      "fallbackRule": "Read-only single-row default knowledge Provider configuration fallback. For an organization login inside the verified tenant, the effective default is the organization's own active kb_provider_default row at organization_id = <resolved organization> when present; only when that organization tier has no applicable row is the verified tenant's active tenant-global kb_provider_default row at organization_id = 0 consulted as the single fallback tier. A TENANT login binds only organization_id = 0. The tenant_id predicate stays bound to the verified tenant. Credential references never use fallback and are not inherited; writes always target the caller's resolved organization row and never mutate the tenant-global row."
+    }
+  ]
+}

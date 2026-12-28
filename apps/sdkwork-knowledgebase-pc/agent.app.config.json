@@ -146,6 +146,25 @@
             "releaseStatus": "prelaunch-artifact-pending",
             "releaseBuildDeferred": true
           }
+        },
+        {
+          "id": "web-universal-standalone-browser-zip",
+          "name": "SDKWork Knowledgebase PC Standalone Web Bundle",
+          "sourceType": "BINARY_URL",
+          "packageFormat": "ZIP",
+          "platform": "WEB",
+          "url": "https://cdn.sdkwork.com/apps/sdkwork-knowledgebase-pc/DEV/0.1.0/web.zip",
+          "architecture": "universal",
+          "profileBinding": "fixed",
+          "deploymentProfile": "standalone",
+          "runtimeTarget": "browser",
+          "targetPlatform": "web",
+          "clientArchitecture": "pc-web",
+          "enabled": false,
+          "metadata": {
+            "releaseStatus": "prelaunch-artifact-pending",
+            "releaseBuildDeferred": true
+          }
         }
       ]
     }

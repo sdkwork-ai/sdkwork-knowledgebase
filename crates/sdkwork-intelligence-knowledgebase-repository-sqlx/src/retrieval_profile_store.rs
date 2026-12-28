@@ -62,6 +62,26 @@ impl PostgresKnowledgeRetrievalProfileStore {
         self
     }
 
+    /// Returns a clone bound to an explicit request organization lane, enabling
+    /// transaction-local PostgreSQL RLS for TENANT (`0`) or ORGANIZATION logins.
+    pub fn with_organization_lane(mut self, organization_id: u64) -> Self {
+        self.organization_id = organization_id;
+        self
+    }
+
+    async fn begin_organization_transaction(
+        &self,
+    ) -> Result<sqlx::Transaction<'_, sqlx::Any>, KnowledgeRetrievalProfileStoreError> {
+        let mut transaction = self.pool.begin().await.map_err(sqlx_error)?;
+        sqlx::query("SELECT set_config($1, $2, true)")
+            .bind(crate::db::POSTGRES_ORGANIZATION_SESSION_KEY)
+            .bind(self.organization_id.to_string())
+            .execute(&mut *transaction)
+            .await
+            .map_err(sqlx_error)?;
+        Ok(transaction)
+    }
+
     pub async fn create_profile(
         &self,
         request: KnowledgeRetrievalProfileRequest,
@@ -94,6 +114,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
                       context_budget_tokens, status
             "#,
         );
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
             .bind(id)
             .bind(Uuid::new_v4().to_string())
@@ -109,9 +130,10 @@ impl PostgresKnowledgeRetrievalProfileStore {
             .bind(now.clone())
             .bind(now)
             .bind(INITIAL_VERSION)
-            .fetch_one(&self.pool)
+            .fetch_one(&mut *transaction)
             .await
             .map_err(sqlx_error)?;
+        transaction.commit().await.map_err(sqlx_error)?;
 
         profile_from_row(&row)
     }
@@ -123,6 +145,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
         let tenant_id = to_i64("tenant_id", self.tenant_id)?;
         let organization_id = to_i64("organization_id", self.organization_id)?;
         let profile_id = to_i64("profile_id", profile_id)?;
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(
             r#"
             SELECT id, tenant_id, name, strategy, top_k, min_score, rerank_enabled,
@@ -136,7 +159,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
         .bind(organization_id)
         .bind(profile_id)
         .bind(ACTIVE_STATUS)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(sqlx_error)?
         .ok_or_else(|| {
@@ -144,6 +167,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
                 "missing retrieval profile: {profile_id}"
             ))
         })?;
+        transaction.commit().await.map_err(sqlx_error)?;
 
         profile_from_row(&row)
     }
@@ -173,6 +197,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
                       context_budget_tokens, status
             "#,
         );
+        let mut transaction = self.begin_organization_transaction().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(query.as_str()))
             .bind(request.name)
             .bind(request.strategy)
@@ -186,7 +211,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
             .bind(organization_id)
             .bind(profile_id)
             .bind(ACTIVE_STATUS)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(sqlx_error)?
             .ok_or_else(|| {
@@ -194,6 +219,7 @@ impl PostgresKnowledgeRetrievalProfileStore {
                     "missing retrieval profile: {profile_id}"
                 ))
             })?;
+        transaction.commit().await.map_err(sqlx_error)?;
 
         profile_from_row(&row)
     }

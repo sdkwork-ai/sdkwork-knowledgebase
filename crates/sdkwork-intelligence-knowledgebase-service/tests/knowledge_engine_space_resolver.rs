@@ -25,7 +25,7 @@ use sdkwork_intelligence_knowledgebase_service::ports::knowledge_okf_concept_sto
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_provider_binding_store::{
     KnowledgeEngineProviderBindingStore, KnowledgeEngineProviderBindingStoreError,
     KnowledgeEngineProviderScope, RecordKnowledgeEngineProviderTestResult,
-    ResolvedKnowledgeEngineProviderCredential,
+    ResolvedKnowledgeEngineProviderCredential, StoredKnowledgeEngineProviderDefault,
 };
 use sdkwork_intelligence_knowledgebase_service::ports::knowledge_provider_credential_resolver::{
     KnowledgeEngineProviderCredential, KnowledgeEngineProviderCredentialAccessContext,
@@ -351,11 +351,22 @@ impl KnowledgeSpaceStore for MockSpaceStore {
 #[derive(Default)]
 struct MockProviderBindingStore {
     active: HashMap<u64, KnowledgeEngineProviderBinding>,
+    provider_defaults: HashMap<u64, StoredKnowledgeEngineProviderDefault>,
     credential_lookup_count: Arc<AtomicUsize>,
 }
 
 #[async_trait]
 impl KnowledgeEngineProviderBindingStore for MockProviderBindingStore {
+    async fn get_provider_default(
+        &self,
+        scope: KnowledgeEngineProviderScope,
+    ) -> Result<
+        Option<StoredKnowledgeEngineProviderDefault>,
+        KnowledgeEngineProviderBindingStoreError,
+    > {
+        Ok(self.provider_defaults.get(&scope.organization_id).cloned())
+    }
+
     async fn create_credential_reference(
         &self,
         _scope: KnowledgeEngineProviderScope,
@@ -811,6 +822,7 @@ async fn execution_authorization_precedes_credential_lookup_and_provider_http() 
     let binding_store = Arc::new(MockProviderBindingStore {
         active: HashMap::from([(13, active_binding(5, 13, "dify"))]),
         credential_lookup_count: credential_lookup_count.clone(),
+        ..Default::default()
     });
     let credential_resolver = Arc::new(StaticCredentialResolver {
         resolve_count: credential_resolve_count.clone(),
@@ -908,6 +920,138 @@ async fn active_binding_health_probes_are_concurrent_and_bounded() {
         max_active <= 8,
         "health probe concurrency must stay bounded"
     );
+}
+
+#[tokio::test]
+async fn provider_default_falls_back_to_tenant_global_configuration_without_credentials() {
+    let registry = Arc::new(wrap_build_default_registry(KnowledgeEngineRuntimeDeps {
+        tenant_id: 1,
+        okf: okf_test_deps(Arc::new(MockOkfConceptStore), Arc::new(MockDriveStorage)),
+        rag_documents: Arc::new(MockDocumentStore),
+        retrieval_backend: Arc::new(MockRetrievalBackend),
+        retrieval_traces: Arc::new(MockRetrievalTraceStore),
+        rag_index_store: None,
+        rag_embedding_store: None,
+        rag_embedder: None,
+        external_engines: vec![
+            Arc::new(configured_dify_engine()),
+            Arc::new(configured_ragflow_engine()),
+        ],
+    }));
+    let tenant_default = StoredKnowledgeEngineProviderDefault {
+        implementation_id: "engine.knowledge.external.ragflow".to_string(),
+        credential_reference_id: Some(55),
+        updated_by: "tenant-admin".to_string(),
+        updated_at: "2026-12-28T00:00:00Z".to_string(),
+        version: 3,
+    };
+    let organization_default = StoredKnowledgeEngineProviderDefault {
+        implementation_id: "engine.knowledge.external.dify".to_string(),
+        credential_reference_id: Some(81),
+        updated_by: "org-admin".to_string(),
+        updated_at: "2026-12-28T01:00:00Z".to_string(),
+        version: 7,
+    };
+    let service = KnowledgeEngineProviderBindingService::new(
+        Arc::new(MockProviderBindingStore {
+            provider_defaults: HashMap::from([
+                (0, tenant_default.clone()),
+                (7, organization_default),
+            ]),
+            ..Default::default()
+        }),
+        registry,
+        credential_resolver(),
+    );
+    let mut context = execution_context(0);
+    context.permission_scope = vec![KNOWLEDGE_PLATFORM_MANAGE_PERMISSION.to_string()];
+
+    let organization_effective = service
+        .get_provider_default(&context)
+        .await
+        .expect("organization default");
+    assert_eq!(
+        organization_effective.implementation_id,
+        "engine.knowledge.external.dify"
+    );
+    assert_eq!(organization_effective.credential_reference_id, Some(81));
+    assert_eq!(organization_effective.version, 7);
+    assert!(organization_effective.configured);
+
+    let mut tenant_global_only_store = MockProviderBindingStore::default();
+    tenant_global_only_store
+        .provider_defaults
+        .insert(0, tenant_default.clone());
+    let fallback_service = KnowledgeEngineProviderBindingService::new(
+        Arc::new(tenant_global_only_store),
+        Arc::new(wrap_build_default_registry(KnowledgeEngineRuntimeDeps {
+            tenant_id: 1,
+            okf: okf_test_deps(Arc::new(MockOkfConceptStore), Arc::new(MockDriveStorage)),
+            rag_documents: Arc::new(MockDocumentStore),
+            retrieval_backend: Arc::new(MockRetrievalBackend),
+            retrieval_traces: Arc::new(MockRetrievalTraceStore),
+            rag_index_store: None,
+            rag_embedding_store: None,
+            rag_embedder: None,
+            external_engines: vec![
+                Arc::new(configured_dify_engine()),
+                Arc::new(configured_ragflow_engine()),
+            ],
+        })),
+        credential_resolver(),
+    );
+    let inherited = fallback_service
+        .get_provider_default(&context)
+        .await
+        .expect("tenant-global fallback default");
+    assert_eq!(
+        inherited.implementation_id,
+        "engine.knowledge.external.ragflow"
+    );
+    assert_eq!(
+        inherited.knowledge_mode,
+        KnowledgeAgentKnowledgeMode::External
+    );
+    assert_eq!(inherited.credential_reference_id, None);
+    assert_eq!(inherited.version, 3);
+    assert_eq!(inherited.updated_by.as_deref(), Some("tenant-admin"));
+    assert!(inherited.configured);
+
+    let mut tenant_context = execution_context(0);
+    tenant_context.organization_id = 0;
+    tenant_context.permission_scope = vec![KNOWLEDGE_PLATFORM_MANAGE_PERMISSION.to_string()];
+    let tenant_global = fallback_service
+        .get_provider_default(&tenant_context)
+        .await
+        .expect("tenant login reads tenant-global default");
+    assert_eq!(
+        tenant_global.implementation_id,
+        "engine.knowledge.external.ragflow"
+    );
+    assert_eq!(tenant_global.version, 3);
+
+    let empty_service = KnowledgeEngineProviderBindingService::new(
+        Arc::new(MockProviderBindingStore::default()),
+        Arc::new(wrap_build_default_registry(KnowledgeEngineRuntimeDeps {
+            tenant_id: 1,
+            okf: okf_test_deps(Arc::new(MockOkfConceptStore), Arc::new(MockDriveStorage)),
+            rag_documents: Arc::new(MockDocumentStore),
+            retrieval_backend: Arc::new(MockRetrievalBackend),
+            retrieval_traces: Arc::new(MockRetrievalTraceStore),
+            rag_index_store: None,
+            rag_embedding_store: None,
+            rag_embedder: None,
+            external_engines: vec![],
+        })),
+        credential_resolver(),
+    );
+    let built_in = empty_service
+        .get_provider_default(&context)
+        .await
+        .expect("built-in fallback default");
+    assert_eq!(built_in.implementation_id, KnowledgeEngineId::OKF_NATIVE);
+    assert_eq!(built_in.version, 0);
+    assert!(!built_in.configured);
 }
 
 fn external_space(space_id: u64) -> KnowledgeSpace {

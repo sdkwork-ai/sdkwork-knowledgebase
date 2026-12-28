@@ -133,6 +133,25 @@
             "releaseStatus": "prelaunch-artifact-pending",
             "releaseBuildDeferred": true
           }
+        },
+        {
+          "id": "h5-universal-cloud-browser-zip",
+          "name": "SDKWork Knowledgebase H5 Cloud Browser Bundle",
+          "sourceType": "BINARY_URL",
+          "packageFormat": "ZIP",
+          "platform": "H5",
+          "url": "https://cdn.sdkwork.com/apps/sdkwork-knowledgebase-h5/DEV/0.1.0/web.zip",
+          "architecture": "universal",
+          "profileBinding": "fixed",
+          "deploymentProfile": "cloud",
+          "runtimeTarget": "browser",
+          "targetPlatform": "h5",
+          "clientArchitecture": "h5",
+          "enabled": false,
+          "metadata": {
+            "releaseStatus": "prelaunch-artifact-pending",
+            "releaseBuildDeferred": true
+          }
         }
       ]
     }

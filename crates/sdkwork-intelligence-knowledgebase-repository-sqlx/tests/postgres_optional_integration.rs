@@ -643,6 +643,114 @@ async fn postgres_organization_lane_isolates_spaces_when_database_url_configured
 }
 
 #[tokio::test]
+async fn postgres_agent_profile_binding_uses_request_organization_lane_when_database_url_configured(
+) {
+    let Some(database_url) = optional_postgres_database_url() else {
+        eprintln!("skipping postgres agent organization lane test: set SDKWORK_DATABASE_URL or DATABASE_URL to a postgres URL");
+        return;
+    };
+
+    use sdkwork_intelligence_knowledgebase_repository_sqlx::PostgresKnowledgeAgentProfileStore;
+    use sdkwork_intelligence_knowledgebase_service::ports::knowledge_agent_profile_store::KnowledgeAgentProfileStore;
+    use sdkwork_knowledgebase_contract::rag::{
+        KnowledgeAgentBindingRequest, KnowledgeAgentProfileRequest, KnowledgeAgentStatus,
+    };
+
+    let tenant_id = 100_001;
+    let creator_id = 777_002;
+    let other_organization_id = 987_654_322;
+    // Pool sessions stay on the deployment lane (organization 1), exactly like
+    // production; the request lanes under test are TENANT (`0`) and a different
+    // enterprise organization.
+    let pool = connect_scoped_pool(&database_url, tenant_id, 1).await;
+    let space_store = PostgresKnowledgeSpaceStore::new(pool.clone(), tenant_id, 1);
+
+    for organization_id in [0_u64, other_organization_id] {
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let space = space_store
+            .create_space_scoped(
+                Some(organization_id),
+                CreateKnowledgeSpaceRecord {
+                    name: format!("agent-lane-space-{organization_id}-{suffix}"),
+                    description: None,
+                    okf_bundle_initialized: false,
+                    created_by: creator_id,
+                    scope: Default::default(),
+                    knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+                    category: Default::default(),
+                },
+            )
+            .await
+            .expect("create space in request organization lane");
+
+        let store = PostgresKnowledgeAgentProfileStore::new(pool.clone(), tenant_id, 1)
+            .with_organization_lane(organization_id);
+        let profile = store
+            .create_profile(KnowledgeAgentProfileRequest {
+                tenant_id,
+                created_by: Some(creator_id),
+                name: format!("agent-lane-profile-{organization_id}-{suffix}"),
+                description: None,
+                system_instruction: "Answer with citations.".to_string(),
+                model_provider_id: "provider.model.knowledgebase-contract".to_string(),
+                model_id: "contract".to_string(),
+                model_parameters: None,
+                retrieval_profile_id: None,
+                citation_policy: None,
+                memory_policy_ref: None,
+                tool_policy_ref: None,
+                answer_policy: None,
+                knowledge_mode: KnowledgeAgentKnowledgeMode::default(),
+                agent_implementation_id:
+                    sdkwork_knowledgebase_contract::default_agent_implementation_id(),
+                status: KnowledgeAgentStatus::Active,
+            })
+            .await
+            .expect("create profile in request organization lane");
+
+        let binding = store
+            .create_binding(KnowledgeAgentBindingRequest {
+                tenant_id,
+                profile_id: profile.profile_id,
+                space_id: space.id,
+                source_filter: None,
+                document_filter: None,
+                priority: 10,
+                top_k: None,
+                min_score: None,
+                enabled: true,
+            })
+            .await
+            .expect("create binding in the same organization lane as the space");
+        assert_eq!(binding.space_id, space.id);
+
+        let persisted_organization: i64 = sqlx::query_scalar(
+            "SELECT organization_id FROM kb_agent_knowledge_binding WHERE id = $1",
+        )
+        .bind(binding.binding_id as i64)
+        .fetch_one(&pool)
+        .await
+        .expect("read binding organization");
+        assert_eq!(
+            persisted_organization, organization_id as i64,
+            "binding row must persist in the request organization lane"
+        );
+
+        let deployment_store = PostgresKnowledgeAgentProfileStore::new(pool.clone(), tenant_id, 1);
+        assert!(
+            deployment_store
+                .retrieve_profile(profile.profile_id)
+                .await
+                .is_err(),
+            "deployment lane must not resolve another lane's profile"
+        );
+    }
+}
+
+#[tokio::test]
 async fn postgres_browser_projection_batches_document_status_when_database_url_configured() {
     let Some(database_url) = optional_postgres_database_url() else {
         eprintln!(
