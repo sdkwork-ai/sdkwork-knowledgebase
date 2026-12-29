@@ -47,13 +47,17 @@ where
 }
 
 /// Extracts the authenticated backend request context after extractor validation.
+///
+/// The verified credential resolves the request organization lane (TENANT =
+/// `0`, ORGANIZATION = its positive organization id). Deployment runtime
+/// organization is never compared with the request scope here; data stores are
+/// bound to the verified lane by the request-scoped API.
 pub fn require_backend_context(
     state: &BackendState,
     context: RequiredBackendContext,
 ) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
     let context = context.0;
     ensure_runtime_tenant(state, &context)?;
-    ensure_runtime_organization(state, &context)?;
     ensure_knowledge_admin_permission(&context)?;
     Ok(context)
 }
@@ -67,6 +71,28 @@ pub fn require_backend_mutation_context(
     require_backend_context(state, context)
 }
 
+/// Extracts context for deployment-organization-bound background migration
+/// administration. The Provider migration worker runs in the deployment
+/// runtime organization, so cross-organization migration operations stay
+/// intentionally rejected with `40304`.
+pub fn require_backend_migration_context(
+    state: &BackendState,
+    context: RequiredBackendContext,
+) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
+    let context = require_backend_context(state, context)?;
+    ensure_runtime_organization(state, &context)?;
+    Ok(context)
+}
+
+/// Extracts context for a deployment-organization-bound migration mutation.
+pub fn require_backend_migration_mutation_context(
+    state: &BackendState,
+    context: RequiredBackendContext,
+    _operation: &str,
+) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
+    require_backend_migration_context(state, context)
+}
+
 /// Extracts context for Provider administration operations whose data lane is
 /// resolved from the verified credential organization instead of the
 /// deployment-owned runtime organization.
@@ -74,18 +100,14 @@ pub fn require_backend_mutation_context(
 /// The tenant must still match the configured runtime tenant and the caller
 /// must hold `knowledge.platform.manage`. The organization is intentionally
 /// not compared with the runtime organization: each organization owns its own
-/// Provider default, credential references, bindings and migrations, and an
-/// organization login with no Provider default reads the verified tenant's
-/// tenant-global (`organization_id = 0`) configuration as a declared read-only
-/// fallback.
+/// Provider default, credential references and bindings, and an organization
+/// login with no Provider default reads the verified tenant's tenant-global
+/// (`organization_id = 0`) configuration as a declared read-only fallback.
 pub fn require_backend_provider_context(
     state: &BackendState,
     context: RequiredBackendContext,
 ) -> Result<KnowledgeBackendRequestContext, BackendApiProblem> {
-    let context = context.0;
-    ensure_runtime_tenant(state, &context)?;
-    ensure_knowledge_admin_permission(&context)?;
-    Ok(context)
+    require_backend_context(state, context)
 }
 
 /// Extracts and validates context for the organization-scoped space read
@@ -148,10 +170,10 @@ pub fn ensure_runtime_organization(
 ) -> Result<(), BackendApiProblem> {
     let runtime_org = state.runtime_organization_id;
     let context_org = context.organization_id.unwrap_or(0);
-    // Tenant-level (personal) sessions (organization_id absent/zero) are the default
-    // first-party context and MUST NOT be rejected for lacking organization login
-    // scope. Only a session that actively claims an organization context must match
-    // the configured runtime organization.
+    // Only deployment-organization-bound administration (the background
+    // Provider migration worker) uses this guard. Ordinary backend routes
+    // resolve the request data lane from the verified credential organization
+    // instead of comparing it with the deployment runtime organization.
     if context_org != 0 && context_org != runtime_org {
         return Err(BackendApiProblem::new(
             StatusCode::FORBIDDEN,

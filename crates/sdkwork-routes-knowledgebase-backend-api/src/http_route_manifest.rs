@@ -318,6 +318,24 @@ const HTTP_ROUTES: &[HttpRoute] = &[
         "spaces.members.list",
     ),
     HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/knowledge/spaces/{spaceId}",
+        "knowledge",
+        "spaces.retrieve",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/knowledge/spaces/{spaceId}/browser",
+        "knowledge",
+        "spaces.browser.list",
+    ),
+    HttpRoute::dual_token(
+        HttpMethod::Get,
+        "/backend/v3/api/knowledge/documents/{documentId}/content",
+        "knowledge",
+        "documents.content.list",
+    ),
+    HttpRoute::dual_token(
         HttpMethod::Post,
         "/backend/v3/api/knowledge/compliance/audit_events/export",
         "knowledge",

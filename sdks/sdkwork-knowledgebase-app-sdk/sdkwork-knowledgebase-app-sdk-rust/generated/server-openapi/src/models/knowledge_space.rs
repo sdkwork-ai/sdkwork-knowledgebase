@@ -6,10 +6,19 @@ pub struct KnowledgeSpace {
 
     pub uuid: String,
 
+    /// Creating actor id as a decimal string; "0" marks a row created without a recorded authenticated actor.
+    #[serde(rename = "createdBy")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+
     pub name: String,
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+
+    /// Short knowledge-base avatar/icon glyph chosen by the creator. Never a data URL or media path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 
     #[serde(rename = "driveSpaceId")]
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::api::paths::backend_path;
 use crate::api::paths::append_query_string;
 use crate::http::{SdkworkError, SdkworkHttpClient};
-use crate::models::{AnonymizeKnowledgeAuditSubjectRequest, AnonymizeKnowledgeAuditSubjectResult, CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeEngineProviderBindingRequest, CreateKnowledgeEngineProviderCredentialReferenceRequest, CreateKnowledgeEngineProviderMigrationOperationRequest, CreateKnowledgeSourceRequest, CreateKnowledgeSpaceRequest, ExportKnowledgeAuditEventsRequest, GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeAuditEventExport, KnowledgeAuditLegalHoldItem, KnowledgeAuditLegalHoldReleaseCommand, KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderCatalog, KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialReferencePage, KnowledgeEngineProviderDefault, KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationOperationPage, KnowledgeIndex, KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeSource, KnowledgeSpace, KnowledgeTenantStatus, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfBundleIndexRebuildRequest, OkfCandidateReviewRequest, OkfCompileJobRequest, OkfConceptPublishRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest, ProviderBindingVersionCommandRequest, ProviderMigrationVersionCommandRequest, RevokeKnowledgeEngineProviderCredentialReferenceRequest, RotateKnowledgeEngineProviderCredentialReferenceRequest, SdkWorkCommandData, UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest};
+use crate::models::{AnonymizeKnowledgeAuditSubjectRequest, AnonymizeKnowledgeAuditSubjectResult, CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeEngineProviderBindingRequest, CreateKnowledgeEngineProviderCredentialReferenceRequest, CreateKnowledgeEngineProviderMigrationOperationRequest, CreateKnowledgeSourceRequest, CreateKnowledgeSpaceRequest, ExportKnowledgeAuditEventsRequest, GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeAuditEventExport, KnowledgeAuditLegalHoldItem, KnowledgeAuditLegalHoldReleaseCommand, KnowledgeBrowserListData, KnowledgeDocumentContent, KnowledgeEngineProviderBinding, KnowledgeEngineProviderBindingPage, KnowledgeEngineProviderCatalog, KnowledgeEngineProviderCredentialReference, KnowledgeEngineProviderCredentialReferencePage, KnowledgeEngineProviderDefault, KnowledgeEngineProviderMigrationOperation, KnowledgeEngineProviderMigrationOperationPage, KnowledgeIndex, KnowledgeIndexRequest, KnowledgeOkfBundleFile, KnowledgeOkfProfileRequest, KnowledgeProviderHealth, KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace, KnowledgeSource, KnowledgeSpace, KnowledgeTenantStatus, OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfBundleIndexRebuildRequest, OkfCandidateReviewRequest, OkfCompileJobRequest, OkfConceptPublishRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest, ProviderBindingVersionCommandRequest, ProviderMigrationVersionCommandRequest, RevokeKnowledgeEngineProviderCredentialReferenceRequest, RotateKnowledgeEngineProviderCredentialReferenceRequest, SdkWorkCommandData, UpdateKnowledgeEngineProviderBindingRequest, UpdateKnowledgeEngineProviderDefaultRequest};
 
 #[derive(Clone)]
 pub struct KnowledgeApi {
@@ -398,6 +398,30 @@ impl KnowledgeApi {
     /// Retrieve registered knowledge Provider implementations
     pub async fn provider_catalog_retrieve(&self) -> Result<KnowledgeEngineProviderCatalog, SdkworkError> {
         let path = backend_path(&"/knowledge/provider_catalog".to_string());
+        self.client.get(&path, None, None).await
+    }
+
+    /// Retrieve a knowledge space
+    pub async fn spaces_retrieve(&self, space_id: &str) -> Result<KnowledgeSpace, SdkworkError> {
+        let path = backend_path(&format!("/knowledge/spaces/{}", serialize_path_parameter(space_id, PathParameterSpec::new("spaceId", "simple", false))));
+        self.client.get(&path, None, None).await
+    }
+
+    /// List knowledge browser view
+    pub async fn spaces_browser_list(&self, space_id: &str, view: &str, parent_id: Option<&str>, cursor: Option<&str>, page_size: Option<i64>) -> Result<KnowledgeBrowserListData, SdkworkError> {
+        let query = build_query_string(&[
+            QueryParameterSpec::new("view", view, "form", true, false, None),
+            QueryParameterSpec::new("parent_id", parent_id, "form", true, false, None),
+            QueryParameterSpec::new("cursor", cursor, "form", true, false, None),
+            QueryParameterSpec::new("page_size", page_size, "form", true, false, None),
+        ]);
+        let path = append_query_string(backend_path(&format!("/knowledge/spaces/{}/browser", serialize_path_parameter(space_id, PathParameterSpec::new("spaceId", "simple", false)))), &query);
+        self.client.get(&path, None, None).await
+    }
+
+    /// Retrieve authoritative knowledge document content
+    pub async fn documents_content_list(&self, document_id: &str) -> Result<KnowledgeDocumentContent, SdkworkError> {
+        let path = backend_path(&format!("/knowledge/documents/{}/content", serialize_path_parameter(document_id, PathParameterSpec::new("documentId", "simple", false))));
         self.client.get(&path, None, None).await
     }
 

@@ -9,11 +9,10 @@
     "protocol": "http",
     "packageName": "@sdkwork/knowledgebase-sdk"
   },
-  "changeFingerprint": "dc68bb0fa3b792f26eb40b0ed73c277d6e9ed695fe41bd792a07fae4b7796472",
+  "changeFingerprint": "ecd99818dfe1f542a65c997a499c18ab63e4c08a0d40571a216da42d299497b8",
   "changes": {
     "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [
-      "src/types/knowledge-space-category.ts",
       "src/types/knowledge-space.ts"
     ],
     "unchangedGeneratedFiles": [
@@ -79,6 +78,7 @@
       "src/types/knowledge-retrieval-request.ts",
       "src/types/knowledge-retrieval-result.ts",
       "src/types/knowledge-retrieval-trace.ts",
+      "src/types/knowledge-space-category.ts",
       "src/types/knowledge-space-provider-selection.ts",
       "src/types/knowledge-space-scope.ts",
       "src/types/knowledge-space-status.ts",
@@ -114,7 +114,6 @@
       {
         "area": "models",
         "paths": [
-          "src/types/knowledge-space-category.ts",
           "src/types/knowledge-space.ts"
         ]
       }

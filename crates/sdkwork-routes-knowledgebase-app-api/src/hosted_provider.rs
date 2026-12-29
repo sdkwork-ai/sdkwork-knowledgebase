@@ -284,6 +284,7 @@ impl HostedProviderService {
                     knowledge_mode: Some(knowledge_mode),
                     scope: None,
                     category: None,
+                    icon: None,
                 },
                 Some(organization_id),
             )

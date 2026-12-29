@@ -18,7 +18,13 @@ use crate::permission::{
 /// enterprise's spaces and members, scoped server-side to the caller's
 /// organization lane. Every other backend operation keeps the platform
 /// `knowledge.platform.manage` requirement.
-const KNOWLEDGE_SPACE_READ_OPERATIONS: &[&str] = &["spaces.list", "spaces.members.list"];
+const KNOWLEDGE_SPACE_READ_OPERATIONS: &[&str] = &[
+    "spaces.list",
+    "spaces.retrieve",
+    "spaces.members.list",
+    "spaces.browser.list",
+    "documents.content.list",
+];
 
 /// Operations served by the organization-scoped write tier: enterprise
 /// administrators holding `knowledge.spaces.write` may create spaces in

@@ -52,6 +52,29 @@ fn is_space_creator(space: &KnowledgeSpace, actor_id: &str) -> bool {
     space.created_by != 0 && space.created_by.to_string() == actor_id.trim()
 }
 
+/// Normalizes the short knowledge-base avatar glyph. The value is an
+/// icon/emoji token, never a browser Data URL or media path, matching the
+/// Knowledgebase media boundary documented in `TECH_ARCHITECTURE.md`.
+fn normalize_space_icon(value: Option<&str>) -> Result<Option<String>, KnowledgeSpaceServiceError> {
+    let Some(raw) = value else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.chars().count() > 64
+        || trimmed.starts_with("data:")
+        || trimmed.contains("://")
+        || trimmed.starts_with('/')
+    {
+        return Err(KnowledgeSpaceServiceError::InvalidRequest(
+            "icon must be a short icon/emoji token, not a media URL or data URL".to_string(),
+        ));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
 pub struct KnowledgeSpaceService<'a> {
     store: &'a dyn KnowledgeSpaceStore,
     okf_bundle_initializer: &'a OkfBundleInitializerService<'a>,
@@ -151,6 +174,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                 "name is required".to_string(),
             ));
         }
+        let icon = normalize_space_icon(request.icon.as_deref())?;
 
         let owner_subject_id =
             if request.scope == sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Team {
@@ -204,6 +228,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                         sdkwork_knowledgebase_contract::space_category::DEFAULT_SPACE_CATEGORY_CODE
                             .to_string()
                     }),
+                    icon,
                 },
                 self.organization_id,
             )
@@ -292,6 +317,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                 .map_err(|error| KnowledgeSpaceServiceError::InvalidRequest(error.to_string()))?;
             request.category = Some(normalized);
         }
+        let icon = normalize_space_icon(request.icon.as_deref())?;
         self.get_space_with_role_check(space_id, tenant_id, actor_id, KnowledgeAccessRole::Owner)
             .await?;
 
@@ -309,9 +335,11 @@ impl<'a> KnowledgeSpaceService<'a> {
             && request.description.is_none()
             && request.scope.is_none()
             && request.category.is_none()
+            && icon.is_none()
         {
             return Err(KnowledgeSpaceServiceError::InvalidRequest(
-                "at least one of name, description, scope, or category is required".to_string(),
+                "at least one of name, description, scope, category, or icon is required"
+                    .to_string(),
             ));
         }
 
@@ -324,6 +352,7 @@ impl<'a> KnowledgeSpaceService<'a> {
                     knowledge_mode: None,
                     scope: request.scope,
                     category: request.category,
+                    icon,
                 },
                 self.organization_id,
             )

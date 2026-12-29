@@ -34,6 +34,19 @@ where
         .map_err(BackendApiProblem::from)
 }
 
+pub(crate) fn ok_browser_list_json(
+    result: BackendApiResult<sdkwork_knowledgebase_contract::KnowledgeBrowserListData>,
+) -> Result<Response, BackendApiProblem> {
+    result
+        .map(|value| {
+            sdkwork_knowledgebase_observability::request_correlation::success_browser_list_json_response(
+                StatusCode::OK,
+                value,
+            )
+        })
+        .map_err(BackendApiProblem::from)
+}
+
 pub(crate) fn created_json<T>(result: BackendApiResult<T>) -> Result<Response, BackendApiProblem>
 where
     T: Serialize,

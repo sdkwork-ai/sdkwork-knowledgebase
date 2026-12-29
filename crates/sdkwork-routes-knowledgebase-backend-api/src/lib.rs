@@ -24,7 +24,8 @@ mod web_policy_bootstrap;
 mod web_rate_limit_store;
 
 pub use auth::{
-    ensure_runtime_tenant, require_backend_context, require_backend_mutation_context,
+    ensure_runtime_tenant, require_backend_context, require_backend_migration_context,
+    require_backend_migration_mutation_context, require_backend_mutation_context,
     require_backend_provider_context, require_backend_read_context,
 };
 pub use error::{BackendApiError, BackendApiProblem, BackendApiResult};

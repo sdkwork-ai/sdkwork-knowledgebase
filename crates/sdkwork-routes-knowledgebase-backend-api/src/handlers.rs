@@ -16,23 +16,26 @@ use sdkwork_knowledgebase_contract::provider_binding::{
 use sdkwork_knowledgebase_contract::{
     AnonymizeKnowledgeAuditSubjectRequest, CreateKnowledgeAuditLegalHoldRequest,
     CreateKnowledgeSourceRequest, CreateKnowledgeSpaceRequest, ExportKnowledgeAuditEventsRequest,
-    KnowledgeIndexRequest, KnowledgeOkfProfileRequest, KnowledgeRetrievalProfileRequest,
-    KnowledgeSpaceScope, OkfBundleExportRequest, OkfBundleImportRequest, OkfCandidateReviewRequest,
-    OkfCompileJobRequest, OkfConceptPublishRequest, OkfIndexRebuildRequest, OkfLogEntry,
-    OkfQualityRunRequest,
+    KnowledgeBrowserView, KnowledgeIndexRequest, KnowledgeOkfProfileRequest,
+    KnowledgeRetrievalProfileRequest, KnowledgeSpaceScope, OkfBundleExportRequest,
+    OkfBundleImportRequest, OkfCandidateReviewRequest, OkfCompileJobRequest,
+    OkfConceptPublishRequest, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRunRequest,
 };
 use sdkwork_utils_rust::SdkWorkCommandData;
 use serde::Deserialize;
 
 use crate::{
     auth::{
-        require_backend_context, require_backend_mutation_context,
+        require_backend_context, require_backend_migration_context,
+        require_backend_migration_mutation_context, require_backend_mutation_context,
         require_backend_provider_context, require_backend_read_context,
         require_backend_space_write_context, RequiredBackendContext,
     },
     error::{BackendApiProblem, BackendApiResult},
     ports::KnowledgeBackendRequestContext,
-    response::{command_json, created_json, ok_json, ok_list_json},
+    response::{
+        command_json, created_json, ok_browser_list_json, ok_json, ok_list_json,
+    },
     routes::BackendState,
 };
 
@@ -43,6 +46,7 @@ macro_rules! backend_handler {
             context: RequiredBackendContext,
         ) -> Result<Response, BackendApiProblem> {
             let context = require_backend_context(&state, context)?;
+            let state = state.for_organization(context.organization_id.unwrap_or(0))?;
             $body(state, context).await
         }
     };
@@ -74,6 +78,7 @@ pub(crate) async fn create_audit_legal_hold(
 ) -> Result<Response, BackendApiProblem> {
     let context =
         require_backend_mutation_context(&state, context, "compliance.auditLegalHolds.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let created_by = backend_audit_operator_id(&context)?.to_string();
     let result = state.api.create_audit_legal_hold(request, created_by).await;
     created_json(
@@ -86,7 +91,8 @@ pub(crate) async fn list_audit_legal_holds(
     context: RequiredBackendContext,
     Query(query): Query<AuditLegalHoldListQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let cursor = parse_cursor(query.cursor.as_deref())?;
     ok_list_json(
         state
@@ -106,6 +112,7 @@ pub(crate) async fn release_audit_legal_hold(
         context,
         "compliance.auditLegalHolds.release.create",
     )?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let released_by = backend_audit_operator_id(&context)?.to_string();
     let result = state
         .api
@@ -228,7 +235,8 @@ pub(crate) async fn list_sources(
     context: RequiredBackendContext,
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let cursor = parse_cursor(query.cursor.as_deref())?;
     ok_list_json(
         state
@@ -244,6 +252,7 @@ pub(crate) async fn create_source(
     Json(request): Json<CreateKnowledgeSourceRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "sources.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_source(request).await;
     created_json(audit_backend_mutation(&context, "sources.create", result).await?)
 }
@@ -254,6 +263,7 @@ pub(crate) async fn create_okf_compile_job(
     Json(request): Json<OkfCompileJobRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.compileJobs.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_compile_job(request).await;
     created_json(audit_backend_mutation(&context, "okf.compileJobs.create", result).await?)
 }
@@ -263,7 +273,8 @@ pub(crate) async fn list_okf_candidates(
     context: RequiredBackendContext,
     Query(query): Query<ListOkfCandidatesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let cursor = parse_cursor(query.cursor.as_deref())?;
     ok_list_json(
         state
@@ -284,6 +295,7 @@ pub(crate) async fn approve_okf_candidate(
     Json(request): Json<OkfCandidateReviewRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.candidates.approve")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.approve_okf_candidate(candidate_id, request).await;
     command_json(
         audit_backend_mutation(&context, "okf.candidates.approve", result)
@@ -299,6 +311,7 @@ pub(crate) async fn reject_okf_candidate(
     Json(request): Json<OkfCandidateReviewRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.candidates.reject")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.reject_okf_candidate(candidate_id, request).await;
     command_json(
         audit_backend_mutation(&context, "okf.candidates.reject", result)
@@ -314,6 +327,7 @@ pub(crate) async fn publish_okf_concept(
     Json(request): Json<OkfConceptPublishRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.concepts.publish")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.publish_okf_concept(concept_id, request).await;
     command_json(
         audit_backend_mutation(&context, "okf.concepts.publish", result)
@@ -328,6 +342,7 @@ pub(crate) async fn create_okf_profile(
     Json(request): Json<KnowledgeOkfProfileRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.profile.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_profile(request).await;
     created_json(audit_backend_mutation(&context, "okf.profile.create", result).await?)
 }
@@ -339,6 +354,7 @@ pub(crate) async fn update_okf_profile(
     Json(request): Json<KnowledgeOkfProfileRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.profile.update")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.update_okf_profile(profile_id, request).await;
     ok_json(audit_backend_mutation(&context, "okf.profile.update", result).await?)
 }
@@ -349,6 +365,7 @@ pub(crate) async fn rebuild_okf_index(
     Json(request): Json<OkfIndexRebuildRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.bundle.index.rebuild")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.rebuild_okf_index(request).await;
     command_json(
         audit_backend_mutation(&context, "okf.bundle.index.rebuild", result)
@@ -363,6 +380,7 @@ pub(crate) async fn create_okf_log_entry(
     Json(request): Json<OkfLogEntry>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.log.entries.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_log_entry(request).await;
     created_json(audit_backend_mutation(&context, "okf.log.entries.create", result).await?)
 }
@@ -373,6 +391,7 @@ pub(crate) async fn create_okf_export(
     Json(request): Json<OkfBundleExportRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.bundle.export.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_export(request).await;
     created_json(audit_backend_mutation(&context, "okf.bundle.export.create", result).await?)
 }
@@ -383,6 +402,7 @@ pub(crate) async fn create_okf_import(
     Json(request): Json<OkfBundleImportRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.bundle.import.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_import(request).await;
     created_json(audit_backend_mutation(&context, "okf.bundle.import.create", result).await?)
 }
@@ -392,7 +412,8 @@ pub(crate) async fn retrieve_okf_export(
     context: RequiredBackendContext,
     Path(export_id): Path<u64>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_okf_export(export_id).await)
 }
 
@@ -401,7 +422,8 @@ pub(crate) async fn list_okf_bundle_files(
     context: RequiredBackendContext,
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let cursor = parse_cursor(query.cursor.as_deref())?;
     ok_list_json(
         state
@@ -417,6 +439,7 @@ pub(crate) async fn create_okf_lint_run(
     Json(request): Json<OkfQualityRunRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.lintRuns.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_lint_run(request).await;
     created_json(audit_backend_mutation(&context, "okf.lintRuns.create", result).await?)
 }
@@ -427,6 +450,7 @@ pub(crate) async fn create_okf_eval_run(
     Json(request): Json<OkfQualityRunRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "okf.evalRuns.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_okf_eval_run(request).await;
     created_json(audit_backend_mutation(&context, "okf.evalRuns.create", result).await?)
 }
@@ -436,7 +460,8 @@ pub(crate) async fn list_indexes(
     context: RequiredBackendContext,
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let cursor = parse_cursor(query.cursor.as_deref())?;
     ok_list_json(
         state
@@ -452,6 +477,7 @@ pub(crate) async fn create_index(
     Json(request): Json<KnowledgeIndexRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "indexes.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state
         .api
         .create_index(request.with_tenant_id(context.tenant_id))
@@ -464,7 +490,8 @@ pub(crate) async fn retrieve_index(
     context: RequiredBackendContext,
     Path(index_id): Path<u64>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_index(index_id).await)
 }
 
@@ -475,6 +502,7 @@ pub(crate) async fn rebuild_index(
     Json(request): Json<OkfIndexRebuildRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "indexes.rebuild")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.rebuild_index(index_id, request).await;
     command_json(
         audit_backend_mutation(&context, "indexes.rebuild", result)
@@ -489,6 +517,7 @@ pub(crate) async fn create_retrieval_profile(
     Json(request): Json<KnowledgeRetrievalProfileRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "retrievalProfiles.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state
         .api
         .create_retrieval_profile(request.with_tenant_id(context.tenant_id))
@@ -501,7 +530,8 @@ pub(crate) async fn retrieve_retrieval_profile(
     context: RequiredBackendContext,
     Path(profile_id): Path<u64>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_retrieval_profile(profile_id).await)
 }
 
@@ -512,6 +542,7 @@ pub(crate) async fn update_retrieval_profile(
     Json(request): Json<KnowledgeRetrievalProfileRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_mutation_context(&state, context, "retrievalProfiles.update")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state
         .api
         .update_retrieval_profile(profile_id, request.with_tenant_id(context.tenant_id))
@@ -524,7 +555,8 @@ pub(crate) async fn list_retrieval_traces(
     context: RequiredBackendContext,
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let cursor = parse_cursor(query.cursor.as_deref())?;
     ok_list_json(
         state
@@ -539,7 +571,8 @@ pub(crate) async fn retrieve_retrieval_trace(
     context: RequiredBackendContext,
     Path(trace_id): Path<u64>,
 ) -> Result<Response, BackendApiProblem> {
-    require_backend_context(&state, context)?;
+    let context = require_backend_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_retrieval_trace(trace_id).await)
 }
 
@@ -548,6 +581,7 @@ pub(crate) async fn retrieve_provider_health(
     context: RequiredBackendContext,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_provider_health(&context).await)
 }
 
@@ -556,6 +590,7 @@ pub(crate) async fn retrieve_provider_default(
     context: RequiredBackendContext,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_provider_default(&context).await)
 }
 
@@ -564,6 +599,7 @@ pub(crate) async fn retrieve_provider_catalog(
     context: RequiredBackendContext,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(state.api.retrieve_provider_catalog(&context).await)
 }
 
@@ -573,6 +609,7 @@ pub(crate) async fn update_provider_default(
     Json(request): Json<UpdateKnowledgeEngineProviderDefaultRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let expected_version = request.expected_version;
     let result = state.api.update_provider_default(&context, request).await;
     ok_json(
@@ -636,6 +673,7 @@ pub(crate) async fn create_provider_credential_reference(
     Json(request): Json<CreateKnowledgeEngineProviderCredentialReferenceRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state
         .api
         .create_provider_credential_reference(&context, request)
@@ -666,6 +704,7 @@ pub(crate) async fn list_provider_credential_references(
     Query(query): Query<ListProviderCredentialReferencesQuery>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_list_json(
         state
             .api
@@ -686,6 +725,7 @@ pub(crate) async fn retrieve_provider_credential_reference(
     Path(credential_reference_id): Path<u64>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(
         state
             .api
@@ -701,6 +741,7 @@ pub(crate) async fn rotate_provider_credential_reference(
     Json(request): Json<RotateKnowledgeEngineProviderCredentialReferenceRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -733,6 +774,7 @@ pub(crate) async fn revoke_provider_credential_reference(
     Json(request): Json<RevokeKnowledgeEngineProviderCredentialReferenceRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -765,6 +807,7 @@ pub(crate) async fn list_provider_bindings(
     Query(query): Query<ListProviderBindingsQuery>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_list_json(
         state
             .api
@@ -786,6 +829,7 @@ pub(crate) async fn create_provider_binding(
     Json(request): Json<CreateProviderBindingBody>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state
         .api
         .create_provider_binding(
@@ -825,6 +869,7 @@ pub(crate) async fn retrieve_provider_binding(
     Path((space_id, binding_id)): Path<(u64, u64)>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_json(
         state
             .api
@@ -840,6 +885,7 @@ pub(crate) async fn update_provider_binding(
     Json(request): Json<UpdateKnowledgeEngineProviderBindingRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_provider_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -874,6 +920,7 @@ macro_rules! provider_binding_command_handler {
             Json(request): Json<ProviderBindingVersionCommandRequest>,
         ) -> Result<Response, BackendApiProblem> {
             let context = require_backend_provider_context(&state, context)?;
+            let state = state.for_organization(context.organization_id.unwrap_or(0))?;
             let expected_version = request.expected_version;
             let result = state
                 .api
@@ -908,7 +955,7 @@ pub(crate) async fn list_provider_migrations(
     Path(space_id): Path<u64>,
     Query(query): Query<ListProviderMigrationsQuery>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_migration_context(&state, context)?;
     ok_list_json(
         state
             .api
@@ -929,8 +976,11 @@ pub(crate) async fn create_provider_migration(
     Path(space_id): Path<u64>,
     Json(request): Json<CreateKnowledgeEngineProviderMigrationOperationRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "spaces.providerMigrations.create")?;
+    let context = require_backend_migration_mutation_context(
+        &state,
+        context,
+        "spaces.providerMigrations.create",
+    )?;
     let result = state
         .api
         .create_provider_migration(&context, space_id, request)
@@ -960,7 +1010,7 @@ pub(crate) async fn retrieve_provider_migration(
     context: RequiredBackendContext,
     Path((space_id, migration_operation_id)): Path<(u64, u64)>,
 ) -> Result<Response, BackendApiProblem> {
-    let context = require_backend_context(&state, context)?;
+    let context = require_backend_migration_context(&state, context)?;
     ok_json(
         state
             .api
@@ -975,8 +1025,11 @@ pub(crate) async fn rollback_provider_migration(
     Path((space_id, migration_operation_id)): Path<(u64, u64)>,
     Json(request): Json<ProviderMigrationVersionCommandRequest>,
 ) -> Result<Response, BackendApiProblem> {
-    let context =
-        require_backend_mutation_context(&state, context, "spaces.providerMigrations.rollback")?;
+    let context = require_backend_migration_mutation_context(
+        &state,
+        context,
+        "spaces.providerMigrations.rollback",
+    )?;
     let expected_version = request.expected_version;
     let result = state
         .api
@@ -1052,12 +1105,83 @@ pub(crate) struct ListSpacesQuery {
     pub scope: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ListSpaceBrowserQuery {
+    pub view: String,
+    pub parent_id: Option<String>,
+    pub cursor: Option<String>,
+    #[serde(rename = "page_size")]
+    pub page_size: Option<u32>,
+}
+
+pub(crate) async fn retrieve_space(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+    Path(space_id): Path<u64>,
+) -> Result<Response, BackendApiProblem> {
+    let context = require_backend_read_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
+    ok_json(state.api.retrieve_space(&context, space_id).await)
+}
+
+pub(crate) async fn list_space_browser(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+    Path(space_id): Path<u64>,
+    Query(query): Query<ListSpaceBrowserQuery>,
+) -> Result<Response, BackendApiProblem> {
+    let context = require_backend_read_context(&state, context)?;
+    let view = match query.view.as_str() {
+        "files" => KnowledgeBrowserView::Files,
+        "okf_bundle" => KnowledgeBrowserView::OkfBundle,
+        "outputs" => KnowledgeBrowserView::Outputs,
+        _ => {
+            return Err(BackendApiProblem::from(crate::error::BackendApiError::new(
+                axum::http::StatusCode::BAD_REQUEST,
+                "invalid_parameter",
+                "view must be one of files, okf_bundle, outputs",
+            )))
+        }
+    };
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
+    ok_browser_list_json(
+        state
+            .api
+            .list_space_browser(
+                &context,
+                space_id,
+                view,
+                query.parent_id,
+                query.cursor,
+                query.page_size,
+            )
+            .await,
+    )
+}
+
+pub(crate) async fn retrieve_document_content(
+    State(state): State<BackendState>,
+    context: RequiredBackendContext,
+    Path(document_id): Path<u64>,
+) -> Result<Response, BackendApiProblem> {
+    let context = require_backend_read_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
+    ok_json(
+        state
+            .api
+            .retrieve_document_content(&context, document_id)
+            .await,
+    )
+}
+
 pub(crate) async fn list_spaces(
     State(state): State<BackendState>,
     context: RequiredBackendContext,
     Query(query): Query<ListSpacesQuery>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_read_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let scope = match query.scope.as_deref() {
         None => None,
         Some(value) => Some(KnowledgeSpaceScope::parse(value).ok_or_else(|| {
@@ -1082,6 +1206,7 @@ pub(crate) async fn create_space(
     Json(request): Json<CreateKnowledgeSpaceRequest>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_space_write_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.create_space(&context, request).await;
     created_json(audit_backend_mutation(&context, "spaces.create", result).await?)
 }
@@ -1093,6 +1218,7 @@ pub(crate) async fn list_space_members(
     Query(query): Query<ListSpaceMembersQuery>,
 ) -> Result<Response, BackendApiProblem> {
     let context = require_backend_read_context(&state, context)?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     ok_list_json(
         state
             .api
@@ -1108,6 +1234,7 @@ pub(crate) async fn export_audit_events(
 ) -> Result<Response, BackendApiProblem> {
     let context =
         require_backend_mutation_context(&state, context, "compliance.auditEvents.export.create")?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.export_audit_events(request).await;
     created_json(
         audit_backend_mutation(&context, "compliance.auditEvents.export.create", result).await?,
@@ -1124,6 +1251,7 @@ pub(crate) async fn anonymize_audit_subject(
         context,
         "compliance.auditEvents.anonymizeActor.create",
     )?;
+    let state = state.for_organization(context.organization_id.unwrap_or(0))?;
     let result = state.api.anonymize_audit_subject(request).await;
     created_json(
         audit_backend_mutation(

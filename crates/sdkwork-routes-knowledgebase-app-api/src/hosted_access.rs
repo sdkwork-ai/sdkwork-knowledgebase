@@ -442,7 +442,7 @@ pub(crate) async fn update_space_with_context(
         organization_id: context.organization_id.unwrap_or(0),
     };
     if is_group_managed_space(runtime, scope, space_id).await? {
-        if request.name.is_some() || request.category.is_some() {
+        if request.name.is_some() || request.category.is_some() || request.icon.is_some() {
             return Err(group_managed_space_controlled_by_im());
         }
         let Some(description) = request.description else {

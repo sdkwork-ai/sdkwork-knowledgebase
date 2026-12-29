@@ -23,6 +23,9 @@ const targets = [
     operationPermissions: {
       'spaces.list': 'knowledge.spaces.read',
       'spaces.members.list': 'knowledge.spaces.read',
+      'spaces.retrieve': 'knowledge.spaces.read',
+      'spaces.browser.list': 'knowledge.spaces.read',
+      'documents.content.list': 'knowledge.spaces.read',
       'spaces.create': 'knowledge.spaces.write',
     },
     auditEvent: BACKEND_AUDIT_EVENT,

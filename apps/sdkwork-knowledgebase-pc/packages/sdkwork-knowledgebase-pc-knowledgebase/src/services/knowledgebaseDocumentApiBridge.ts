@@ -270,11 +270,13 @@ function buildKnowledgeBase(
   space: RegisteredKnowledgebaseSpace,
   name: string,
   category?: KnowledgeBase['category'],
+  serverIcon?: string | null,
 ): KnowledgeBase {
+  const icon = serverIcon?.trim();
   return {
     id: String(space.spaceId),
     title: name,
-    icon: space.icon ?? '📘',
+    icon: icon !== undefined && icon.length > 0 ? icon : space.icon ?? '📘',
     type: space.kbType,
     category,
     avatar: space.avatar,
@@ -396,7 +398,7 @@ export async function getKnowledgeBases(): Promise<KnowledgeBaseGroups> {
       team: [{
         id: ephemeralSpaceId,
         title: space.name,
-        icon: '📘',
+        icon: space.icon ?? '📘',
         type: 'team',
       }],
       personal: [],
@@ -435,7 +437,7 @@ export async function getKnowledgeBases(): Promise<KnowledgeBaseGroups> {
     if (result.status === 'fulfilled') {
       retainedSpaceCount += 1;
       grouped[entry.kbType].push(
-        buildKnowledgeBase(entry, result.value.name, result.value.category),
+        buildKnowledgeBase(entry, result.value.name, result.value.category, result.value.icon),
       );
       return;
     }
@@ -485,6 +487,7 @@ export async function createKnowledgeBase(
   const created = await client.knowledge.spaces.create({
     name: kb.title?.trim() || 'Untitled',
     description: null,
+    ...(kb.icon !== undefined && kb.icon.trim().length > 0 ? { icon: kb.icon.trim() } : {}),
     ...(kb.type === 'team' ? { scope: 'team' as const } : {}),
     ...(kb.category !== undefined ? { category: kb.category } : {}),
   });
@@ -493,7 +496,7 @@ export async function createKnowledgeBase(
   const entry: RegisteredKnowledgebaseSpace = {
     spaceId: created.id,
     kbType,
-    icon: kb.icon ?? '📁',
+    icon: created.icon ?? kb.icon ?? '📁',
     createdAt: new Date().toISOString(),
   };
   upsertRegisteredSpace(tenantId, entry);
@@ -540,6 +543,12 @@ export async function updateKnowledgeBase(
     });
   }
 
+  if (updates.icon !== undefined && updates.icon.trim().length > 0 && updates.icon !== space.icon) {
+    await client.knowledge.spaces.update(spaceId, {
+      icon: updates.icon.trim(),
+    });
+  }
+
   await KnowledgeSpaceSettingsService.applyKnowledgeSpaceSettings(spaceId, updates);
 
   const registryPatch: Parameters<typeof updateRegisteredSpace>[2] = {};
@@ -563,7 +572,7 @@ export async function updateKnowledgeBase(
   return {
     id,
     title: refreshedSpace.name,
-    icon: registry?.icon ?? '📘',
+    icon: refreshedSpace.icon ?? registry?.icon ?? '📘',
     type: registry?.kbType ?? 'personal',
     category: refreshedSpace.category,
     avatar: registry?.avatar,

@@ -9,22 +9,12 @@
     "protocol": "http",
     "packageName": "sdkwork-knowledgebase-app-sdk-generated-rust"
   },
-  "changeFingerprint": "5346042f1915a8ec7fc12b1346e38d60d9105efbc107ab2a45418a1b3e9e5936",
+  "changeFingerprint": "ba642bb6b5677411ce98d9efeae1f22bbc90c74a8b7da45edf2eb545df93de60",
   "changes": {
-    "createdGeneratedFiles": [
-      "src/models/create_knowledge_space_category_request.rs",
-      "src/models/knowledge_space_category_record.rs",
-      "src/models/space_categories_create_response201.rs",
-      "src/models/space_categories_list_response.rs",
-      "src/models/space_categories_retrieve_response.rs",
-      "src/models/space_categories_update_response.rs",
-      "src/models/update_knowledge_space_category_request.rs"
-    ],
+    "createdGeneratedFiles": [],
     "updatedGeneratedFiles": [
-      "src/api/knowledge.rs",
       "src/models/create_knowledge_space_request.rs",
       "src/models/knowledge_space.rs",
-      "src/models/mod.rs",
       "src/models/update_knowledge_space_request.rs"
     ],
     "unchangedGeneratedFiles": [
@@ -37,6 +27,7 @@
       "README.md",
       "sdkwork-sdk.json",
       "src/api/base.rs",
+      "src/api/knowledge.rs",
       "src/api/mod.rs",
       "src/api/paths.rs",
       "src/client.rs",
@@ -59,6 +50,7 @@
       "src/models/context_packs_create_response201.rs",
       "src/models/create_knowledge_document_request.rs",
       "src/models/create_knowledge_document_version_request.rs",
+      "src/models/create_knowledge_space_category_request.rs",
       "src/models/create_knowledge_space_context_binding_request.rs",
       "src/models/documents_content_list_response.rs",
       "src/models/documents_create_response201.rs",
@@ -122,6 +114,7 @@
       "src/models/knowledge_retrieval_result.rs",
       "src/models/knowledge_retrieval_trace.rs",
       "src/models/knowledge_source.rs",
+      "src/models/knowledge_space_category_record.rs",
       "src/models/knowledge_space_context_binding.rs",
       "src/models/knowledge_space_member.rs",
       "src/models/knowledge_space_provider_selection.rs",
@@ -145,6 +138,7 @@
       "src/models/market_listings_list_response.rs",
       "src/models/market_subscriptions_create_response201.rs",
       "src/models/media_tasks_create_response201.rs",
+      "src/models/mod.rs",
       "src/models/okf_bundle_export_create_response201.rs",
       "src/models/okf_bundle_export_request.rs",
       "src/models/okf_bundle_export_retrieve_response.rs",
@@ -182,6 +176,10 @@
       "src/models/retrievals_retrieve_response.rs",
       "src/models/sdk_work_api_response.rs",
       "src/models/sdk_work_command_data.rs",
+      "src/models/space_categories_create_response201.rs",
+      "src/models/space_categories_list_response.rs",
+      "src/models/space_categories_retrieve_response.rs",
+      "src/models/space_categories_update_response.rs",
       "src/models/spaces_browser_list_response.rs",
       "src/models/spaces_context_bindings_create_response201.rs",
       "src/models/spaces_context_bindings_list_response.rs",
@@ -193,6 +191,7 @@
       "src/models/spaces_provider_update_response.rs",
       "src/models/spaces_retrieve_response.rs",
       "src/models/spaces_update_response.rs",
+      "src/models/update_knowledge_space_category_request.rs",
       "src/models/update_knowledge_space_context_binding_request.rs",
       "src/models/update_knowledge_space_provider_request.rs",
       "src/models/wechat_applets_list_response.rs",
@@ -220,46 +219,31 @@
   "impact": {
     "schemaVersion": 1,
     "areas": [
-      "api-surface",
       "models"
     ],
     "details": [
       {
-        "area": "api-surface",
-        "paths": [
-          "src/api/knowledge.rs"
-        ]
-      },
-      {
         "area": "models",
         "paths": [
-          "src/models/create_knowledge_space_category_request.rs",
           "src/models/create_knowledge_space_request.rs",
-          "src/models/knowledge_space_category_record.rs",
           "src/models/knowledge_space.rs",
-          "src/models/mod.rs",
-          "src/models/space_categories_create_response201.rs",
-          "src/models/space_categories_list_response.rs",
-          "src/models/space_categories_retrieve_response.rs",
-          "src/models/space_categories_update_response.rs",
-          "src/models/update_knowledge_space_category_request.rs",
           "src/models/update_knowledge_space_request.rs"
         ]
       }
     ],
     "requiresVerification": true,
-    "summary": "Detected impact areas: api-surface, models. Verification is required."
+    "summary": "Detected impact areas: models. Verification is required."
   },
   "verificationPlan": {
     "shouldRun": true,
     "runPhase": "now",
-    "summary": "Detected impact areas: api-surface, models. Verification is required. Run the required verification commands now against the generated SDK output.",
+    "summary": "Detected impact areas: models. Verification is required. Run the required verification commands now against the generated SDK output.",
     "steps": [
       {
         "id": "check",
         "title": "Unified package check",
         "required": true,
-        "rationale": "Validate the generated package with the unified publish helper. Triggered by: api-surface, models.",
+        "rationale": "Validate the generated package with the unified publish helper. Triggered by: models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [
@@ -277,7 +261,7 @@
         "id": "build",
         "title": "Unified package build",
         "required": true,
-        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: api-surface, models.",
+        "rationale": "Run the full package build because this language uses a lighter check path than the final build. Triggered by: models.",
         "workingDirectory": "D:\\sdkwork-space\\sdkwork-knowledgebase\\sdks\\sdkwork-knowledgebase-app-sdk\\sdkwork-knowledgebase-app-sdk-rust\\generated\\server-openapi",
         "command": "node",
         "args": [

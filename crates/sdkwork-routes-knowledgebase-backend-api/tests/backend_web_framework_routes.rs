@@ -16,6 +16,10 @@ use sdkwork_routes_knowledgebase_backend_api::{
 };
 use sdkwork_utils_rust::SdkWorkPageData;
 use sdkwork_web_core::RouteAuth;
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc,
+};
 use tower::util::ServiceExt;
 
 #[test]
@@ -408,7 +412,10 @@ async fn provider_management_accepts_verified_organization_outside_runtime_lane(
 }
 
 #[tokio::test]
-async fn legacy_admin_route_still_rejects_unmatched_runtime_organization() {
+async fn admin_routes_accept_verified_organization_outside_runtime_lane() {
+    // Admin reads are bound to the verified credential organization lane by
+    // the request-scoped API; the deployment runtime organization is never a
+    // request scope or a 40304 gate.
     let app = with_backend_context(
         build_router_with_backend_api(OkBackendApi, 100_001),
         Some(7_001),
@@ -419,6 +426,56 @@ async fn legacy_admin_route_still_rejects_unmatched_runtime_organization() {
             HttpRequest::builder()
                 .method("GET")
                 .uri("/backend/v3/api/knowledge/sources")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn admin_route_binds_api_to_verified_organization_lane() {
+    let requested = Arc::new(AtomicU64::new(u64::MAX));
+    let app = with_backend_context(
+        build_router_with_backend_api(
+            ScopedRecordingApi {
+                requested: Arc::clone(&requested),
+            },
+            100_001,
+        ),
+        Some(7_001),
+        vec!["knowledge.platform.manage".to_string()],
+    );
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("GET")
+                .uri("/backend/v3/api/knowledge/sources")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(requested.load(Ordering::SeqCst), 7_001);
+}
+
+#[tokio::test]
+async fn provider_migration_admin_stays_deployment_organization_bound() {
+    // The background migration worker runs in the deployment runtime
+    // organization, so migration administration intentionally stays bound to
+    // it and rejects another organization with 40304.
+    let app = with_backend_context(
+        build_router_with_backend_api(OkBackendApi, 100_001),
+        Some(7_001),
+        vec!["knowledge.platform.manage".to_string()],
+    );
+    let response = app
+        .oneshot(
+            HttpRequest::builder()
+                .method("GET")
+                .uri("/backend/v3/api/knowledge/spaces/7/provider_migrations")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -545,6 +602,21 @@ struct EmptyBackendApi;
 
 impl KnowledgeBackendApi for EmptyBackendApi {}
 
+struct ScopedRecordingApi {
+    requested: Arc<AtomicU64>,
+}
+
+#[async_trait]
+impl KnowledgeBackendApi for ScopedRecordingApi {
+    fn scoped_for_organization(
+        &self,
+        organization_id: u64,
+    ) -> BackendApiResult<Option<Arc<dyn KnowledgeBackendApi>>> {
+        self.requested.store(organization_id, Ordering::SeqCst);
+        Ok(Some(Arc::new(OkBackendApi)))
+    }
+}
+
 struct OkBackendApi;
 
 #[async_trait]
@@ -577,6 +649,7 @@ impl KnowledgeBackendApi for OkBackendApi {
             created_by: 0,
             name: request.name,
             description: request.description,
+            icon: None,
             drive_space_id: None,
             status: sdkwork_knowledgebase_contract::space::KnowledgeSpaceStatus::Active,
             okf_bundle_initialized: false,

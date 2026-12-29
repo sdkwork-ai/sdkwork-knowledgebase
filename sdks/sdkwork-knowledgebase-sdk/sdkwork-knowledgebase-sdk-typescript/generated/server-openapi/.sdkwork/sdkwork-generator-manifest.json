@@ -276,7 +276,7 @@
     },
     {
       "path": "src/types/knowledge-space.ts",
-      "sha256": "a6077242c697eb197a000cbaac57417b6d116243fc7ded817c657f9e9b93a03e"
+      "sha256": "39e8388f0c87cc40f3b20e76ea5565738267bd9f139d2101f89f61edd7fb8138"
     },
     {
       "path": "src/types/page-info.ts",

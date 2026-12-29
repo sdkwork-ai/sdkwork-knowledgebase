@@ -3425,6 +3425,13 @@
           "uuid": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true,
+            "description": "Creating actor id as a decimal string; \"0\" marks a row created without a recorded authenticated actor."
+          },
           "name": {
             "type": "string"
           },
@@ -3433,6 +3440,14 @@
               "string",
               "null"
             ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Short knowledge-base avatar/icon glyph chosen by the creator. Never a data URL or media path."
           },
           "driveSpaceId": {
             "type": [

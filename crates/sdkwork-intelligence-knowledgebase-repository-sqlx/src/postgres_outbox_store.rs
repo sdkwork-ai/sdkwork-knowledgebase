@@ -63,6 +63,12 @@ impl PostgresKnowledgeOutboxStore {
         self
     }
 
+    /// Returns a clone bound to an explicit verified request organization lane.
+    pub fn with_organization_lane(mut self, organization_id: u64) -> Self {
+        self.organization_id = organization_id;
+        self
+    }
+
     pub fn with_id_generator(
         pool: AnyPool,
         tenant_id: u64,

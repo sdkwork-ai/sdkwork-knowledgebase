@@ -137,9 +137,24 @@ fn backend_openapi_exposes_standard_rag_admin_operations() {
         ("spaces.create", "post", "/backend/v3/api/knowledge/spaces"),
         ("spaces.list", "get", "/backend/v3/api/knowledge/spaces"),
         (
+            "spaces.retrieve",
+            "get",
+            "/backend/v3/api/knowledge/spaces/{spaceId}",
+        ),
+        (
             "spaces.members.list",
             "get",
             "/backend/v3/api/knowledge/spaces/{spaceId}/members",
+        ),
+        (
+            "spaces.browser.list",
+            "get",
+            "/backend/v3/api/knowledge/spaces/{spaceId}/browser",
+        ),
+        (
+            "documents.content.list",
+            "get",
+            "/backend/v3/api/knowledge/documents/{documentId}/content",
         ),
         (
             "compliance.auditEvents.export.create",
@@ -169,6 +184,9 @@ fn backend_openapi_exposes_standard_rag_admin_operations() {
     for schema_name in [
         "KnowledgeIndex",
         "KnowledgeIndexRequest",
+        "KnowledgeBrowserListData",
+        "KnowledgeBrowserNode",
+        "KnowledgeDocumentContent",
         "KnowledgeRetrievalProfile",
         "KnowledgeRetrievalTrace",
         "KnowledgeRetrievalTraceList",

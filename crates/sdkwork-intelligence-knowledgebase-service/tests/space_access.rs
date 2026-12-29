@@ -98,6 +98,7 @@ async fn a_granted_reader_reaches_reads_but_not_owner_operations() {
                 description: None,
                 scope: None,
                 category: None,
+                icon: None,
             },
         )
         .await
@@ -222,13 +223,38 @@ async fn creating_a_space_records_the_authenticated_creator() {
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: Default::default(),
             category: Default::default(),
+            icon: Some("🚀".to_string()),
         })
         .await
         .expect("create a personal knowledge space");
 
     assert_eq!(created.created_by, CREATOR);
     assert_eq!(created.scope, KnowledgeSpaceScope::Personal);
+    assert_eq!(created.icon.as_deref(), Some("🚀"));
     assert_eq!(store.last_created_by(), Some(CREATOR));
+}
+
+#[tokio::test]
+async fn creating_a_space_rejects_media_url_icons() {
+    let store = MemorySpaceStore::with_space(space(CREATOR, Some("drv-kb-001")));
+    let drive = StubDrive;
+    let initializer = OkfBundleInitializerService::new(&drive);
+    let service = KnowledgeSpaceService::new(&store, &initializer).with_creator(CREATOR);
+
+    let error = service
+        .create_space(CreateKnowledgeSpaceRequest {
+            name: "Bad Icon Space".to_string(),
+            description: None,
+            owner_subject_type: None,
+            owner_subject_id: None,
+            knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
+            scope: Default::default(),
+            category: Default::default(),
+            icon: Some("data:image/png;base64,AAAA".to_string()),
+        })
+        .await
+        .expect_err("media/data URLs must not be stored as a knowledge-base icon");
+    assert!(matches!(error, KnowledgeSpaceServiceError::InvalidRequest(_)));
 }
 
 #[tokio::test]
@@ -250,6 +276,7 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
             knowledge_mode: Some(KnowledgeAgentKnowledgeMode::Rag),
             scope: KnowledgeSpaceScope::Public,
             category: Some("news".to_string()),
+            icon: None,
         })
         .await
         .expect("create a public knowledge space");
@@ -268,6 +295,7 @@ async fn creating_a_space_records_the_declared_scope_and_owner_can_reclassify() 
                 description: None,
                 scope: Some(KnowledgeSpaceScope::Enterprise),
                 category: Some("Novel".to_string()),
+                icon: None,
             },
         )
         .await
@@ -287,6 +315,7 @@ fn space(created_by: u64, drive_space_id: Option<&str>) -> KnowledgeSpace {
         created_by,
         name: "Research Space".to_string(),
         description: None,
+        icon: None,
         drive_space_id: drive_space_id.map(str::to_string),
         status: KnowledgeSpaceStatus::Active,
         okf_bundle_initialized: false,
@@ -365,6 +394,7 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
         space.knowledge_mode = record.knowledge_mode;
         space.scope = record.scope;
         space.category = record.category;
+        space.icon = record.icon;
         Ok(space.clone())
     }
 
@@ -407,6 +437,9 @@ impl KnowledgeSpaceStore for MemorySpaceStore {
         }
         if let Some(category) = record.category {
             space.category = category;
+        }
+        if let Some(icon) = record.icon {
+            space.icon = Some(icon);
         }
         Ok(space.clone())
     }

@@ -37,6 +37,7 @@ fn snowflake_space() -> KnowledgeSpace {
         created_by: 42,
         name: "Snowflake Space".to_string(),
         description: None,
+        icon: None,
         drive_space_id: Some("kb-drive-space".to_string()),
         status: KnowledgeSpaceStatus::Active,
         okf_bundle_initialized: true,
@@ -147,19 +148,39 @@ fn update_space_accepts_category_reclassification() {
     assert_eq!(request.name, None);
     assert_eq!(request.description, None);
     assert_eq!(request.scope, None);
+    assert_eq!(request.icon, None);
 }
 
 #[test]
-fn knowledge_space_never_serializes_server_side_ownership() {
-    // `created_by` is object-level authorization state. It must never reach an
-    // API response, so the public wire shape and generated SDK models stay
-    // unchanged even though the field exists on the shared contract type.
+fn create_and_update_space_accept_an_icon_glyph() {
+    let create: sdkwork_knowledgebase_contract::CreateKnowledgeSpaceRequest =
+        serde_json::from_value(serde_json::json!({"name": "Icon space", "icon": "📘"}))
+            .expect("create-space request with icon");
+    assert_eq!(create.icon.as_deref(), Some("📘"));
+    let update: sdkwork_knowledgebase_contract::UpdateKnowledgeSpaceRequest =
+        serde_json::from_value(serde_json::json!({"icon": "🚀"}))
+            .expect("update-space request with icon");
+    assert_eq!(update.icon.as_deref(), Some("🚀"));
+}
+
+#[test]
+fn knowledge_space_serializes_creator_id_as_decimal_string_without_accepting_client_override() {
     let space = snowflake_space();
 
     let json = serde_json::to_value(&space).expect("serialize knowledge space");
+    assert_eq!(
+        json.get("createdBy").and_then(|value| value.as_str()),
+        Some("42"),
+        "creator id must be exposed as an int64 decimal string: {json}"
+    );
+    assert_eq!(
+        json.get("icon").and_then(|value| value.as_str()),
+        None,
+        "an unset icon is omitted from the wire payload: {json}"
+    );
     assert!(
-        json.get("createdBy").is_none(),
-        "server-side ownership metadata must not be exposed on the wire: {json}"
+        json.get("created_by").is_none(),
+        "snake_case storage naming must not leak onto the wire: {json}"
     );
 }
 
@@ -177,7 +198,7 @@ fn knowledge_space_deserializes_snowflake_id_from_json_string() {
     let space: KnowledgeSpace =
         serde_json::from_value(json).expect("deserialize knowledge space from string id");
     assert_eq!(space.id, 332_473_351_878_475_800);
-    // A response payload never carries ownership, so decoding leaves it at the
-    // default instead of trusting a client-supplied owner.
+    // A legacy payload without a creator id decodes as zero rather than failing.
     assert_eq!(space.created_by, 0);
+    assert_eq!(space.icon, None);
 }

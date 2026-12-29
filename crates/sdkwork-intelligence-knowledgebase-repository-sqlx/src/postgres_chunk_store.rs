@@ -72,6 +72,12 @@ impl PostgresKnowledgeChunkStore {
         self.database_engine = database_engine;
         self
     }
+
+    /// Returns a clone bound to an explicit verified request organization lane.
+    pub fn with_organization_lane(mut self, organization_id: u64) -> Self {
+        self.organization_id = organization_id;
+        self
+    }
 }
 
 #[async_trait]

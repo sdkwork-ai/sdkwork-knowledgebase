@@ -271,6 +271,21 @@ pub const ROUTES: &[RouteManifestEntry] = &[
         operation_id: "spaces.members.list",
     },
     RouteManifestEntry {
+        method: "GET",
+        path: "/backend/v3/api/knowledge/spaces/{spaceId}",
+        operation_id: "spaces.retrieve",
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/backend/v3/api/knowledge/spaces/{spaceId}/browser",
+        operation_id: "spaces.browser.list",
+    },
+    RouteManifestEntry {
+        method: "GET",
+        path: "/backend/v3/api/knowledge/documents/{documentId}/content",
+        operation_id: "documents.content.list",
+    },
+    RouteManifestEntry {
         method: "POST",
         path: "/backend/v3/api/knowledge/compliance/audit_events/export",
         operation_id: "compliance.auditEvents.export.create",

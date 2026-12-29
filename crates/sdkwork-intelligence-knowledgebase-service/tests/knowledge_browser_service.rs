@@ -824,5 +824,7 @@ fn browser_space(
         knowledge_mode,
         scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
         category: Default::default(),
+
+        icon: None,
     }
 }

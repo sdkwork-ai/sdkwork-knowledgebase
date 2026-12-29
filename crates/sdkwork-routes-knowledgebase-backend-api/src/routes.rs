@@ -16,6 +16,27 @@ pub struct BackendState {
     pub(crate) runtime_organization_id: u64,
 }
 
+impl BackendState {
+    /// Binds the request API to the verified organization lane from the
+    /// authenticated credential. The deployment runtime organization is kept
+    /// untouched for deployment-bound migration checks.
+    pub(crate) fn for_organization(
+        &self,
+        organization_id: u64,
+    ) -> Result<Self, crate::error::BackendApiProblem> {
+        let api = self
+            .api
+            .scoped_for_organization(organization_id)
+            .map_err(crate::error::BackendApiProblem::from)?
+            .unwrap_or_else(|| Arc::clone(&self.api));
+        Ok(Self {
+            api,
+            runtime_tenant_id: self.runtime_tenant_id,
+            runtime_organization_id: self.runtime_organization_id,
+        })
+    }
+}
+
 pub fn build_router_with_backend_api<A>(api: A, runtime_tenant_id: u64) -> Router
 where
     A: KnowledgeBackendApi,
@@ -182,7 +203,13 @@ pub fn build_business_router_with_shared_backend_api(
             paths::SPACES,
             get(handlers::list_spaces).post(handlers::create_space),
         )
+        .route(paths::SPACE, get(handlers::retrieve_space))
         .route(paths::SPACE_MEMBERS, get(handlers::list_space_members))
+        .route(paths::SPACE_BROWSER, get(handlers::list_space_browser))
+        .route(
+            paths::DOCUMENT_CONTENT,
+            get(handlers::retrieve_document_content),
+        )
         .route(
             paths::COMPLIANCE_AUDIT_EVENTS_EXPORT,
             post(handlers::export_audit_events),

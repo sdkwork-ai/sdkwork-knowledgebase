@@ -57,7 +57,11 @@ pub const SPACE_PROVIDER_MIGRATION_ROLLBACK: &str =
 pub const GROUP_LAUNCH_CAPABILITY: &str = "/backend/v3/api/knowledge/group_launch_capability";
 pub const TENANT_LANDING: &str = "/backend/v3/api/knowledge/tenants/current";
 pub const SPACES: &str = "/backend/v3/api/knowledge/spaces";
+pub const SPACE: &str = "/backend/v3/api/knowledge/spaces/{space_id}";
 pub const SPACE_MEMBERS: &str = "/backend/v3/api/knowledge/spaces/{space_id}/members";
+pub const SPACE_BROWSER: &str = "/backend/v3/api/knowledge/spaces/{space_id}/browser";
+pub const DOCUMENT_CONTENT: &str =
+    "/backend/v3/api/knowledge/documents/{document_id}/content";
 pub const COMPLIANCE_AUDIT_EVENTS_EXPORT: &str =
     "/backend/v3/api/knowledge/compliance/audit_events/export";
 pub const COMPLIANCE_AUDIT_EVENTS_ANONYMIZE: &str =

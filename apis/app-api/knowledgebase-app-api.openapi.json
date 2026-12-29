@@ -12216,6 +12216,14 @@
           "category": {
             "$ref": "#/components/schemas/KnowledgeSpaceCategory",
             "description": "Content category code maintained in kb_space_category. Defaults to general when omitted and must exist in the caller's category catalog."
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Optional short knowledge-base avatar/icon glyph (emoji or icon token)."
           }
         }
       },
@@ -12255,6 +12263,14 @@
               }
             ],
             "description": "Reclassifies the space to another category code that exists in kb_space_category."
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Replaces the short knowledge-base avatar/icon glyph; omitted keeps the stored value."
           }
         }
       },
@@ -12277,6 +12293,13 @@
           "uuid": {
             "type": "string"
           },
+          "createdBy": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "x-sdkwork-int64-string": true,
+            "description": "Creating actor id as a decimal string; \"0\" marks a row created without a recorded authenticated actor."
+          },
           "name": {
             "type": "string"
           },
@@ -12285,6 +12308,14 @@
               "string",
               "null"
             ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Short knowledge-base avatar/icon glyph chosen by the creator. Never a data URL or media path."
           },
           "driveSpaceId": {
             "type": [

@@ -15,7 +15,8 @@ use sdkwork_knowledgebase_contract::{
     CreateKnowledgeAuditLegalHoldRequest, CreateKnowledgeSourceRequest,
     CreateKnowledgeSpaceRequest, ExportKnowledgeAuditEventsRequest,
     GroupKnowledgebaseLaunchCapability, IngestionJob, KnowledgeAuditEventExport,
-    KnowledgeAuditLegalHoldItem, KnowledgeIndex, KnowledgeIndexList, KnowledgeIndexRequest,
+    KnowledgeAuditLegalHoldItem, KnowledgeBrowserListData, KnowledgeBrowserView,
+    KnowledgeDocumentContent, KnowledgeIndex, KnowledgeIndexList, KnowledgeIndexRequest,
     KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList, KnowledgeOkfProfileRequest,
     KnowledgeProviderHealth, KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest,
     KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList, KnowledgeSource, KnowledgeSpace,
@@ -25,6 +26,7 @@ use sdkwork_knowledgebase_contract::{
     OkfIndexDocument, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
 };
 use sdkwork_utils_rust::{SdkWorkCommandData, SdkWorkPageData};
+use std::sync::Arc;
 
 use crate::error::{BackendApiError, BackendApiResult};
 
@@ -39,6 +41,19 @@ pub struct KnowledgeBackendRequestContext {
 
 #[async_trait]
 pub trait KnowledgeBackendApi: Send + Sync + 'static {
+    /// Returns a request-scoped API bound to the verified organization lane.
+    ///
+    /// Implementations backed by organization-scoped stores use this to bind
+    /// reads and writes to the server-resolved `TENANT` (`0`) or
+    /// `ORGANIZATION` lane instead of the deployment-owned runtime
+    /// organization. The default keeps simple/in-memory test doubles unchanged.
+    fn scoped_for_organization(
+        &self,
+        _organization_id: u64,
+    ) -> BackendApiResult<Option<Arc<dyn KnowledgeBackendApi>>> {
+        Ok(None)
+    }
+
     async fn retrieve_group_launch_capability(
         &self,
     ) -> BackendApiResult<GroupKnowledgebaseLaunchCapability> {
@@ -559,6 +574,49 @@ pub trait KnowledgeBackendApi: Send + Sync + 'static {
         _scope: Option<KnowledgeSpaceScope>,
     ) -> BackendApiResult<SdkWorkPageData<KnowledgeSpace>> {
         Err(BackendApiError::unsupported_operation("spaces.list"))
+    }
+
+    /// Retrieves one knowledge space from the caller's organization lane.
+    ///
+    /// **Security**: `context` carries the server-resolved tenant and
+    /// organization from the verified credential; implementations MUST scope
+    /// the read to that organization lane and fail closed on tenant mismatch.
+    async fn retrieve_space(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        _space_id: u64,
+    ) -> BackendApiResult<KnowledgeSpace> {
+        Err(BackendApiError::unsupported_operation("spaces.retrieve"))
+    }
+
+    /// Lists one cursor page from a bounded knowledge browser view in the
+    /// caller's organization lane. The reader is the administration surface,
+    /// so the owning space lookup, not a per-user Drive grant, authorizes the
+    /// read.
+    async fn list_space_browser(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        _space_id: u64,
+        _view: KnowledgeBrowserView,
+        _parent_id: Option<String>,
+        _cursor: Option<String>,
+        _page_size: Option<u32>,
+    ) -> BackendApiResult<KnowledgeBrowserListData> {
+        Err(BackendApiError::unsupported_operation(
+            "spaces.browser.list",
+        ))
+    }
+
+    /// Retrieves authoritative markdown content for one document in the
+    /// caller's organization lane for the read-only detail preview.
+    async fn retrieve_document_content(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        _document_id: u64,
+    ) -> BackendApiResult<KnowledgeDocumentContent> {
+        Err(BackendApiError::unsupported_operation(
+            "documents.content.list",
+        ))
     }
 
     /// Creates a knowledge space in the caller's organization lane.

@@ -1,7 +1,10 @@
 use async_trait::async_trait;
 use sdkwork_intelligence_knowledgebase_repository_sqlx::KnowledgeAuditEventStoreError;
-use sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::KnowledgeSpaceStore;
+use sdkwork_intelligence_knowledgebase_service::ports::knowledge_space_store::{
+    KnowledgeSpaceStore, KnowledgeSpaceStoreError,
+};
 use sdkwork_intelligence_knowledgebase_service::{
+    browser::KnowledgeBrowserService,
     ports::{
         knowledge_drive_storage::{KnowledgeDriveStorage, PutKnowledgeObjectRequest},
         knowledge_ingestion_job_store::{CreateIngestionJobRecord, IngestionJobStore},
@@ -34,14 +37,16 @@ use sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode;
 use sdkwork_knowledgebase_contract::OkfConceptPublishState;
 use sdkwork_knowledgebase_contract::{
     CreateKnowledgeSourceRequest, CreateKnowledgeSpaceRequest, GroupKnowledgebaseLaunchCapability,
-    IngestionJob, KnowledgeIndex, KnowledgeIndexList, KnowledgeIndexRequest,
-    KnowledgeOkfBundleFile, KnowledgeOkfBundleFileList, KnowledgeOkfProfileRequest,
-    KnowledgeProviderHealth, KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest,
-    KnowledgeRetrievalTrace, KnowledgeRetrievalTraceList, KnowledgeSource, KnowledgeSpace,
-    KnowledgeSpaceMember, KnowledgeTenantStatus, KnowledgeTenantStatusEnum, OkfBundleExportRequest,
-    OkfBundleImportRequest, OkfBundleImportResult, OkfCandidateResult, OkfCandidateResultList,
-    OkfCandidateReviewRequest, OkfCompileJobRequest, OkfConceptPublishRequest, OkfConceptSummary,
-    OkfIndexDocument, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRun, OkfQualityRunRequest,
+    IngestionJob, KnowledgeBrowserListData, KnowledgeBrowserView, KnowledgeDocumentContent,
+    KnowledgeIndex, KnowledgeIndexList, KnowledgeIndexRequest, KnowledgeOkfBundleFile,
+    KnowledgeOkfBundleFileList, KnowledgeOkfProfileRequest, KnowledgeProviderHealth,
+    KnowledgeRetrievalProfile, KnowledgeRetrievalProfileRequest, KnowledgeRetrievalTrace,
+    KnowledgeRetrievalTraceList, KnowledgeSource, KnowledgeSpace, KnowledgeSpaceMember,
+    KnowledgeTenantStatus, KnowledgeTenantStatusEnum, ListKnowledgeBrowserRequest,
+    OkfBundleExportRequest, OkfBundleImportRequest, OkfBundleImportResult, OkfCandidateResult,
+    OkfCandidateResultList, OkfCandidateReviewRequest, OkfCompileJobRequest, OkfConceptPublishRequest,
+    OkfConceptSummary, OkfIndexDocument, OkfIndexRebuildRequest, OkfLogEntry, OkfQualityRun,
+    OkfQualityRunRequest,
 };
 use sdkwork_routes_knowledgebase_backend_api::{
     BackendApiError, BackendApiResult, KnowledgeBackendApi, KnowledgeBackendRequestContext,
@@ -244,6 +249,17 @@ impl HostedBackendApi {
 
 #[async_trait]
 impl KnowledgeBackendApi for HostedBackendApi {
+    fn scoped_for_organization(
+        &self,
+        organization_id: u64,
+    ) -> BackendApiResult<Option<Arc<dyn KnowledgeBackendApi>>> {
+        let runtime = self
+            .runtime
+            .scoped_for_organization(organization_id)
+            .map_err(|error| map_internal(error.to_string()))?;
+        Ok(Some(Arc::new(Self { runtime })))
+    }
+
     async fn retrieve_group_launch_capability(
         &self,
     ) -> BackendApiResult<GroupKnowledgebaseLaunchCapability> {
@@ -1660,6 +1676,90 @@ impl KnowledgeBackendApi for HostedBackendApi {
             .map_err(map_api_error)
     }
 
+    async fn retrieve_space(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+        space_id: u64,
+    ) -> BackendApiResult<KnowledgeSpace> {
+        let organization_id = self.backend_lane_organization_id(context)?;
+        self.runtime
+            .space_store()
+            .get_space_in_organization(space_id, Some(organization_id))
+            .await
+            .map_err(map_space_store_error)
+    }
+
+    async fn list_space_browser(
+        &self,
+        context: &KnowledgeBackendRequestContext,
+        space_id: u64,
+        view: KnowledgeBrowserView,
+        parent_id: Option<String>,
+        cursor: Option<String>,
+        page_size: Option<u32>,
+    ) -> BackendApiResult<KnowledgeBrowserListData> {
+        let organization_id = self.backend_lane_organization_id(context)?;
+        let space = self
+            .runtime
+            .space_store()
+            .get_space_in_organization(space_id, Some(organization_id))
+            .await
+            .map_err(map_space_store_error)?;
+        let normalized_page_size =
+            sdkwork_routes_knowledgebase_backend_api::pagination::normalize_page_size(page_size)
+                .map_err(|_| {
+                    BackendApiError::new(
+                        axum::http::StatusCode::BAD_REQUEST,
+                        "invalid_parameter",
+                        format!(
+                            "page_size must be between 1 and {}",
+                            sdkwork_utils_rust::MAX_LIST_PAGE_SIZE
+                        ),
+                    )
+                })?;
+        let service = KnowledgeBrowserService::new(
+            self.runtime.drive_tree(),
+            self.runtime.browser_projection_store(),
+        );
+        let page = service
+            .list(
+                &space,
+                ListKnowledgeBrowserRequest {
+                    space_id,
+                    parent_id,
+                    view,
+                    cursor,
+                    page_size: Some(normalized_page_size),
+                },
+            )
+            .await
+            .map_err(|error| map_api_error(crate::ApiError::from(error)))?;
+        Ok(page.into())
+    }
+
+    async fn retrieve_document_content(
+        &self,
+        _context: &KnowledgeBackendRequestContext,
+        document_id: u64,
+    ) -> BackendApiResult<KnowledgeDocumentContent> {
+        self.runtime
+            .read_document_content_markdown(document_id)
+            .await
+            .map_err(|detail| {
+                if detail == "document has no versions"
+                    || detail == "document content is not available"
+                {
+                    BackendApiError::new(
+                        axum::http::StatusCode::NOT_FOUND,
+                        "document_content_not_available",
+                        detail,
+                    )
+                } else {
+                    map_internal(detail)
+                }
+            })
+    }
+
     async fn list_space_members(
         &self,
         context: &KnowledgeBackendRequestContext,
@@ -1879,6 +1979,22 @@ fn parse_backend_cursor(cursor: Option<String>) -> BackendApiResult<Option<u64>>
                 "cursor must be a valid cursor token",
             )
         })
+}
+
+fn map_space_store_error(error: KnowledgeSpaceStoreError) -> BackendApiError {
+    match error {
+        KnowledgeSpaceStoreError::NotFound(detail) => BackendApiError::new(
+            axum::http::StatusCode::NOT_FOUND,
+            "knowledge_space_not_found",
+            detail,
+        ),
+        KnowledgeSpaceStoreError::Conflict(detail) => BackendApiError::new(
+            axum::http::StatusCode::CONFLICT,
+            "knowledge_space_conflict",
+            detail,
+        ),
+        KnowledgeSpaceStoreError::Internal(detail) => map_internal(detail),
+    }
 }
 
 fn map_internal(detail: String) -> BackendApiError {

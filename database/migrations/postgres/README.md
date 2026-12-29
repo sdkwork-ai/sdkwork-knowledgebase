@@ -80,3 +80,7 @@ Ordered corrections for already-initialized environments:
   service and store provision and maintain rows per lane. The table, policy, column, and
   indexes are folded into the baseline, so fresh installs receive them during baseline
   initialization and the idempotent `CREATE`/`ALTER` statements are no-ops there.
+- `0013_knowledge_space_icon.up.sql` — add `kb_space.icon VARCHAR(64)` for the
+  short knowledge-base avatar/icon glyph. The column is folded into the baseline,
+  so fresh installs receive it from the baseline and the idempotent `ALTER` is a
+  no-op there.

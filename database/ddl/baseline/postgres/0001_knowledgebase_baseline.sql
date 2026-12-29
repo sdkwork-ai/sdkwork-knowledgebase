@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS kb_space (
     organization_id BIGINT NOT NULL DEFAULT 0,
     name VARCHAR(200) NOT NULL,
     description TEXT,
+    icon VARCHAR(64),
     drive_space_id VARCHAR(128),
     status INTEGER NOT NULL,
     okf_bundle_initialized INTEGER NOT NULL DEFAULT 0,

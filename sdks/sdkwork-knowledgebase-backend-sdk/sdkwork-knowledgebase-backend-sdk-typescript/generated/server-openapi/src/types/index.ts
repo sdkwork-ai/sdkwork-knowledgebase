@@ -125,6 +125,12 @@ export type { KnowledgeEngineProviderDefault } from './knowledge-engine-provider
 export type { UpdateKnowledgeEngineProviderDefaultRequest } from './update-knowledge-engine-provider-default-request';
 export type { KnowledgeEngineDescriptor } from './knowledge-engine-descriptor';
 export type { KnowledgeEngineProviderCatalog } from './knowledge-engine-provider-catalog';
+export type { KnowledgeBrowserView } from './knowledge-browser-view';
+export type { KnowledgeBrowserNodeType } from './knowledge-browser-node-type';
+export type { KnowledgeBrowserNodePermissions } from './knowledge-browser-node-permissions';
+export type { KnowledgeBrowserNode } from './knowledge-browser-node';
+export type { KnowledgeBrowserListData } from './knowledge-browser-list-data';
+export type { KnowledgeDocumentContent } from './knowledge-document-content';
 export type { ComplianceAuditEventsAnonymizeActorCreateResponse201 } from './compliance-audit-events-anonymize-actor-create-response201';
 export type { ComplianceAuditEventsExportCreateResponse201 } from './compliance-audit-events-export-create-response201';
 export type { GroupLaunchListResponse } from './group-launch-list-response';
@@ -181,3 +187,6 @@ export type { ComplianceAuditLegalHoldsReleaseCreateResponse201 } from './compli
 export type { ProviderDefaultRetrieveResponse } from './provider-default-retrieve-response';
 export type { ProviderDefaultUpdateResponse } from './provider-default-update-response';
 export type { ProviderCatalogRetrieveResponse } from './provider-catalog-retrieve-response';
+export type { SpacesRetrieveResponse } from './spaces-retrieve-response';
+export type { SpacesBrowserListResponse } from './spaces-browser-list-response';
+export type { DocumentsContentListResponse } from './documents-content-list-response';

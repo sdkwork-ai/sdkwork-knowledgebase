@@ -165,6 +165,8 @@ pub struct CreateKnowledgeSpaceRecord {
     pub scope: KnowledgeSpaceScope,
     /// Content category code of the new space.
     pub category: String,
+    /// Optional short avatar glyph persisted with the space.
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,6 +176,7 @@ pub struct UpdateKnowledgeSpaceRecord {
     pub knowledge_mode: Option<KnowledgeAgentKnowledgeMode>,
     pub scope: Option<KnowledgeSpaceScope>,
     pub category: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

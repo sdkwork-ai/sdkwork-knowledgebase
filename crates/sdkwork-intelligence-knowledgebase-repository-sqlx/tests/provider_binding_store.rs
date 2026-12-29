@@ -44,6 +44,7 @@ async fn provider_binding_lifecycle_is_scoped_versioned_and_atomically_switchabl
             knowledge_mode:
                 sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External,
             category: Default::default(),
+            icon: None,
         })
         .await
         .expect("create external space");
@@ -169,6 +170,7 @@ async fn provider_binding_rejects_stale_versions_and_cross_implementation_creden
             knowledge_mode:
                 sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::External,
             category: Default::default(),
+            icon: None,
         })
         .await
         .expect("create external space");

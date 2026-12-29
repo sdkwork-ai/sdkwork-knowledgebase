@@ -7,4 +7,6 @@ export interface UpdateKnowledgeSpaceRequest {
   scope?: KnowledgeSpaceScope | null;
   /** Reclassifies the space to another category code that exists in kb_space_category. */
   category?: KnowledgeSpaceCategory | null;
+  /** Replaces the short knowledge-base avatar/icon glyph; omitted keeps the stored value. */
+  icon?: string | null;
 }

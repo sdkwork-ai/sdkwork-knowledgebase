@@ -1136,6 +1136,7 @@ mod tests {
             knowledge_mode: Default::default(),
             scope: sdkwork_knowledgebase_contract::space::KnowledgeSpaceScope::Team,
             category: Default::default(),
+            icon: None,
         }
     }
 

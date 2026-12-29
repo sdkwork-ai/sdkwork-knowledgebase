@@ -142,6 +142,7 @@ use sdkwork_intelligence_knowledgebase_service::{
     },
     okf::{OkfBundleFileRegistryService, OkfBundleInitializerService},
     ports::knowledge_document_store::KnowledgeDocumentStore,
+    ports::knowledge_engine::KnowledgeEngine,
     ports::{
         group_launch_ticket_consumer::GroupLaunchTicketConsumer,
         knowledge_access_control::KnowledgeAccessRole,
@@ -258,6 +259,7 @@ pub struct KnowledgebaseRuntime {
     okf_concept_store: Arc<PostgresKnowledgeOkfConceptStore>,
     okf_concept_link_store: Arc<PostgresKnowledgeOkfConceptLinkStore>,
     okf_candidate_store: Arc<PostgresKnowledgeOkfCandidateStore>,
+    okf_revision_metadata_store: Arc<PostgresOkfConceptRevisionMetadataStore>,
     document_store: Arc<PostgresKnowledgeDocumentStore>,
     source_store: Arc<PostgresKnowledgeSourceStore>,
     provider_binding_store: Arc<SqlxKnowledgeEngineProviderBindingStore>,
@@ -288,6 +290,8 @@ pub struct KnowledgebaseRuntime {
     wiki_provider_caller_app_id: Arc<str>,
     access_control: Arc<KnowledgebaseKnowledgeAccessControlAdapter>,
     knowledge_engines: Arc<DefaultKnowledgeEngineRegistry>,
+    external_engines: Vec<Arc<dyn KnowledgeEngine>>,
+    rag_embedder: Option<CloudRouterEmbeddingClient>,
     commerce_store: Arc<PostgresCommerceStore>,
     snowflake_node_lease: Option<NodeLease>,
     memory_context_provider: Option<Arc<dyn KnowledgeMemoryContextProvider>>,
@@ -932,6 +936,8 @@ impl KnowledgebaseRuntime {
         let rag_embedder = resolve_cloud_router_client_from_env()
             .ok()
             .map(|client| CloudRouterEmbeddingClient::new(Arc::new(client)));
+        let external_engines =
+            crate::knowledge_engine_adapters::load_runtime_external_adapter_engines();
 
         let knowledge_engines = Arc::new(
             build_default_registry(KnowledgeEngineRuntimeDeps {
@@ -953,9 +959,8 @@ impl KnowledgebaseRuntime {
                 retrieval_traces: retrieval_store.clone(),
                 rag_index_store: Some(index_store.clone()),
                 rag_embedding_store: Some(embedding_store.clone()),
-                rag_embedder,
-                external_engines:
-                    crate::knowledge_engine_adapters::load_runtime_external_adapter_engines(),
+                rag_embedder: rag_embedder.clone(),
+                external_engines: external_engines.clone(),
             })
             .map_err(|error| {
                 sqlx::Error::Configuration(
@@ -1022,6 +1027,7 @@ impl KnowledgebaseRuntime {
             okf_concept_store,
             okf_concept_link_store,
             okf_candidate_store,
+            okf_revision_metadata_store,
             document_store,
             source_store,
             provider_binding_store,
@@ -1112,6 +1118,8 @@ impl KnowledgebaseRuntime {
             wiki_provider_caller_app_id: Arc::from(wiki_provider_caller_app_id),
             access_control,
             knowledge_engines,
+            external_engines,
+            rag_embedder,
             commerce_store: Arc::new(
                 PostgresCommerceStore::new(pool.clone(), organization_id)
                     .with_database_engine(database_engine),
@@ -1141,6 +1149,167 @@ impl KnowledgebaseRuntime {
 
     pub fn organization_id(&self) -> u64 {
         self.organization_id
+    }
+
+    /// Returns a request-scoped runtime whose organization-owned stores and
+    /// knowledge-engine registry are bound to the verified organization lane.
+    /// TENANT logins resolve to `0`; ORGANIZATION logins keep their positive
+    /// organization id. The deployment runtime organization is never used as
+    /// a request scope.
+    pub(crate) fn scoped_for_organization(&self, organization_id: u64) -> Result<Self, sqlx::Error> {
+        let mut scoped = self.clone();
+        scoped.organization_id = organization_id;
+        scoped.retrieval_store = Arc::new(
+            (*self.retrieval_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.retrieval_profile_store = Arc::new(
+            (*self.retrieval_profile_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.index_store = Arc::new(
+            (*self.index_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.embedding_store = Arc::new(
+            (*self.embedding_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.agent_store = Arc::new(
+            (*self.agent_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.space_category_store = Arc::new(
+            (*self.space_category_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.space_store = Arc::new(
+            (*self.space_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.okf_bundle_file_store = Arc::new(
+            (*self.okf_bundle_file_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.okf_concept_store = Arc::new(
+            (*self.okf_concept_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.okf_concept_link_store = Arc::new(
+            (*self.okf_concept_link_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.okf_candidate_store = Arc::new(
+            (*self.okf_candidate_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.okf_revision_metadata_store = Arc::new(
+            (*self.okf_revision_metadata_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.document_store = Arc::new(
+            (*self.document_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.source_store = Arc::new(
+            (*self.source_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.version_store = Arc::new(
+            (*self.version_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.object_ref_store = Arc::new(
+            (*self.object_ref_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.ingestion_job_store = Arc::new(
+            (*self.ingestion_job_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.drive_import_metadata_store = Arc::new(
+            (*self.drive_import_metadata_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.markdown_index_metadata_store = Arc::new(
+            (*self.markdown_index_metadata_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.outbox_store = Arc::new(
+            (*self.outbox_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.chunk_store = Arc::new(
+            (*self.chunk_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.context_binding_store = Arc::new(
+            (*self.context_binding_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.browser_projection_store = Arc::new(
+            (*self.browser_projection_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.audit_event_store = Arc::new(
+            (*self.audit_event_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.commerce_store = Arc::new(
+            (*self.commerce_store)
+                .clone()
+                .with_organization_lane(organization_id),
+        );
+        scoped.knowledge_engines = Arc::new(
+            build_default_registry(KnowledgeEngineRuntimeDeps {
+                tenant_id: self.tenant_id,
+                okf: KnowledgeEngineRuntimeDeps::okf_from_stores(
+                    scoped.okf_concept_store.clone(),
+                    scoped.drive_storage.clone(),
+                    scoped.okf_revision_metadata_store.clone(),
+                    scoped.object_ref_store.clone(),
+                    scoped.okf_concept_link_store.clone(),
+                    scoped.okf_candidate_store.clone(),
+                    scoped.okf_bundle_file_store.clone(),
+                    scoped.drive_workspace.clone(),
+                    scoped.source_store.clone(),
+                    scoped.space_store.clone(),
+                ),
+                rag_documents: scoped.document_store.clone(),
+                retrieval_backend: scoped.retrieval_backend.clone(),
+                retrieval_traces: scoped.retrieval_store.clone(),
+                rag_index_store: Some(scoped.index_store.clone()),
+                rag_embedding_store: Some(scoped.embedding_store.clone()),
+                rag_embedder: self.rag_embedder.clone(),
+                external_engines: self.external_engines.clone(),
+            })
+            .map_err(|error| configuration_error(error.to_string()))?,
+        );
+        Ok(scoped)
     }
 
     pub fn group_launch_capability(

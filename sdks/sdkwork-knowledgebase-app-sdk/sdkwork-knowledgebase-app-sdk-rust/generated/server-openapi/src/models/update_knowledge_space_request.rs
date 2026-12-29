@@ -14,4 +14,8 @@ pub struct UpdateKnowledgeSpaceRequest {
     /// Reclassifies the space to another category code that exists in kb_space_category.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+
+    /// Replaces the short knowledge-base avatar/icon glyph; omitted keeps the stored value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }

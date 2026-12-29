@@ -316,6 +316,7 @@ impl KnowledgeSpaceStore for UnboundSpaceStore {
                 sdkwork_knowledgebase_contract::rag::KnowledgeAgentKnowledgeMode::OkfBundle,
             scope: sdkwork_knowledgebase_contract::KnowledgeSpaceScope::Personal,
             category: Default::default(),
+            icon: None,
         })
     }
 

@@ -48,7 +48,7 @@
     },
     {
       "path": "src/api/knowledge.rs",
-      "sha256": "d7d122b99079b81ec6c4e4017703e34ac4df4dec80dce8c587ce4c84f4f83d76"
+      "sha256": "5dcc5a3fadeb68b69d5a903a3f2ec6a700d9f583f8d85e6291cc0261216e38b5"
     },
     {
       "path": "src/api/mod.rs",
@@ -136,7 +136,11 @@
     },
     {
       "path": "src/models/create_knowledge_space_request.rs",
-      "sha256": "973c6d408e02ece62a5bbf2f2f686bd3b1a70e6156afac86491de378be65343a"
+      "sha256": "9a9019b5fbf5c89e8ab95ae2d1bf7ebf30b2a105b598d506a50327e10ca31b93"
+    },
+    {
+      "path": "src/models/documents_content_list_response.rs",
+      "sha256": "5067285c980f2354d89ebb0a392b0cbd9317a7c4ea44002bf511804e6536601f"
     },
     {
       "path": "src/models/export_knowledge_audit_events_request.rs",
@@ -211,6 +215,18 @@
       "sha256": "af5225ad7174ba9c00e91db614e49657109af4365d98548f6e37bf9e2218d7f3"
     },
     {
+      "path": "src/models/knowledge_browser_list_data.rs",
+      "sha256": "96334b9a2544c7308820e21af92b83f55c7b0089c7a0c2f26f7ac08871b76cf9"
+    },
+    {
+      "path": "src/models/knowledge_browser_node_permissions.rs",
+      "sha256": "18d234212e78f3956793fbf460a547d83e9b65943d07ee1e38f6a8da33c8b3ff"
+    },
+    {
+      "path": "src/models/knowledge_browser_node.rs",
+      "sha256": "cddb6a6966fabe120961824cdb23c8692183d51c4107e1401653ac9b66302d79"
+    },
+    {
       "path": "src/models/knowledge_citation.rs",
       "sha256": "030be62a7f1fdc74255802556b14feb360372e23482097285553fa979ade27f0"
     },
@@ -225,6 +241,10 @@
     {
       "path": "src/models/knowledge_context_pack.rs",
       "sha256": "d81a42995a87d441875d15e218b639ec3394590cc2061ae76c854cb47966bbfb"
+    },
+    {
+      "path": "src/models/knowledge_document_content.rs",
+      "sha256": "594a33a11d6738f54337cc044060301e0800cce464b4112c171e9076e85a7be6"
     },
     {
       "path": "src/models/knowledge_document_list.rs",
@@ -380,7 +400,7 @@
     },
     {
       "path": "src/models/knowledge_space.rs",
-      "sha256": "1d313de6c1f1a3c6c19df0314ba6d6e87307726f478eea97f0af984e59d8dd74"
+      "sha256": "5c82a96b5cf5d12d2ebf70cffd2e7d6bf8b27f216a5d56fee4ca95279d36c33f"
     },
     {
       "path": "src/models/knowledge_tenant_quota_status.rs",
@@ -392,7 +412,7 @@
     },
     {
       "path": "src/models/mod.rs",
-      "sha256": "c88fe2db70d27ee7199ce4b17ddd17caad111dfdbc98616e9d125e389fb32449"
+      "sha256": "0f761ed303e23a5bfadfae02d8afd9f148f11b2b2279a337c172448670114bd5"
     },
     {
       "path": "src/models/okf_bundle_export_create_response201.rs",
@@ -655,6 +675,10 @@
       "sha256": "8bfc6cd82f5f0667914b96e9b48edec8b6873bbbed0234c5ddd1992484ebae62"
     },
     {
+      "path": "src/models/spaces_browser_list_response.rs",
+      "sha256": "9eb45c99da0748ad39d3bc9b208b81b539f1e8862d4666e57113b8748a34dc43"
+    },
+    {
       "path": "src/models/spaces_create_response201.rs",
       "sha256": "417a8f152842c7c776ada7bf941fde9be746ee7fa229b201b1fba5bd64363076"
     },
@@ -709,6 +733,10 @@
     {
       "path": "src/models/spaces_provider_migrations_rollback_response.rs",
       "sha256": "905d67574e4942098ce87d23bd21b56160024d0782bad1a8bc8eee9febe13605"
+    },
+    {
+      "path": "src/models/spaces_retrieve_response.rs",
+      "sha256": "ab1a33d5ba7a5bb3c0f2563c83f04061bad047774473729af5df32f821af7c4b"
     },
     {
       "path": "src/models/tenants_current_list_response.rs",

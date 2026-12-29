@@ -267,19 +267,36 @@ function createBuildPlan(settings, root = workspaceRoot) {
         sourcePath: path.join(root, 'database'),
         label: 'knowledgebase database module',
       },
+      ...(existsSync(path.join(root, 'etc', 'oem'))
+        ? [{
+            archivePath: 'database-modules/sdkwork-knowledgebase/etc/oem',
+            sourcePath: path.join(root, 'etc', 'oem'),
+            label: 'knowledgebase OEM binding catalog',
+          }]
+        : []),
       ...CORE_DATABASE_MODULES.filter((item) => item.repo !== 'sdkwork-knowledgebase').flatMap(
-        (item) => [
-          {
-            archivePath: `database-modules/${item.repo}/${item.sourceUnder}`,
-            sourcePath: path.join(root, '..', item.repo, item.sourceUnder),
-            label: `${item.repo} database module`,
-          },
-          ...(item.extraPaths ?? []).map((extra) => ({
-            archivePath: `database-modules/${item.repo}/${extra}`,
-            sourcePath: path.join(root, '..', item.repo, extra),
-            label: `${item.repo} ${extra}`,
-          })),
-        ],
+        (item) => {
+          const moduleRoot = path.join(root, '..', item.repo);
+          const extraPaths = [...(item.extraPaths ?? [])];
+          if (
+            existsSync(path.join(moduleRoot, 'etc', 'oem'))
+            && !extraPaths.includes('etc/oem')
+          ) {
+            extraPaths.push('etc/oem');
+          }
+          return [
+            {
+              archivePath: `database-modules/${item.repo}/${item.sourceUnder}`,
+              sourcePath: path.join(moduleRoot, item.sourceUnder),
+              label: `${item.repo} database module`,
+            },
+            ...extraPaths.map((extra) => ({
+              archivePath: `database-modules/${item.repo}/${extra}`,
+              sourcePath: path.join(moduleRoot, extra),
+              label: `${item.repo} ${extra}`,
+            })),
+          ];
+        },
       ),
       // Application identity manifest at the install root: IAM tenant
       // provisioning resolves agent.app.config.json under the app root

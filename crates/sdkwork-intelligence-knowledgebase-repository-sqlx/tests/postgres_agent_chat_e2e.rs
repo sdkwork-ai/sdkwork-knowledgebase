@@ -148,6 +148,7 @@ async fn postgres_agent_chat_answers_from_ingested_knowledge_with_citations() {
             scope: Default::default(),
             knowledge_mode: KnowledgeAgentKnowledgeMode::Rag,
             category: Default::default(),
+            icon: None,
         })
         .await
         .expect("create chat e2e space");

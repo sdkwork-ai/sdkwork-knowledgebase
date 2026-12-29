@@ -410,6 +410,17 @@ const backendOperations = [
     status: '201',
     itemRef: '#/components/schemas/KnowledgeSpace',
   }),
+  resource('get', '/backend/v3/api/knowledge/spaces/{spaceId}', {
+    operationId: 'spaces.retrieve',
+    itemRef: '#/components/schemas/KnowledgeSpace',
+  }),
+  browserList('get', '/backend/v3/api/knowledge/spaces/{spaceId}/browser', {
+    operationId: 'spaces.browser.list',
+  }),
+  resource('get', '/backend/v3/api/knowledge/documents/{documentId}/content', {
+    operationId: 'documents.content.list',
+    itemRef: '#/components/schemas/KnowledgeDocumentContent',
+  }),
 ];
 
 function resource(method, routePath, options) {
@@ -1604,8 +1615,11 @@ function listDataSchema(itemSchemaRef, description) {
 }
 
 function alignBrowserContracts(spec) {
-  const operation = spec.paths?.['/app/v3/api/knowledge/spaces/{spaceId}/browser']?.get;
-  if (!operation) {
+  const operations = [
+    spec.paths?.['/app/v3/api/knowledge/spaces/{spaceId}/browser']?.get,
+    spec.paths?.['/backend/v3/api/knowledge/spaces/{spaceId}/browser']?.get,
+  ].filter(Boolean);
+  if (operations.length === 0) {
     removeStaleBrowserSchemas(spec);
     return;
   }
@@ -1616,7 +1630,9 @@ function alignBrowserContracts(spec) {
   }
 
   alignBrowserSchemas(schemas);
-  alignBrowserOperation(operation);
+  for (const operation of operations) {
+    alignBrowserOperation(operation);
+  }
 }
 
 function removeStaleBrowserSchemas(spec) {
@@ -1647,7 +1663,7 @@ function alignBrowserOperation(operation) {
       parameter.description =
         'Browser view selector. For OKF spaces, files lists original files under sources/raw; okf_bundle lists generated bundle files under okf; outputs lists generated output files under output.';
     }
-    if (parameter.name === 'parentId') {
+    if (parameter.name === 'parentId' || parameter.name === 'parent_id') {
       parameter.description =
         'Drive node id of a folder inside the selected browser view root. Omit it to resolve the current view root; the resolved folder id is returned as data.parentId.';
     }

@@ -23,6 +23,10 @@ pub struct CreateKnowledgeSpaceRequest {
     /// Defaults to `general` when omitted.
     #[serde(default)]
     pub category: Option<String>,
+    /// Short knowledge-base avatar glyph (emoji / bounded icon token). Empty or
+    /// omitted leaves the presentation default to the client.
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +41,9 @@ pub struct UpdateKnowledgeSpaceRequest {
     /// Reclassifies the space's content category code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// Replaces the short knowledge-base avatar glyph; omitted keeps the value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 fn default_space_category_code() -> String {
@@ -92,19 +99,24 @@ pub struct KnowledgeSpace {
     )]
     pub id: u64,
     pub uuid: String,
-    /// Server-side ownership metadata used for object-level authorization.
-    ///
-    /// The creating actor is recorded when the space is created and is never
-    /// serialized on the wire, so the public response shape and generated SDK
-    /// models are unchanged. A space always remains reachable by its creator,
-    /// even when the separate Drive ACL projection for it is missing or stale;
-    /// `0` marks a space created before ownership was recorded (or by a
-    /// server-side path without an authenticated actor), which only keeps the
-    /// Drive ACL decision.
-    #[serde(default, skip_serializing)]
+    /// Server-side ownership metadata used for object-level authorization and
+    /// creator presentation. The creating actor is recorded when the space is
+    /// created; `0` marks a space created before ownership was recorded (or by
+    /// a server-side path without an authenticated actor). The wire value is a
+    /// decimal string per the int64 wire rule and is never accepted from the
+    /// request body.
+    #[serde(
+        default,
+        serialize_with = "serialize_u64_as_string",
+        deserialize_with = "deserialize_u64_from_string_or_number"
+    )]
     pub created_by: u64,
     pub name: String,
     pub description: Option<String>,
+    /// Short avatar glyph chosen by the creator; `None` renders the client
+    /// presentation default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     pub drive_space_id: Option<String>,
     pub status: KnowledgeSpaceStatus,
     pub okf_bundle_initialized: bool,

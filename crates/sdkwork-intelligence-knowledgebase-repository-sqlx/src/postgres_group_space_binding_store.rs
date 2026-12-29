@@ -2379,6 +2379,7 @@ async fn insert_group_space(
         created_by: 0,
         name: group_name.to_string(),
         description: None,
+        icon: None,
         drive_space_id: None,
         status: KnowledgeSpaceStatus::Provisioning,
         okf_bundle_initialized: false,
@@ -3154,7 +3155,7 @@ async fn fetch_binding_space(
     };
     let row = sqlx::query(
         r#"
-        SELECT id, uuid, created_by, name, description, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
+        SELECT id, uuid, created_by, name, description, icon, drive_space_id, status, okf_bundle_initialized, knowledge_mode, scope, category
         FROM kb_space
         WHERE tenant_id = $1 AND organization_id = $2 AND id = $3
         "#,
@@ -3447,6 +3448,7 @@ fn group_space_from_row(
         )?,
         name: row.try_get("name").map_err(group_sqlx_error)?,
         description: row.try_get("description").map_err(group_sqlx_error)?,
+        icon: row.try_get("icon").map_err(group_sqlx_error)?,
         drive_space_id: row.try_get("drive_space_id").map_err(group_sqlx_error)?,
         status,
         okf_bundle_initialized: row

@@ -53,6 +53,12 @@ impl PostgresKnowledgeSpaceCategoryStore {
         self
     }
 
+    /// Returns a clone bound to an explicit verified request organization lane.
+    pub fn with_organization_lane(mut self, organization_id: u64) -> Self {
+        self.organization_id = organization_id;
+        self
+    }
+
     fn effective_organization_id(&self, organization_id: Option<u64>) -> u64 {
         organization_id.unwrap_or(self.organization_id)
     }

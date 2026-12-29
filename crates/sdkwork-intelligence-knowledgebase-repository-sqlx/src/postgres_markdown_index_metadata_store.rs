@@ -66,6 +66,12 @@ impl PostgresMarkdownIndexMetadataStore {
         self
     }
 
+    /// Returns a clone bound to an explicit verified request organization lane.
+    pub fn with_organization_lane(mut self, organization_id: u64) -> Self {
+        self.organization_id = organization_id;
+        self
+    }
+
     pub fn with_quota_limits(mut self, quota_limits: KnowledgebaseTenantQuotaLimits) -> Self {
         self.quota_limits = Some(quota_limits);
         self

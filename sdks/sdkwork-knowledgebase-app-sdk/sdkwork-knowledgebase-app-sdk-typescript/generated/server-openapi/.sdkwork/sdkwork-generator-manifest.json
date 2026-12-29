@@ -160,7 +160,7 @@
     },
     {
       "path": "src/types/create-knowledge-space-request.ts",
-      "sha256": "39595e3ec6a0db08d68da5f6fff384e9634a81d7f17243d3e35c0535cbfa856b"
+      "sha256": "dac6e165987cf068c53fc126b92df072dd6f91d19666810836232e34baea9187"
     },
     {
       "path": "src/types/documents-content-list-response.ts",
@@ -524,7 +524,7 @@
     },
     {
       "path": "src/types/knowledge-space.ts",
-      "sha256": "a6077242c697eb197a000cbaac57417b6d116243fc7ded817c657f9e9b93a03e"
+      "sha256": "39e8388f0c87cc40f3b20e76ea5565738267bd9f139d2101f89f61edd7fb8138"
     },
     {
       "path": "src/types/knowledge-wechat-applet-list.ts",
@@ -872,7 +872,7 @@
     },
     {
       "path": "src/types/update-knowledge-space-request.ts",
-      "sha256": "a6bddbebe3063307b2c0591e37b66abf50ae41a7d51fc736bf2e19b8c2a95f80"
+      "sha256": "8063d7c50f9ca14d4171599df7236715bbd16d71122082365c014d4df64c1b8d"
     },
     {
       "path": "src/types/wechat-applets-list-response.ts",
