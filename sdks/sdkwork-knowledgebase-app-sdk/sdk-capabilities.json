@@ -1,0 +1,1158 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:5b5b96a073072d3083fd9464abdef566aebd56b6e7d5c8c03900627fbba2b9da",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-knowledgebase-app-sdk",
+  "sdkName": "sdkwork-knowledgebase-app-sdk",
+  "title": "SDKWork Knowledgebase App API SDK",
+  "sdkOwner": "sdkwork-knowledgebase",
+  "apiAuthority": "sdkwork-knowledgebase-app-api",
+  "apiPrefix": "/app/v3/api",
+  "surface": "app-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "anonymous",
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkKnowledgebaseAppClient",
+  "packageName": "@sdkwork/knowledgebase-app-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/knowledgebase-app-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-app-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-app-sdk-typescript",
+      "generatedOutput": "sdkwork-knowledgebase-app-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-app-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/knowledgebase-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-knowledgebase-app-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-app-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-app-sdk-rust",
+      "generatedOutput": "sdkwork-knowledgebase-app-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-app-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-knowledgebase-app-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "flutter",
+      "packageName": "sdkwork_knowledgebase_app_sdk",
+      "transportPackageName": "sdkwork-knowledgebase-app-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-app-sdk-flutter",
+      "generatedOutput": "sdkwork-knowledgebase-app-sdk-flutter/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-app-sdk-flutter/generated/server-openapi/README.md",
+      "install": "flutter pub add sdkwork_knowledgebase_app_sdk",
+      "status": "materialized",
+      "version": null
+    }
+  ],
+  "resources": [
+    {
+      "name": "knowledge.agentProfiles",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "agentProfiles.create",
+          "callPath": "knowledge.agentProfiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/agent_profiles",
+          "auth": "dual-token",
+          "summary": "Create a knowledge agent profile"
+        },
+        {
+          "operationId": "agentProfiles.retrieve",
+          "callPath": "knowledge.agentProfiles.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge agent profile"
+        },
+        {
+          "operationId": "agentProfiles.update",
+          "callPath": "knowledge.agentProfiles.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Update a knowledge agent profile"
+        },
+        {
+          "operationId": "agentProfiles.delete",
+          "callPath": "knowledge.agentProfiles.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Delete a knowledge agent profile"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.agentProfiles.bindings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "agentProfiles.bindings.list",
+          "callPath": "knowledge.agentProfiles.bindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}/bindings",
+          "auth": "dual-token",
+          "summary": "List agent profile bindings"
+        },
+        {
+          "operationId": "agentProfiles.bindings.create",
+          "callPath": "knowledge.agentProfiles.bindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}/bindings",
+          "auth": "dual-token",
+          "summary": "Create an agent profile binding"
+        },
+        {
+          "operationId": "agentProfiles.bindings.update",
+          "callPath": "knowledge.agentProfiles.bindings.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}/bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Update an agent profile binding"
+        },
+        {
+          "operationId": "agentProfiles.bindings.delete",
+          "callPath": "knowledge.agentProfiles.bindings.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}/bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Delete an agent profile binding"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.agentProfiles.chat",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "agentProfiles.chat.create",
+          "callPath": "knowledge.agentProfiles.chat.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}/chat",
+          "auth": "dual-token",
+          "summary": "Chat with a knowledge-backed agent profile"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.agentProfiles.retrievalPreview",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "agentProfiles.retrievalPreview.create",
+          "callPath": "knowledge.agentProfiles.retrievalPreview.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/agent_profiles/{profileId}/retrieval_preview",
+          "auth": "dual-token",
+          "summary": "Preview retrieval for an agent profile"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.contextBindings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "contextBindings.retrieve",
+          "callPath": "knowledge.contextBindings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/context_bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge space context binding"
+        },
+        {
+          "operationId": "contextBindings.update",
+          "callPath": "knowledge.contextBindings.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/context_bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Update a knowledge space context binding"
+        },
+        {
+          "operationId": "contextBindings.delete",
+          "callPath": "knowledge.contextBindings.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/context_bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Delete a knowledge space context binding"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.contextPacks",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "contextPacks.create",
+          "callPath": "knowledge.contextPacks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/context_packs",
+          "auth": "dual-token",
+          "summary": "Create a knowledge context pack"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.list",
+          "callPath": "knowledge.documents.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/documents",
+          "auth": "dual-token",
+          "summary": "List knowledge documents"
+        },
+        {
+          "operationId": "documents.create",
+          "callPath": "knowledge.documents.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/documents",
+          "auth": "dual-token",
+          "summary": "Create a knowledge document"
+        },
+        {
+          "operationId": "documents.retrieve",
+          "callPath": "knowledge.documents.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/documents/{documentId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge document"
+        },
+        {
+          "operationId": "documents.update",
+          "callPath": "knowledge.documents.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/documents/{documentId}",
+          "auth": "dual-token",
+          "summary": "Update a knowledge document"
+        },
+        {
+          "operationId": "documents.delete",
+          "callPath": "knowledge.documents.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/documents/{documentId}",
+          "auth": "dual-token",
+          "summary": "Delete a knowledge document"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents.content",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.content.list",
+          "callPath": "knowledge.documents.content.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/documents/{documentId}/content",
+          "auth": "dual-token",
+          "summary": "Retrieve authoritative knowledge document content"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents.versions",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.versions.list",
+          "callPath": "knowledge.documents.versions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/documents/{documentId}/versions",
+          "auth": "dual-token",
+          "summary": "List document versions"
+        },
+        {
+          "operationId": "documents.versions.create",
+          "callPath": "knowledge.documents.versions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/documents/{documentId}/versions",
+          "auth": "dual-token",
+          "summary": "Create a document version"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.driveImports",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "driveImports.create",
+          "callPath": "knowledge.driveImports.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/drive_imports",
+          "auth": "dual-token",
+          "summary": "Import a drive object into knowledgebase"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.gitImports",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "gitImports.create",
+          "callPath": "knowledge.gitImports.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/git_imports",
+          "auth": "dual-token",
+          "summary": "Import a Git repository into knowledgebase"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.gitSyncs",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "gitSyncs.create",
+          "callPath": "knowledge.gitSyncs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/git_syncs",
+          "auth": "dual-token",
+          "summary": "Sync knowledge space documents to a Git repository"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.groupLaunches",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "groupLaunches.consume",
+          "callPath": "knowledge.groupLaunches.consume",
+          "action": "consume",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/group_launches/consume",
+          "auth": "dual-token",
+          "summary": "Consume a group knowledgebase launch ticket"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.ingests",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "ingests.create",
+          "callPath": "knowledge.ingests.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/ingests",
+          "auth": "dual-token",
+          "summary": "Create an ingestion job"
+        },
+        {
+          "operationId": "ingests.retrieve",
+          "callPath": "knowledge.ingests.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/ingests/{ingestId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an ingestion job"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.market.listings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "market.listings.list",
+          "callPath": "knowledge.market.listings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/market/listings",
+          "auth": "dual-token",
+          "summary": "List knowledge market catalog listings"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.market.subscriptions",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "market.subscriptions.create",
+          "callPath": "knowledge.market.subscriptions.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/market/subscriptions",
+          "auth": "dual-token",
+          "summary": "Subscribe to a knowledge market listing"
+        },
+        {
+          "operationId": "market.subscriptions.delete",
+          "callPath": "knowledge.market.subscriptions.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/market/subscriptions/{listingId}",
+          "auth": "dual-token",
+          "summary": "Unsubscribe from a knowledge market listing"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.mediaTasks",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "mediaTasks.create",
+          "callPath": "knowledge.mediaTasks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/media_tasks",
+          "auth": "dual-token",
+          "summary": "Create a knowledge media task (image generation or speech-to-text)"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.export",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.export.create",
+          "callPath": "knowledge.okf.bundle.export.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/okf/exports",
+          "auth": "dual-token",
+          "summary": "Create an OKF bundle export"
+        },
+        {
+          "operationId": "okf.bundle.export.retrieve",
+          "callPath": "knowledge.okf.bundle.export.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/exports/{exportId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an OKF bundle export"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.import",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.import.create",
+          "callPath": "knowledge.okf.bundle.import.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/okf/imports",
+          "auth": "dual-token",
+          "summary": "Import an OKF bundle from drive staging"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.index",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.index.retrieve",
+          "callPath": "knowledge.okf.bundle.index.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/index",
+          "auth": "dual-token",
+          "summary": "Retrieve the OKF bundle index"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.log",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.log.retrieve",
+          "callPath": "knowledge.okf.bundle.log.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/log",
+          "auth": "dual-token",
+          "summary": "Retrieve the OKF bundle log"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.profile",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.profile.retrieve",
+          "callPath": "knowledge.okf.bundle.profile.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/profile",
+          "auth": "dual-token",
+          "summary": "Retrieve the OKF bundle profile"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.concepts",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.concepts.list",
+          "callPath": "knowledge.okf.concepts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/concepts",
+          "auth": "dual-token",
+          "summary": "List OKF concepts"
+        },
+        {
+          "operationId": "okf.concepts.retrieve",
+          "callPath": "knowledge.okf.concepts.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/concepts/{conceptId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an OKF concept"
+        },
+        {
+          "operationId": "okf.concepts.delete",
+          "callPath": "knowledge.okf.concepts.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/okf/concepts/{conceptId}",
+          "auth": "dual-token",
+          "summary": "Delete an OKF concept"
+        },
+        {
+          "operationId": "okf.concepts.update",
+          "callPath": "knowledge.okf.concepts.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/knowledge/okf/concepts/upsert",
+          "auth": "dual-token",
+          "summary": "Upsert an OKF concept revision"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.concepts.revisions",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.concepts.revisions.list",
+          "callPath": "knowledge.okf.concepts.revisions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/okf/concepts/{conceptId}/revisions",
+          "auth": "dual-token",
+          "summary": "List OKF concept revisions"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.contextPacks",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.contextPacks.create",
+          "callPath": "knowledge.okf.contextPacks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/okf/context_packs",
+          "auth": "dual-token",
+          "summary": "Create an OKF context pack"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.lintRuns",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.lintRuns.create",
+          "callPath": "knowledge.okf.lintRuns.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/okf/lint_runs",
+          "auth": "dual-token",
+          "summary": "Create an OKF bundle lint run"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.queries",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.queries.create",
+          "callPath": "knowledge.okf.queries.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/okf/queries",
+          "auth": "dual-token",
+          "summary": "Create an OKF query"
+        },
+        {
+          "operationId": "okf.queries.fileAnswer",
+          "callPath": "knowledge.okf.queries.fileAnswer",
+          "action": "fileAnswer",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/okf/queries/{queryId}/file_answer",
+          "auth": "dual-token",
+          "summary": "File an answer for an OKF query"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.providerCatalog",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "providerCatalog.retrieve",
+          "callPath": "knowledge.providerCatalog.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/provider_catalog",
+          "auth": "dual-token",
+          "summary": "List registered Provider implementations for space owners"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.retrievals",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "retrievals.create",
+          "callPath": "knowledge.retrievals.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/retrievals",
+          "auth": "dual-token",
+          "summary": "Create a knowledge retrieval"
+        },
+        {
+          "operationId": "retrievals.retrieve",
+          "callPath": "knowledge.retrievals.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/retrievals/{retrievalId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge retrieval result"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaceCategories",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaceCategories.list",
+          "callPath": "knowledge.spaceCategories.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/space_categories",
+          "auth": "dual-token",
+          "summary": "List knowledge space categories"
+        },
+        {
+          "operationId": "spaceCategories.create",
+          "callPath": "knowledge.spaceCategories.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/space_categories",
+          "auth": "dual-token",
+          "summary": "Create a knowledge space category"
+        },
+        {
+          "operationId": "spaceCategories.retrieve",
+          "callPath": "knowledge.spaceCategories.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/space_categories/{categoryId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge space category"
+        },
+        {
+          "operationId": "spaceCategories.update",
+          "callPath": "knowledge.spaceCategories.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/space_categories/{categoryId}",
+          "auth": "dual-token",
+          "summary": "Update a knowledge space category"
+        },
+        {
+          "operationId": "spaceCategories.delete",
+          "callPath": "knowledge.spaceCategories.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/space_categories/{categoryId}",
+          "auth": "dual-token",
+          "summary": "Delete a knowledge space category"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.list",
+          "callPath": "knowledge.spaces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces",
+          "auth": "dual-token",
+          "summary": "List knowledge spaces"
+        },
+        {
+          "operationId": "spaces.create",
+          "callPath": "knowledge.spaces.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces",
+          "auth": "dual-token",
+          "summary": "Create a knowledge space"
+        },
+        {
+          "operationId": "spaces.retrieve",
+          "callPath": "knowledge.spaces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge space"
+        },
+        {
+          "operationId": "spaces.update",
+          "callPath": "knowledge.spaces.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": "Update a knowledge space"
+        },
+        {
+          "operationId": "spaces.delete",
+          "callPath": "knowledge.spaces.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": "Delete a knowledge space"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.browser",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.browser.list",
+          "callPath": "knowledge.spaces.browser.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/browser",
+          "auth": "dual-token",
+          "summary": "List knowledge browser view"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.contextBindings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.contextBindings.list",
+          "callPath": "knowledge.spaces.contextBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/context_bindings",
+          "auth": "dual-token",
+          "summary": "List knowledge space context bindings"
+        },
+        {
+          "operationId": "spaces.contextBindings.create",
+          "callPath": "knowledge.spaces.contextBindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/context_bindings",
+          "auth": "dual-token",
+          "summary": "Create a knowledge space context binding"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.members",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.members.list",
+          "callPath": "knowledge.spaces.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/members",
+          "auth": "dual-token",
+          "summary": "List knowledge space members"
+        },
+        {
+          "operationId": "spaces.members.create",
+          "callPath": "knowledge.spaces.members.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/members",
+          "auth": "dual-token",
+          "summary": "Grant knowledge space member access"
+        },
+        {
+          "operationId": "spaces.members.delete",
+          "callPath": "knowledge.spaces.members.delete",
+          "action": "delete",
+          "httpMethod": "DELETE",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/members",
+          "auth": "dual-token",
+          "summary": "Revoke knowledge space member access"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.provider",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.provider.update",
+          "callPath": "knowledge.spaces.provider.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/provider",
+          "auth": "dual-token",
+          "summary": "Switch the Provider implementation of a knowledge space"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.providerBindings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.providerBindings.list",
+          "callPath": "knowledge.spaces.providerBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/provider_bindings",
+          "auth": "dual-token",
+          "summary": "List configured Provider bindings for a knowledge space"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wechat.applets",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wechat.applets.list",
+          "callPath": "knowledge.wechat.applets.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/wechat/applets",
+          "auth": "dual-token",
+          "summary": "List WeChat applets"
+        },
+        {
+          "operationId": "wechat.applets.update",
+          "callPath": "knowledge.wechat.applets.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/knowledge/wechat/applets",
+          "auth": "dual-token",
+          "summary": "Replace WeChat applets"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wechat.articles",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wechat.articles.publish",
+          "callPath": "knowledge.wechat.articles.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/wechat/articles/publish",
+          "auth": "dual-token",
+          "summary": "Publish WeChat articles"
+        },
+        {
+          "operationId": "wechat.articles.preview",
+          "callPath": "knowledge.wechat.articles.preview",
+          "action": "preview",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/wechat/articles/preview",
+          "auth": "dual-token",
+          "summary": "Preview WeChat articles"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wechat.callback",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wechat.callback.verify",
+          "callPath": "knowledge.wechat.callback.verify",
+          "action": "verify",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/wechat/callback",
+          "auth": "anonymous",
+          "summary": "Verify a WeChat server callback URL"
+        },
+        {
+          "operationId": "wechat.callback.receive",
+          "callPath": "knowledge.wechat.callback.receive",
+          "action": "receive",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/wechat/callback",
+          "auth": "anonymous",
+          "summary": "Receive a WeChat encrypted server callback message"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wechat.officialAccounts",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wechat.officialAccounts.list",
+          "callPath": "knowledge.wechat.officialAccounts.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/wechat/official_accounts",
+          "auth": "dual-token",
+          "summary": "List WeChat official accounts"
+        },
+        {
+          "operationId": "wechat.officialAccounts.update",
+          "callPath": "knowledge.wechat.officialAccounts.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/app/v3/api/knowledge/wechat/official_accounts",
+          "auth": "dual-token",
+          "summary": "Replace WeChat official accounts"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wechat.officialAccounts.fanTags",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wechat.officialAccounts.fanTags.list",
+          "callPath": "knowledge.wechat.officialAccounts.fanTags.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/wechat/official_accounts/{accountId}/fan_tags",
+          "auth": "dual-token",
+          "summary": "List WeChat official account fan tags"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wikiPublications",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wikiPublications.retrieve",
+          "callPath": "knowledge.wikiPublications.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_publication",
+          "auth": "dual-token",
+          "summary": "Retrieve Wiki publication"
+        },
+        {
+          "operationId": "wikiPublications.activate",
+          "callPath": "knowledge.wikiPublications.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_publication/activate",
+          "auth": "dual-token",
+          "summary": "Activate Wiki publication"
+        },
+        {
+          "operationId": "wikiPublications.pause",
+          "callPath": "knowledge.wikiPublications.pause",
+          "action": "pause",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_publication/pause",
+          "auth": "dual-token",
+          "summary": "Pause Wiki publication"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wikiSourceFiles",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wikiSourceFiles.publish",
+          "callPath": "knowledge.wikiSourceFiles.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_source_files/{sourceFileUuid}/publish",
+          "auth": "dual-token",
+          "summary": "Publish Wiki source file"
+        },
+        {
+          "operationId": "wikiSourceFiles.unpublish",
+          "callPath": "knowledge.wikiSourceFiles.unpublish",
+          "action": "unpublish",
+          "httpMethod": "POST",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_source_files/{sourceFileUuid}/unpublish",
+          "auth": "dual-token",
+          "summary": "Unpublish Wiki source file"
+        },
+        {
+          "operationId": "wikiSourceFiles.list",
+          "callPath": "knowledge.wikiSourceFiles.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_source_files",
+          "auth": "dual-token",
+          "summary": "List Wiki source files"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.wikiSourceFiles.visibility",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "wikiSourceFiles.visibility.update",
+          "callPath": "knowledge.wikiSourceFiles.visibility.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/app/v3/api/knowledge/spaces/{spaceId}/wiki_source_files/{sourceFileUuid}/visibility",
+          "auth": "dual-token",
+          "summary": "Change Wiki source file visibility"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-app-sdk",
+      "role": "appbase-identity-and-session-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-app-api",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-app-sdk",
+        "rust": "sdkwork-iam-app-sdk",
+        "java": "com.sdkwork:sdkwork-iam-app-sdk",
+        "python": "sdkwork-iam-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-app-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-drive-app-sdk",
+      "role": "drive-file-and-media-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive.app",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-app-sdk",
+        "rust": "sdkwork-drive-app-sdk",
+        "java": "com.sdkwork:sdkwork-drive-app-sdk",
+        "python": "sdkwork-drive-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-drive-app-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-memory-app-sdk",
+      "role": "memory-context-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-memory.app",
+      "apiPrefix": "/app/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/memory-app-sdk",
+        "rust": "sdkwork-memory-app-sdk",
+        "java": "com.sdkwork:sdkwork-memory-app-sdk",
+        "python": "sdkwork-memory-app-sdk",
+        "go": "github.com/sdkwork/sdkwork-memory-app-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/knowledgebase-app-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-knowledgebase-app-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-knowledgebase-app-sdk-rust/generated/server-openapi/README.md",
+      "sdkwork-knowledgebase-app-sdk-flutter/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/standardize-knowledgebase-sdk-family.mjs --check",
+      "node tools/knowledgebase_sdk_generate.mjs --check --family sdkwork-knowledgebase-app-sdk",
+      "node sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/generated/server-openapi/bin/publish-core.mjs --language typescript --project-dir sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript/generated/server-openapi --action check",
+      "pnpm --dir sdks/sdkwork-knowledgebase-app-sdk/sdkwork-knowledgebase-app-sdk-typescript typecheck",
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs",
+      "powershell -ExecutionPolicy Bypass -File tools/verify_openapi_operation_ids.ps1"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

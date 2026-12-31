@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:b9770035dc320f759d799e0a62d9ee957a1f2753af3bf3d1a2bf6b682246c782",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-knowledgebase-internal-sdk",
+  "sdkName": "sdkwork-knowledgebase-internal-sdk",
+  "title": "SDKWork Knowledgebase Internal API SDK",
+  "sdkOwner": "sdkwork-knowledgebase",
+  "apiAuthority": "sdkwork-knowledgebase-internal-api",
+  "apiPrefix": "/internal/v3/api",
+  "surface": "internal-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "ingress-token"
+  ],
+  "primaryClient": "SdkworkKnowledgebaseInternalClient",
+  "packageName": "@sdkwork/knowledgebase-internal-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/knowledgebase-internal-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-internal-sdk-typescript",
+      "generatedOutput": "sdkwork-knowledgebase-internal-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-internal-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/knowledgebase-internal-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-knowledgebase-internal-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-internal-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-internal-sdk-rust",
+      "generatedOutput": "sdkwork-knowledgebase-internal-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-internal-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-knowledgebase-internal-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "knowledgebaseInternalWiki.driveEvents",
+      "tag": "knowledgebaseInternalWiki",
+      "operations": [
+        {
+          "operationId": "driveEvents.receive",
+          "callPath": "knowledgebaseInternalWiki.driveEvents.receive",
+          "action": "receive",
+          "httpMethod": "POST",
+          "path": "/internal/v3/api/knowledgebase/drive_events",
+          "auth": "ingress-token",
+          "summary": "Receive a signed Drive event for a Wiki source scope"
+        }
+      ]
+    },
+    {
+      "name": "knowledgebaseInternalWiki.wikiPublications",
+      "tag": "knowledgebaseInternalWiki",
+      "operations": [
+        {
+          "operationId": "wikiPublications.retrieve",
+          "callPath": "knowledgebaseInternalWiki.wikiPublications.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/knowledgebase/wiki_publications/{publicationUuid}",
+          "auth": "ingress-token",
+          "summary": "Retrieve an active public Wiki publication"
+        }
+      ]
+    },
+    {
+      "name": "knowledgebaseInternalWiki.wikiPublications.contents",
+      "tag": "knowledgebaseInternalWiki",
+      "operations": [
+        {
+          "operationId": "wikiPublications.contents.retrieve",
+          "callPath": "knowledgebaseInternalWiki.wikiPublications.contents.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/knowledgebase/wiki_publications/{publicationUuid}/contents/{contentHandle}",
+          "auth": "ingress-token",
+          "summary": "Retrieve one bounded pinned public Wiki representation"
+        }
+      ]
+    },
+    {
+      "name": "knowledgebaseInternalWiki.wikiPublications.navigation",
+      "tag": "knowledgebaseInternalWiki",
+      "operations": [
+        {
+          "operationId": "wikiPublications.navigation.list",
+          "callPath": "knowledgebaseInternalWiki.wikiPublications.navigation.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/knowledgebase/wiki_publications/{publicationUuid}/navigation",
+          "auth": "ingress-token",
+          "summary": "List public Wiki navigation pages"
+        }
+      ]
+    },
+    {
+      "name": "knowledgebaseInternalWiki.wikiPublications.pages",
+      "tag": "knowledgebaseInternalWiki",
+      "operations": [
+        {
+          "operationId": "wikiPublications.pages.search",
+          "callPath": "knowledgebaseInternalWiki.wikiPublications.pages.search",
+          "action": "search",
+          "httpMethod": "GET",
+          "path": "/internal/v3/api/knowledgebase/wiki_publications/{publicationUuid}/pages/search",
+          "auth": "ingress-token",
+          "summary": "Search public Wiki page metadata"
+        }
+      ]
+    },
+    {
+      "name": "knowledgebaseInternalWiki.wikiPublications.routes",
+      "tag": "knowledgebaseInternalWiki",
+      "operations": [
+        {
+          "operationId": "wikiPublications.routes.resolve",
+          "callPath": "knowledgebaseInternalWiki.wikiPublications.routes.resolve",
+          "action": "resolve",
+          "httpMethod": "POST",
+          "path": "/internal/v3/api/knowledgebase/wiki_publications/{publicationUuid}/routes/resolve",
+          "auth": "ingress-token",
+          "summary": "Resolve one normalized public Wiki route"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/knowledgebase-internal-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-knowledgebase-internal-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-knowledgebase-internal-sdk-rust/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": "node sdks/sdkwork-knowledgebase-internal-sdk/bin/generate-sdk.mjs",
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/sdkwork-knowledgebase-internal-sdk/bin/generate-sdk.mjs --check",
+      "node --test sdks/sdkwork-knowledgebase-internal-sdk/tests/sdk-family-smoke.test.mjs",
+      "pnpm --dir sdks/sdkwork-knowledgebase-internal-sdk/sdkwork-knowledgebase-internal-sdk-typescript typecheck",
+      "node sdks/sdkwork-knowledgebase-internal-sdk/sdkwork-knowledgebase-internal-sdk-rust/generated/server-openapi/bin/publish-core.mjs --language rust --project-dir sdks/sdkwork-knowledgebase-internal-sdk/sdkwork-knowledgebase-internal-sdk-rust/generated/server-openapi --action check"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

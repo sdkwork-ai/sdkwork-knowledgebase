@@ -1,0 +1,839 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:a41ba07446cfff1a41eba5fab07ae05db18b25b8a0378496aa9dd529c9b4b0d1",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-knowledgebase-backend-sdk",
+  "sdkName": "sdkwork-knowledgebase-backend-sdk",
+  "title": "SDKWork Knowledgebase Backend API SDK",
+  "sdkOwner": "sdkwork-knowledgebase",
+  "apiAuthority": "sdkwork-knowledgebase-backend-api",
+  "apiPrefix": "/backend/v3/api",
+  "surface": "backend-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "dual-token"
+  ],
+  "primaryClient": "SdkworkKnowledgebaseBackendClient",
+  "packageName": "@sdkwork/knowledgebase-backend-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/knowledgebase-backend-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-backend-sdk-typescript",
+      "generatedOutput": "sdkwork-knowledgebase-backend-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-backend-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/knowledgebase-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-knowledgebase-backend-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-backend-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-backend-sdk-rust",
+      "generatedOutput": "sdkwork-knowledgebase-backend-sdk-rust/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-backend-sdk-rust/generated/server-openapi/README.md",
+      "install": "cargo add sdkwork-knowledgebase-backend-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "knowledge.compliance.auditEvents.anonymizeActor",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "compliance.auditEvents.anonymizeActor.create",
+          "callPath": "knowledge.compliance.auditEvents.anonymizeActor.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/compliance/audit_events/anonymize_actor",
+          "auth": "dual-token",
+          "summary": "Anonymize audit events for a subject"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.compliance.auditEvents.export",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "compliance.auditEvents.export.create",
+          "callPath": "knowledge.compliance.auditEvents.export.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/compliance/audit_events/export",
+          "auth": "dual-token",
+          "summary": "Export knowledge audit events for a subject"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.compliance.auditLegalHolds",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "compliance.auditLegalHolds.list",
+          "callPath": "knowledge.compliance.auditLegalHolds.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/compliance/audit_legal_holds",
+          "auth": "dual-token",
+          "summary": "List active audit legal holds"
+        },
+        {
+          "operationId": "compliance.auditLegalHolds.create",
+          "callPath": "knowledge.compliance.auditLegalHolds.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/compliance/audit_legal_holds",
+          "auth": "dual-token",
+          "summary": "Create an audit legal hold"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.compliance.auditLegalHolds.release",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "compliance.auditLegalHolds.release.create",
+          "callPath": "knowledge.compliance.auditLegalHolds.release.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/compliance/audit_legal_holds/{holdId}/release",
+          "auth": "dual-token",
+          "summary": "Release an audit legal hold"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents.content",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.content.list",
+          "callPath": "knowledge.documents.content.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/documents/{documentId}/content",
+          "auth": "dual-token",
+          "summary": "Retrieve authoritative knowledge document content"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.group.launch",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "group.launch.list",
+          "callPath": "knowledge.group.launch.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/group_launch_capability",
+          "auth": "dual-token",
+          "summary": "Retrieve the group knowledgebase launch capability state for the runtime deployment"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.indexes",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "indexes.list",
+          "callPath": "knowledge.indexes.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/indexes",
+          "auth": "dual-token",
+          "summary": "List knowledge indexes"
+        },
+        {
+          "operationId": "indexes.create",
+          "callPath": "knowledge.indexes.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/indexes",
+          "auth": "dual-token",
+          "summary": "Create a knowledge index"
+        },
+        {
+          "operationId": "indexes.retrieve",
+          "callPath": "knowledge.indexes.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/indexes/{indexId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge index"
+        },
+        {
+          "operationId": "indexes.rebuild",
+          "callPath": "knowledge.indexes.rebuild",
+          "action": "rebuild",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/indexes/{indexId}/rebuild",
+          "auth": "dual-token",
+          "summary": "Rebuild a knowledge index"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.export",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.export.create",
+          "callPath": "knowledge.okf.bundle.export.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/exports",
+          "auth": "dual-token",
+          "summary": "Create an OKF bundle export"
+        },
+        {
+          "operationId": "okf.bundle.export.retrieve",
+          "callPath": "knowledge.okf.bundle.export.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/okf/exports/{exportId}",
+          "auth": "dual-token",
+          "summary": "Retrieve an OKF bundle export"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.files",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.files.list",
+          "callPath": "knowledge.okf.bundle.files.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/okf/bundle/files",
+          "auth": "dual-token",
+          "summary": "List OKF bundle files"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.import",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.import.create",
+          "callPath": "knowledge.okf.bundle.import.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/imports",
+          "auth": "dual-token",
+          "summary": "Import an OKF bundle from drive staging"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.bundle.index",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.bundle.index.rebuild",
+          "callPath": "knowledge.okf.bundle.index.rebuild",
+          "action": "rebuild",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/index/rebuild",
+          "auth": "dual-token",
+          "summary": "Rebuild the OKF bundle index"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.candidates",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.candidates.list",
+          "callPath": "knowledge.okf.candidates.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/okf/candidates",
+          "auth": "dual-token",
+          "summary": "List OKF candidates"
+        },
+        {
+          "operationId": "okf.candidates.approve",
+          "callPath": "knowledge.okf.candidates.approve",
+          "action": "approve",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/candidates/{candidateId}/approve",
+          "auth": "dual-token",
+          "summary": "Approve an OKF candidate"
+        },
+        {
+          "operationId": "okf.candidates.reject",
+          "callPath": "knowledge.okf.candidates.reject",
+          "action": "reject",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/candidates/{candidateId}/reject",
+          "auth": "dual-token",
+          "summary": "Reject an OKF candidate"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.compileJobs",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.compileJobs.create",
+          "callPath": "knowledge.okf.compileJobs.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/compile_jobs",
+          "auth": "dual-token",
+          "summary": "Create an OKF compile job"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.concepts",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.concepts.publish",
+          "callPath": "knowledge.okf.concepts.publish",
+          "action": "publish",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/concepts/{conceptId}/publish",
+          "auth": "dual-token",
+          "summary": "Publish an OKF concept"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.evalRuns",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.evalRuns.create",
+          "callPath": "knowledge.okf.evalRuns.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/eval_runs",
+          "auth": "dual-token",
+          "summary": "Create an OKF eval run"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.lintRuns",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.lintRuns.create",
+          "callPath": "knowledge.okf.lintRuns.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/lint_runs",
+          "auth": "dual-token",
+          "summary": "Create an OKF lint run"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.log.entries",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.log.entries.create",
+          "callPath": "knowledge.okf.log.entries.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/log_entries",
+          "auth": "dual-token",
+          "summary": "Create an OKF log entry"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.okf.profile",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "okf.profile.create",
+          "callPath": "knowledge.okf.profile.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/okf/profile",
+          "auth": "dual-token",
+          "summary": "Create an OKF profile"
+        },
+        {
+          "operationId": "okf.profile.update",
+          "callPath": "knowledge.okf.profile.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/knowledge/okf/profile/{profileId}",
+          "auth": "dual-token",
+          "summary": "Update an OKF profile"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.providerCatalog",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "providerCatalog.retrieve",
+          "callPath": "knowledge.providerCatalog.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/provider_catalog",
+          "auth": "dual-token",
+          "summary": "Retrieve registered knowledge Provider implementations"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.providerCredentialReferences",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "providerCredentialReferences.list",
+          "callPath": "knowledge.providerCredentialReferences.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/provider_credential_references",
+          "auth": "dual-token",
+          "summary": "List Provider credential references"
+        },
+        {
+          "operationId": "providerCredentialReferences.create",
+          "callPath": "knowledge.providerCredentialReferences.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/provider_credential_references",
+          "auth": "dual-token",
+          "summary": "Create a Provider credential reference"
+        },
+        {
+          "operationId": "providerCredentialReferences.retrieve",
+          "callPath": "knowledge.providerCredentialReferences.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/provider_credential_references/{credentialReferenceId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a Provider credential reference"
+        },
+        {
+          "operationId": "providerCredentialReferences.revoke",
+          "callPath": "knowledge.providerCredentialReferences.revoke",
+          "action": "revoke",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/provider_credential_references/{credentialReferenceId}/revoke",
+          "auth": "dual-token",
+          "summary": "Revoke a Provider credential reference"
+        },
+        {
+          "operationId": "providerCredentialReferences.rotate",
+          "callPath": "knowledge.providerCredentialReferences.rotate",
+          "action": "rotate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/provider_credential_references/{credentialReferenceId}/rotate",
+          "auth": "dual-token",
+          "summary": "Rotate a Provider credential reference"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.providerDefault",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "providerDefault.retrieve",
+          "callPath": "knowledge.providerDefault.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/provider_default",
+          "auth": "dual-token",
+          "summary": "Retrieve the default knowledge Provider"
+        },
+        {
+          "operationId": "providerDefault.update",
+          "callPath": "knowledge.providerDefault.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/backend/v3/api/knowledge/provider_default",
+          "auth": "dual-token",
+          "summary": "Update the default knowledge Provider"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.providerHealth",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "providerHealth.list",
+          "callPath": "knowledge.providerHealth.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/provider_health",
+          "auth": "dual-token",
+          "summary": "Retrieve provider health status"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.retrievalProfiles",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "retrievalProfiles.create",
+          "callPath": "knowledge.retrievalProfiles.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/retrieval_profiles",
+          "auth": "dual-token",
+          "summary": "Create a retrieval profile"
+        },
+        {
+          "operationId": "retrievalProfiles.retrieve",
+          "callPath": "knowledge.retrievalProfiles.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/retrieval_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a retrieval profile"
+        },
+        {
+          "operationId": "retrievalProfiles.update",
+          "callPath": "knowledge.retrievalProfiles.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/knowledge/retrieval_profiles/{profileId}",
+          "auth": "dual-token",
+          "summary": "Update a retrieval profile"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.retrievalTraces",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "retrievalTraces.list",
+          "callPath": "knowledge.retrievalTraces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/retrieval_traces",
+          "auth": "dual-token",
+          "summary": "List retrieval traces"
+        },
+        {
+          "operationId": "retrievalTraces.retrieve",
+          "callPath": "knowledge.retrievalTraces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/retrieval_traces/{traceId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a retrieval trace"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.sources",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "sources.list",
+          "callPath": "knowledge.sources.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/sources",
+          "auth": "dual-token",
+          "summary": "List knowledge sources"
+        },
+        {
+          "operationId": "sources.create",
+          "callPath": "knowledge.sources.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/sources",
+          "auth": "dual-token",
+          "summary": "Create a knowledge source"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.list",
+          "callPath": "knowledge.spaces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces",
+          "auth": "dual-token",
+          "summary": "List knowledge spaces"
+        },
+        {
+          "operationId": "spaces.create",
+          "callPath": "knowledge.spaces.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces",
+          "auth": "dual-token",
+          "summary": "Create a knowledge space"
+        },
+        {
+          "operationId": "spaces.retrieve",
+          "callPath": "knowledge.spaces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a knowledge space"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.browser",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.browser.list",
+          "callPath": "knowledge.spaces.browser.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/browser",
+          "auth": "dual-token",
+          "summary": "List knowledge browser view"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.members",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.members.list",
+          "callPath": "knowledge.spaces.members.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/members",
+          "auth": "dual-token",
+          "summary": "List knowledge space members"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.providerBindings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.providerBindings.list",
+          "callPath": "knowledge.spaces.providerBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings",
+          "auth": "dual-token",
+          "summary": "List Provider bindings for a knowledge space"
+        },
+        {
+          "operationId": "spaces.providerBindings.create",
+          "callPath": "knowledge.spaces.providerBindings.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings",
+          "auth": "dual-token",
+          "summary": "Create a Provider binding for a knowledge space"
+        },
+        {
+          "operationId": "spaces.providerBindings.retrieve",
+          "callPath": "knowledge.spaces.providerBindings.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a Provider binding"
+        },
+        {
+          "operationId": "spaces.providerBindings.update",
+          "callPath": "knowledge.spaces.providerBindings.update",
+          "action": "update",
+          "httpMethod": "PATCH",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings/{bindingId}",
+          "auth": "dual-token",
+          "summary": "Update a draft Provider binding"
+        },
+        {
+          "operationId": "spaces.providerBindings.activate",
+          "callPath": "knowledge.spaces.providerBindings.activate",
+          "action": "activate",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings/{bindingId}/activate",
+          "auth": "dual-token",
+          "summary": "Activate a Provider binding"
+        },
+        {
+          "operationId": "spaces.providerBindings.disable",
+          "callPath": "knowledge.spaces.providerBindings.disable",
+          "action": "disable",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings/{bindingId}/disable",
+          "auth": "dual-token",
+          "summary": "Disable a Provider binding"
+        },
+        {
+          "operationId": "spaces.providerBindings.test",
+          "callPath": "knowledge.spaces.providerBindings.test",
+          "action": "test",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_bindings/{bindingId}/test",
+          "auth": "dual-token",
+          "summary": "Test a Provider binding"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.providerMigrations",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.providerMigrations.list",
+          "callPath": "knowledge.spaces.providerMigrations.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_migrations",
+          "auth": "dual-token",
+          "summary": "List Provider migration operations for a knowledge space"
+        },
+        {
+          "operationId": "spaces.providerMigrations.create",
+          "callPath": "knowledge.spaces.providerMigrations.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_migrations",
+          "auth": "dual-token",
+          "summary": "Create a recoverable Provider migration operation"
+        },
+        {
+          "operationId": "spaces.providerMigrations.retrieve",
+          "callPath": "knowledge.spaces.providerMigrations.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_migrations/{migrationOperationId}",
+          "auth": "dual-token",
+          "summary": "Retrieve a Provider migration operation"
+        },
+        {
+          "operationId": "spaces.providerMigrations.rollback",
+          "callPath": "knowledge.spaces.providerMigrations.rollback",
+          "action": "rollback",
+          "httpMethod": "POST",
+          "path": "/backend/v3/api/knowledge/spaces/{spaceId}/provider_migrations/{migrationOperationId}/rollback",
+          "auth": "dual-token",
+          "summary": "Request rollback of a Provider migration operation"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.tenants.current",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "tenants.current.list",
+          "callPath": "knowledge.tenants.current.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/backend/v3/api/knowledge/tenants/current",
+          "auth": "dual-token",
+          "summary": "Retrieve current tenant knowledgebase status"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "workspace": "sdkwork-iam-backend-sdk",
+      "role": "appbase-backend-management-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-iam-backend-api",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/iam-backend-sdk",
+        "rust": "sdkwork-iam-backend-sdk",
+        "java": "com.sdkwork:sdkwork-iam-backend-sdk",
+        "python": "sdkwork-iam-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-iam-backend-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-drive-backend-sdk",
+      "role": "drive-backend-management-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-drive.backend",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/drive-backend-sdk",
+        "rust": "sdkwork-drive-backend-sdk",
+        "java": "com.sdkwork:sdkwork-drive-backend-sdk",
+        "python": "sdkwork-drive-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-drive-backend-sdk"
+      }
+    },
+    {
+      "workspace": "sdkwork-memory-backend-sdk",
+      "role": "memory-backend-management-capability",
+      "required": true,
+      "apiAuthority": "sdkwork-memory.backend",
+      "apiPrefix": "/backend/v3/api",
+      "packageByLanguage": {
+        "typescript": "@sdkwork/memory-backend-sdk",
+        "rust": "sdkwork-memory-backend-sdk",
+        "java": "com.sdkwork:sdkwork-memory-backend-sdk",
+        "python": "sdkwork-memory-backend-sdk",
+        "go": "github.com/sdkwork/sdkwork-memory-backend-sdk"
+      }
+    }
+  ],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/knowledgebase-backend-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-knowledgebase-backend-sdk-typescript/generated/server-openapi/README.md",
+      "sdkwork-knowledgebase-backend-sdk-rust/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/standardize-knowledgebase-sdk-family.mjs --check",
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs",
+      "powershell -ExecutionPolicy Bypass -File tools/verify_openapi_operation_ids.ps1"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:9d0c1c1ff0970238e06f46a61c5b1b73cbeb56d60125dc7751f3455768f30abe",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-knowledgebase-rpc-sdk",
+  "sdkName": "sdkwork-knowledgebase-rpc-sdk",
+  "title": "SDKWork Knowledgebase RPC SDK",
+  "sdkOwner": "sdkwork-knowledgebase",
+  "apiAuthority": "sdkwork-knowledgebase-rpc",
+  "apiPrefix": null,
+  "surface": "rpc",
+  "protocol": "rpc",
+  "authModes": [],
+  "primaryClient": "GroupKnowledgeSpaceLifecycleServiceClient",
+  "packageName": "@sdkwork/knowledgebase-rpc-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/knowledgebase-rpc-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-rpc-sdk-typescript",
+      "generatedOutput": "sdkwork-knowledgebase-rpc-sdk-typescript/generated/proto",
+      "generatedReadme": null,
+      "install": "npm install @sdkwork/knowledgebase-rpc-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    },
+    {
+      "language": "rust",
+      "packageName": "sdkwork-knowledgebase-rpc-sdk-rust",
+      "transportPackageName": "sdkwork-knowledgebase-rpc-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-rpc-sdk-rust",
+      "generatedOutput": "sdkwork-knowledgebase-rpc-sdk-rust/generated/proto",
+      "generatedReadme": null,
+      "install": "cargo add sdkwork-knowledgebase-rpc-sdk-rust",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/knowledgebase-rpc-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": []
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "npx --yes @bufbuild/buf@1.70.0 lint apis/rpc",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-knowledgebase-rpc-sdk/rpc/sdkwork-knowledgebase-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-rust --name SdkworkKnowledgebaseRpc --sdk-name sdkwork-knowledgebase-rpc-sdk --language rust --package-name sdkwork-knowledgebase-rpc-sdk-rust --fixed-sdk-version 0.1.0 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js generate --protocol rpc --input sdks/sdkwork-knowledgebase-rpc-sdk/rpc/sdkwork-knowledgebase-rpc.manifest.json --proto-root apis/rpc --output sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-typescript --name SdkworkKnowledgebaseRpc --sdk-name sdkwork-knowledgebase-rpc-sdk --language typescript --package-name @sdkwork/knowledgebase-rpc-sdk --fixed-sdk-version 0.1.0 --dry-run --no-sync-published-version",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-rust --json",
+      "node ../sdkwork-sdk-generator/bin/sdkgen.js inspect --protocol rpc --output sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-typescript --json",
+      "cargo check --manifest-path sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-rust/Cargo.toml",
+      "npm --prefix sdks/sdkwork-knowledgebase-rpc-sdk/sdkwork-knowledgebase-rpc-sdk-typescript run check"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}

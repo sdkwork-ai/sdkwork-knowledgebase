@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "kind": "sdkwork.sdk.capabilities",
+  "templateVersion": "1",
+  "sourceFingerprint": "sha256:af43456b3e451bcf73d1187e2953721e27976ff3db3f3aabc4402ae0f050d264",
+  "generatedBy": "sdkwork-specs/tools/sync-sdk-docs.mjs",
+  "sdkFamily": "sdkwork-knowledgebase-sdk",
+  "sdkName": "sdkwork-knowledgebase-sdk",
+  "title": "SDKWork Knowledgebase Open API SDK",
+  "sdkOwner": "sdkwork-knowledgebase",
+  "apiAuthority": "sdkwork-knowledgebase-open-api",
+  "apiPrefix": "/knowledge/v3/api",
+  "surface": "open-api",
+  "protocol": "http-openapi",
+  "authModes": [
+    "api-key",
+    "open-api-flexible"
+  ],
+  "primaryClient": "SdkworkKnowledgebaseOpenClient",
+  "packageName": "@sdkwork/knowledgebase-sdk",
+  "languages": [
+    {
+      "language": "typescript",
+      "packageName": "@sdkwork/knowledgebase-sdk",
+      "transportPackageName": "sdkwork-knowledgebase-sdk-generated-typescript",
+      "workspace": "sdkwork-knowledgebase-sdk-typescript",
+      "generatedOutput": "sdkwork-knowledgebase-sdk-typescript/generated/server-openapi",
+      "generatedReadme": "sdkwork-knowledgebase-sdk-typescript/generated/server-openapi/README.md",
+      "install": "npm install @sdkwork/knowledgebase-sdk",
+      "status": "materialized",
+      "version": "0.1.0"
+    }
+  ],
+  "resources": [
+    {
+      "name": "knowledge.contextPacks",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "contextPacks.create",
+          "callPath": "knowledge.contextPacks.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/knowledge/v3/api/context_packs",
+          "auth": "api-key",
+          "summary": "Create a knowledge context pack"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.list",
+          "callPath": "knowledge.documents.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/documents",
+          "auth": "api-key",
+          "summary": "List knowledge documents"
+        },
+        {
+          "operationId": "documents.retrieve",
+          "callPath": "knowledge.documents.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/documents/{documentId}",
+          "auth": "api-key",
+          "summary": "Retrieve a knowledge document"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents.content",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.content.list",
+          "callPath": "knowledge.documents.content.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/documents/{documentId}/content",
+          "auth": "api-key",
+          "summary": "Retrieve authoritative knowledge document content"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.documents.versions",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "documents.versions.list",
+          "callPath": "knowledge.documents.versions.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/documents/{documentId}/versions",
+          "auth": "api-key",
+          "summary": "List document versions"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.ingests",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "ingests.create",
+          "callPath": "knowledge.ingests.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/knowledge/v3/api/ingests",
+          "auth": "api-key",
+          "summary": "Create an ingestion job"
+        },
+        {
+          "operationId": "ingests.retrieve",
+          "callPath": "knowledge.ingests.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/ingests/{ingestId}",
+          "auth": "api-key",
+          "summary": "Retrieve an ingestion job"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.mcp",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "mcp.invoke",
+          "callPath": "knowledge.mcp.invoke",
+          "action": "invoke",
+          "httpMethod": "POST",
+          "path": "/knowledge/v3/api/mcp",
+          "auth": "open-api-flexible",
+          "summary": "Invoke Knowledgebase MCP server"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.providerCatalog",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "providerCatalog.retrieve",
+          "callPath": "knowledge.providerCatalog.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/provider_catalog",
+          "auth": "api-key",
+          "summary": "List registered Provider implementations for space owners"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.retrievals",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "retrievals.create",
+          "callPath": "knowledge.retrievals.create",
+          "action": "create",
+          "httpMethod": "POST",
+          "path": "/knowledge/v3/api/retrievals",
+          "auth": "api-key",
+          "summary": "Create a knowledge retrieval"
+        },
+        {
+          "operationId": "retrievals.retrieve",
+          "callPath": "knowledge.retrievals.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/retrievals/{retrievalId}",
+          "auth": "api-key",
+          "summary": "Retrieve a knowledge retrieval result"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.list",
+          "callPath": "knowledge.spaces.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/spaces",
+          "auth": "api-key",
+          "summary": "List knowledge spaces"
+        },
+        {
+          "operationId": "spaces.retrieve",
+          "callPath": "knowledge.spaces.retrieve",
+          "action": "retrieve",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/spaces/{spaceId}",
+          "auth": "api-key",
+          "summary": "Retrieve a knowledge space"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.browser",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.browser.list",
+          "callPath": "knowledge.spaces.browser.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/spaces/{spaceId}/browser",
+          "auth": "api-key",
+          "summary": "List knowledge browser view"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.provider",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.provider.update",
+          "callPath": "knowledge.spaces.provider.update",
+          "action": "update",
+          "httpMethod": "PUT",
+          "path": "/knowledge/v3/api/spaces/{spaceId}/provider",
+          "auth": "api-key",
+          "summary": "Switch the Provider implementation of a knowledge space"
+        }
+      ]
+    },
+    {
+      "name": "knowledge.spaces.providerBindings",
+      "tag": "knowledge",
+      "operations": [
+        {
+          "operationId": "spaces.providerBindings.list",
+          "callPath": "knowledge.spaces.providerBindings.list",
+          "action": "list",
+          "httpMethod": "GET",
+          "path": "/knowledge/v3/api/spaces/{spaceId}/provider_bindings",
+          "auth": "api-key",
+          "summary": "List configured Provider bindings for a knowledge space"
+        }
+      ]
+    }
+  ],
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md",
+    "agents": "AGENTS.md",
+    "capabilities": "sdk-capabilities.json",
+    "skill": "skills/knowledgebase-sdk-integration/SKILL.md",
+    "repoIndex": "sdks/README.md",
+    "generatedReadmes": [
+      "sdkwork-knowledgebase-sdk-typescript/generated/server-openapi/README.md"
+    ]
+  },
+  "regenerate": {
+    "generate": null,
+    "syncDocs": "node ../sdkwork-specs/tools/sync-sdk-docs.mjs --repo .",
+    "checkDocs": "node ../sdkwork-specs/tools/check-sdk-docs-standard.mjs --repo .",
+    "verify": [
+      "node sdks/standardize-knowledgebase-sdk-family.mjs --check",
+      "node sdks/test/verify-sdk-ownership-boundaries.test.mjs",
+      "powershell -ExecutionPolicy Bypass -File tools/verify_openapi_operation_ids.ps1"
+    ]
+  },
+  "constraints": [
+    "no-raw-http-for-missing-methods",
+    "no-generated-output-edits",
+    "no-local-dto-forks",
+    "no-manual-auth-headers",
+    "no-tenant-selector-parameters",
+    "no-client-generated-trace-id",
+    "no-dependency-api-regeneration",
+    "no-backend-sdk-outside-backend-admin",
+    "no-hardcoded-credentials"
+  ]
+}
