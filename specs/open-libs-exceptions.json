@@ -2,17 +2,5 @@
   "schemaVersion": 1,
   "standard": "OPEN_LIBS_SPEC.md",
   "repository": "sdkwork-knowledgebase",
-  "exceptions": [
-    {
-      "path": "apps/sdkwork-knowledgebase-pc/packages/sdkwork-knowledgebase-pc-search/src/services/buildRelatedMedia.ts",
-      "capability": "search.media.amazon-link",
-      "providers": [
-        "amazon"
-      ],
-      "reason": "Mock related-media results render a public Amazon search URL; no provider API or SDK is used.",
-      "owner": "sdkwork-knowledgebase maintainers",
-      "expires": "2027-03-31",
-      "replacement": "Keep the display-only external search link; no protocol migration is required."
-    }
-  ]
+  "exceptions": []
 }

@@ -1,3 +1,4 @@
+import { DISPLAY_LINKS } from '../generated/displayLinks.generated';
 import type { DocumentMeta } from '@sdkwork/sdkwork-knowledgebase-pc-knowledgebase/services/document';
 import { shouldUseKnowledgebaseDemoFallback } from 'sdkwork-knowledgebase-pc-core';
 import type { SearchMediaItem, SearchRelatedMedia } from '../types';
@@ -335,7 +336,7 @@ function buildWebMediaItems(query: string, lower: string): SearchRelatedMedia {
       { label: '适用场景', value: topic },
       { label: '保修', value: '全国联保 1 年' }
     ],
-    url: 'https://www.amazon.com/s?k=' + encodeURIComponent(query), // open-libs-exception: display-only search link; see specs/open-libs-exceptions.json
+    url: DISPLAY_LINKS.AMAZON_SEARCH_URL + encodeURIComponent(query),
     snippet: '综合电商检索',
     ...overrides
   });
