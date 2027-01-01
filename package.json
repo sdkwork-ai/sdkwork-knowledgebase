@@ -8,6 +8,7 @@
     "@sdkwork/app-topology": "workspace:*"
   },
   "scripts": {
+    "prod": "node ../sdkwork-specs/tools/oem-browser-online-dev.mjs --root . --deployment-profile cloud --environment production",
     "workflow:materialize-client-env": "node ../sdkwork-specs/tools/materialize-client-env.mjs --root .",
     "check:client-env": "node ../sdkwork-specs/tools/materialize-client-env.mjs --root . --check",
     "check:cors-standard": "node ../sdkwork-specs/tools/check-cors-standard.mjs --root .",
