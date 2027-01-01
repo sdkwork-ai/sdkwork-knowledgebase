@@ -335,7 +335,7 @@ function buildWebMediaItems(query: string, lower: string): SearchRelatedMedia {
       { label: '适用场景', value: topic },
       { label: '保修', value: '全国联保 1 年' }
     ],
-    url: 'https://www.amazon.com/s?k=' + encodeURIComponent(query),
+    url: 'https://www.amazon.com/s?k=' + encodeURIComponent(query), // open-libs-exception: display-only search link; see specs/open-libs-exceptions.json
     snippet: '综合电商检索',
     ...overrides
   });
