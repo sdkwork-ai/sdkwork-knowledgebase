@@ -454,7 +454,7 @@ impl<'a> KnowledgeWechatService<'a> {
         if account
             .app_secret
             .as_deref()
-            .map_or(true, |secret| is_blank(Some(secret)))
+            .is_none_or(|secret| is_blank(Some(secret)))
         {
             return Err(KnowledgeWechatServiceError::InvalidRequest(format!(
                 "official account {} is missing appSecret",

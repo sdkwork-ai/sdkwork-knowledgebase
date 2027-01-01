@@ -474,7 +474,7 @@ impl WechatApiClient {
         let payload = serde_json::json!({
             "articles": articles
                 .iter()
-                .map(|article| WechatDraftArticlePayload::from(article))
+                .map(WechatDraftArticlePayload::from)
                 .collect::<Vec<_>>(),
         });
         let response = self

@@ -12,6 +12,8 @@ name = "sdkwork_intelligence_knowledgebase_service"
 [lints]
 workspace = true
 [dependencies]
+sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
+sdkwork-open-github = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-github" }
 ammonia.workspace = true
 async-trait.workspace = true
 cloudrouter-open-sdk.workspace = true

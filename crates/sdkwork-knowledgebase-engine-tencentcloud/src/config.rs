@@ -10,10 +10,15 @@ pub const TENCENTCLOUD_ALLOW_PRIVATE_NETWORK_ENV: &str =
 pub const TENCENTCLOUD_REGION_ENV: &str = "SDKWORK_KNOWLEDGEBASE_TENCENTCLOUD_REGION";
 pub const TENCENTCLOUD_KNOWLEDGE_BASE_ID_ENV: &str =
     "SDKWORK_KNOWLEDGEBASE_TENCENTCLOUD_KNOWLEDGE_BASE_ID";
-pub const TENCENTCLOUD_DEFAULT_BASE_URL: &str = "https://lkeap.tencentcloudapi.com";
-pub const TENCENTCLOUD_DEFAULT_REGION: &str = "ap-guangzhou";
-pub const TENCENTCLOUD_SERVICE: &str = "lkeap";
-pub const TENCENTCLOUD_API_VERSION: &str = "2024-05-22";
+pub const TENCENTCLOUD_DEFAULT_BASE_URL: &str =
+    sdkwork_open_tencentcloud::knowledge::LKEAP_BASE_URL;
+pub const TENCENTCLOUD_DEFAULT_REGION: &str =
+    sdkwork_open_tencentcloud::knowledge::LKEAP_DEFAULT_REGION;
+#[allow(dead_code)]
+pub const TENCENTCLOUD_SERVICE: &str = sdkwork_open_tencentcloud::knowledge::LKEAP_SERVICE;
+#[allow(dead_code)]
+pub const TENCENTCLOUD_API_VERSION: &str =
+    sdkwork_open_tencentcloud::knowledge::LKEAP_API_VERSION;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct TencentcloudConnectorConfig {

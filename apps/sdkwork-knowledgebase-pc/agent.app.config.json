@@ -17,7 +17,7 @@
     "identifiers": {
       "packageName": null,
       "bundleId": null,
-      "desktopAppId": "com.sdkwork.knowledgebase.pc.desktop",
+      "desktopAppId": "com.sdkwork.knowledgebase.pc",
       "containerImage": "registry.sdkwork.com/apps/sdkwork-knowledgebase-pc"
     }
   },

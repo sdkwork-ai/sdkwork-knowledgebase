@@ -9,7 +9,8 @@ pub const HUAWEICLOUD_ALLOW_PRIVATE_NETWORK_ENV: &str =
     "SDKWORK_KNOWLEDGEBASE_HUAWEICLOUD_ALLOW_PRIVATE_NETWORK";
 pub const HUAWEICLOUD_KNOWLEDGE_BASE_ID_ENV: &str =
     "SDKWORK_KNOWLEDGEBASE_HUAWEICLOUD_KNOWLEDGE_BASE_ID";
-pub const HUAWEICLOUD_DEFAULT_BASE_URL: &str = "https://aiae.appstage.myhuaweicloud.com";
+pub const HUAWEICLOUD_DEFAULT_BASE_URL: &str =
+    sdkwork_open_huawei::knowledge::KNOWLEDGE_DEFAULT_BASE_URL;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct HuaweicloudConnectorConfig {

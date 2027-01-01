@@ -13,6 +13,8 @@ name = "sdkwork_knowledgebase_engine_huaweicloud"
 workspace = true
 
 [dependencies]
+sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
+sdkwork-open-huawei = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-huawei" }
 async-trait.workspace = true
 reqwest.workspace = true
 serde.workspace = true

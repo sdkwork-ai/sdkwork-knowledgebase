@@ -13,6 +13,8 @@ name = "sdkwork_knowledgebase_engine_tencentcloud"
 workspace = true
 
 [dependencies]
+sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
+sdkwork-open-tencentcloud = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-tencentcloud" }
 async-trait.workspace = true
 hex = "0.4"
 hmac = "0.13"
