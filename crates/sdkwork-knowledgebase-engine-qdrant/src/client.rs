@@ -105,7 +105,7 @@ impl QdrantApiClient {
             .map_err(KnowledgeEngineError::from)?;
         let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
         let hits = parse_search_hits(&payload)
-            .map_err(KnowledgeEngineError::from)?
+            .map_err(qdrant_response_error)?
             .into_iter()
             .map(|hit| scoped_hit(space_id, hit))
             .collect();
@@ -140,7 +140,7 @@ impl QdrantApiClient {
             .map_err(KnowledgeEngineError::from)?;
         let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
         let point = parse_point(&payload)
-            .map_err(KnowledgeEngineError::from)?
+            .map_err(qdrant_response_error)?
             .ok_or_else(|| {
                 KnowledgeEngineError::NotFound(format!(
                     "qdrant point not found: collection={collection_name} id={point_id}"
@@ -177,13 +177,17 @@ impl QdrantApiClient {
             .map_err(KnowledgeEngineError::from)?;
         let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
         parse_collection_info(&payload)
-            .map_err(KnowledgeEngineError::from)?
+            .map_err(qdrant_response_error)?
             .ok_or_else(|| {
                 KnowledgeEngineError::Internal(
                     "qdrant collection payload missing result".to_string(),
                 )
             })
     }
+}
+
+fn qdrant_response_error(error: serde_json::Error) -> KnowledgeEngineError {
+    KnowledgeEngineError::Internal(format!("qdrant response parse failed: {error}"))
 }
 
 fn scoped_hit(space_id: u64, hit: QdrantHit) -> KnowledgeEngineSearchHit {
