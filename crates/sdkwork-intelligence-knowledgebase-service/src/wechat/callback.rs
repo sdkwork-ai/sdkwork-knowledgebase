@@ -18,18 +18,10 @@
 
 use std::collections::VecDeque;
 
-use aes::Aes256;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use base64::Engine;
-use cbc::cipher::{BlockModeDecrypt, KeyIvInit};
-use sdkwork_utils_rust::secure_compare;
-use sha1::Digest as Sha1Digest;
 use thiserror::Error;
 
 use crate::ports::knowledge_drive_storage::KnowledgeDriveStorage;
 use crate::wechat::config_store::WechatConfigStore;
-
-type Aes256CbcDec = cbc::Decryptor<Aes256>;
 
 /// Mirrors the Drive webhook replay window (`wiki_event_consumer.rs`).
 pub const CALLBACK_TIMESTAMP_WINDOW_SECONDS: i64 = 300;
@@ -37,8 +29,6 @@ pub const CALLBACK_TIMESTAMP_WINDOW_SECONDS: i64 = 300;
 pub const MAX_DECRYPTED_MESSAGE_BYTES: usize = 64 * 1024;
 /// Base64 expansion of the largest accepted ciphertext plus slack.
 const MAX_ENCRYPT_B64_CHARS: usize = 96 * 1024;
-const RANDOM_PREFIX_BYTES: usize = 16;
-const MESSAGE_LENGTH_PREFIX_BYTES: usize = 4;
 /// Top-level callback field values (MsgType, FromUserName, MsgId, ...) are small;
 /// larger "values" mean a malformed or hostile payload.
 const MAX_CALLBACK_FIELD_BYTES: usize = 256;
@@ -119,14 +109,7 @@ pub struct WechatCallbackReceipt {
 /// Computes WeChat's callback signature: SHA-1 over the lexicographically sorted
 /// concatenation of the four wire values, lowercase hex.
 pub fn callback_signature(token: &str, timestamp: &str, nonce: &str, encrypt: &str) -> String {
-    let mut parts = [token, timestamp, nonce, encrypt];
-    parts.sort_unstable();
-    let digest = sha1::Sha1::digest(parts.concat().as_bytes());
-    let mut hex = String::with_capacity(40);
-    for byte in digest {
-        hex.push_str(&format!("{byte:02x}"));
-    }
-    hex
+    sdkwork_wechat_protocol::crypto::signature(&[token, timestamp, nonce, encrypt])
 }
 
 /// Timing-safe callback signature comparison against WeChat's hex digest.
@@ -140,8 +123,10 @@ pub fn verify_callback_signature(
     if signature.is_empty() || signature.len() > MAX_CALLBACK_SIGNATURE_CHARS {
         return false;
     }
-    let expected = callback_signature(token, timestamp, nonce, encrypt);
-    secure_compare(&expected, &signature.to_ascii_lowercase())
+    sdkwork_wechat_protocol::crypto::verify_signature(
+        &[token, timestamp, nonce, encrypt],
+        signature,
+    )
 }
 
 pub fn timestamp_outside_window(timestamp_secs: i64, now_secs: i64) -> bool {
@@ -170,76 +155,30 @@ pub fn decrypt_wechat_message(
     encoding_aes_key_b64: &str,
     encrypt_b64: &str,
 ) -> Result<DecryptedWechatMessage, WechatCallbackCryptoError> {
-    let key = decode_encoding_aes_key(encoding_aes_key_b64)?;
-    if encrypt_b64.is_empty() || encrypt_b64.len() > MAX_ENCRYPT_B64_CHARS {
-        return Err(WechatCallbackCryptoError::PayloadTooLarge);
-    }
-    let mut ciphertext = BASE64_STANDARD
-        .decode(encrypt_b64)
-        .map_err(|_| WechatCallbackCryptoError::InvalidEncoding)?;
-    if ciphertext.is_empty() || ciphertext.len() % 16 != 0 {
-        return Err(WechatCallbackCryptoError::MalformedPayload(
-            "ciphertext is not a multiple of the AES block size".to_string(),
-        ));
-    }
-    let plain = Aes256CbcDec::new_from_slices(&key, &key[..16])
-        .map_err(|_| WechatCallbackCryptoError::InvalidAesKey("bad key or iv length".to_string()))?
-        .decrypt_padded::<cbc::cipher::block_padding::Pkcs7>(&mut ciphertext)
-        .map_err(|_| WechatCallbackCryptoError::Decrypt)?;
-    split_wechat_plain(plain)
-}
-
-fn decode_encoding_aes_key(
-    encoding_aes_key_b64: &str,
-) -> Result<Vec<u8>, WechatCallbackCryptoError> {
-    let trimmed = encoding_aes_key_b64.trim();
-    // WeChat issues a 43-char key; the standard encoding needs one "=" pad char.
-    let padded: String = match trimmed.chars().count() {
-        43 => format!("{trimmed}="),
-        44 => trimmed.to_string(),
-        _ => {
-            return Err(WechatCallbackCryptoError::InvalidAesKey(
-                "EncodingAESKey must be 43 base64 characters".to_string(),
-            ))
-        }
-    };
-    let key = BASE64_STANDARD.decode(padded.as_bytes()).map_err(|_| {
-        WechatCallbackCryptoError::InvalidAesKey("key is not valid base64".to_string())
-    })?;
-    if key.len() != 32 {
-        return Err(WechatCallbackCryptoError::InvalidAesKey(
-            "key must decode to 32 bytes".to_string(),
-        ));
-    }
-    Ok(key)
-}
-
-fn split_wechat_plain(plain: &[u8]) -> Result<DecryptedWechatMessage, WechatCallbackCryptoError> {
-    if plain.len() < RANDOM_PREFIX_BYTES + MESSAGE_LENGTH_PREFIX_BYTES {
-        return Err(WechatCallbackCryptoError::MalformedPayload(
-            "decrypted payload is shorter than the WeChat envelope".to_string(),
-        ));
-    }
-    let message_len = u32::from_be_bytes([
-        plain[RANDOM_PREFIX_BYTES],
-        plain[RANDOM_PREFIX_BYTES + 1],
-        plain[RANDOM_PREFIX_BYTES + 2],
-        plain[RANDOM_PREFIX_BYTES + 3],
-    ]) as usize;
-    let message_end = RANDOM_PREFIX_BYTES + MESSAGE_LENGTH_PREFIX_BYTES + message_len;
-    if message_len > MAX_DECRYPTED_MESSAGE_BYTES || message_end > plain.len() {
-        return Err(WechatCallbackCryptoError::PayloadTooLarge);
-    }
-    let message = plain[RANDOM_PREFIX_BYTES + MESSAGE_LENGTH_PREFIX_BYTES..message_end].to_vec();
-    let receive_id = String::from_utf8_lossy(&plain[message_end..])
-        .trim_end_matches(char::from(0))
-        .to_string();
+    let envelope = sdkwork_wechat_protocol::crypto::decode_encrypted_envelope(
+        encoding_aes_key_b64,
+        encrypt_b64,
+        MAX_ENCRYPT_B64_CHARS,
+        MAX_DECRYPTED_MESSAGE_BYTES,
+    )?;
     Ok(DecryptedWechatMessage {
-        message,
-        receive_id,
+        message: envelope.message,
+        receive_id: envelope.receive_id,
     })
 }
 
+impl From<sdkwork_wechat_protocol::crypto::EnvelopeDecodeError> for WechatCallbackCryptoError {
+    fn from(error: sdkwork_wechat_protocol::crypto::EnvelopeDecodeError) -> Self {
+        use sdkwork_wechat_protocol::crypto::EnvelopeDecodeError as EnvelopeError;
+        match error {
+            EnvelopeError::InvalidEncodingAesKey(detail) => Self::InvalidAesKey(detail),
+            EnvelopeError::InvalidEncoding => Self::InvalidEncoding,
+            EnvelopeError::Decrypt => Self::Decrypt,
+            EnvelopeError::MalformedPayload(detail) => Self::MalformedPayload(detail),
+            EnvelopeError::PayloadTooLarge => Self::PayloadTooLarge,
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundedWechatMessageFields {
     pub msg_type: String,
@@ -365,45 +304,9 @@ fn extract_xml_tag_value(
     tag: &str,
     max_bytes: usize,
 ) -> Result<Option<String>, WechatCallbackCryptoError> {
-    let Some(open) = xml.find(&format!("<{tag}>")) else {
-        return Ok(None);
-    };
-    let value_start = open + tag.len() + 2;
-    let closing = format!("</{tag}>");
-    let Some(close) = xml[value_start..].find(&closing) else {
-        return Err(WechatCallbackCryptoError::MalformedPayload(format!(
-            "{tag} element is not closed"
-        )));
-    };
-    let raw = &xml[value_start..value_start + close];
-    let value = decode_simple_xml_text(raw);
-    if value.len() > max_bytes || value.contains('<') {
-        return Err(WechatCallbackCryptoError::MalformedPayload(format!(
-            "{tag} value is out of bounds"
-        )));
-    }
-    Ok(Some(value))
+    sdkwork_wechat_protocol::xml::extract_bounded_xml_tag(xml, tag, max_bytes)
+        .map_err(|error| WechatCallbackCryptoError::MalformedPayload(error.to_string()))
 }
-
-/// Decodes CDATA and the five predefined XML entities; numeric character references
-/// are rejected by the caller's `<` guard and unknown entities pass through so a
-/// hostile payload cannot smuggle markup past the bound check.
-fn decode_simple_xml_text(raw: &str) -> String {
-    let inner = raw
-        .strip_prefix("<![CDATA[")
-        .and_then(|value| value.strip_suffix("]]>"));
-    let value = match inner {
-        Some(cdata) => cdata.to_string(),
-        None => raw
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
-            .replace("&amp;", "&"),
-    };
-    value.trim().to_string()
-}
-
 /// Process-wide bounded seen-set for callback replay protection: at most
 /// `BOUNDED_REPLAY_SEEN_CAPACITY` keys, oldest evicted first. Returns `true` when
 /// the key was already recorded (a replay).
@@ -731,6 +634,9 @@ fn ensure_request_tenant(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use aes::Aes256;
+    use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+    use base64::Engine;
     use cbc::cipher::{block_padding::Pkcs7, BlockModeEncrypt, KeyIvInit};
     type Aes256CbcEnc = cbc::Encryptor<Aes256>;
 
@@ -744,14 +650,17 @@ mod tests {
     }
 
     fn test_aes_key32() -> [u8; 32] {
-        decode_encoding_aes_key(TEST_AES_KEY_43)
+        let mut padded = TEST_AES_KEY_43.to_string();
+        padded.push('=');
+        BASE64_STANDARD
+            .decode(padded)
             .expect("test key")
             .try_into()
             .expect("32 byte key")
     }
 
     fn encrypt_wechat_blob(key: &[u8; 32], message: &str, receive_id: &str) -> Vec<u8> {
-        let mut plain = [0u8; RANDOM_PREFIX_BYTES].to_vec();
+        let mut plain = [0u8; 16].to_vec();
         plain.extend_from_slice(&(message.len() as u32).to_be_bytes());
         plain.extend_from_slice(message.as_bytes());
         plain.extend_from_slice(receive_id.as_bytes());
@@ -816,8 +725,7 @@ mod tests {
 
     #[test]
     fn decrypt_roundtrips_wechat_envelope_and_receive_id() {
-        let mut key_bytes = [0u8; 32];
-        key_bytes.copy_from_slice(&decode_encoding_aes_key(TEST_AES_KEY_43).expect("test key"));
+        let key_bytes = test_aes_key32();
         let message = "<xml><MsgType><![CDATA[text]]></MsgType></xml>";
         let blob = encode_b64(&encrypt_wechat_blob(&key_bytes, message, "wx-receive-id"));
 
@@ -829,7 +737,7 @@ mod tests {
 
     #[test]
     fn decrypt_rejects_bad_padding_and_structure() {
-        let key = decode_encoding_aes_key(TEST_AES_KEY_43).expect("test key");
+        let key = test_aes_key32();
         // Valid base64, wrong size and content.
         assert!(matches!(
             decrypt_wechat_message(TEST_AES_KEY_43, &BASE64_STANDARD.encode([0u8; 8])),
@@ -850,9 +758,8 @@ mod tests {
 
     #[test]
     fn decrypt_rejects_oversize_message_length() {
-        let mut key_bytes = [0u8; 32];
-        key_bytes.copy_from_slice(&decode_encoding_aes_key(TEST_AES_KEY_43).expect("test key"));
-        let mut plain = [0u8; RANDOM_PREFIX_BYTES].to_vec();
+        let key_bytes = test_aes_key32();
+        let mut plain = [0u8; 16].to_vec();
         // Declared length far beyond the decrypted cap; bounds must reject it.
         plain.extend_from_slice(&(u32::MAX).to_be_bytes());
         plain.extend_from_slice(b"trailing");
