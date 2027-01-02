@@ -15,13 +15,11 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 reqwest.workspace = true
-serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 sdkwork-intelligence-knowledgebase-service.workspace = true
-sdkwork-utils-rust.workspace = true
 sdkwork-knowledgebase-contract.workspace = true
 sdkwork-knowledgebase-provider-runtime.workspace = true
+sdkwork-open-haystack = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-haystack" }
 tracing = "0.1"
 zeroize.workspace = true
 

@@ -6,11 +6,14 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineSearchHit, KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
-    encoded_path_segment, is_path_segment_id, ProviderExecutionContext, ProviderHttpRequest,
-    ProviderOperation, ProviderRuntime,
+    ProviderExecutionContext, ProviderHttpRequest, ProviderOperation, ProviderRuntime,
 };
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use sdkwork_open_haystack::{
+    deepset_cloud_pipeline_url, deepset_cloud_search_body, deepset_cloud_search_url,
+    extract_haystack_documents, hayhooks_run_body, hayhooks_run_url, hayhooks_status_url,
+    HaystackDocumentRecord,
+};
+use serde_json::Value;
 
 use crate::config::{HaystackConnectorConfig, HaystackDeploymentMode};
 use crate::HAYSTACK_IMPLEMENTATION_ID;
@@ -19,15 +22,6 @@ use crate::HAYSTACK_IMPLEMENTATION_ID;
 pub struct HaystackApiClient {
     config: HaystackConnectorConfig,
     http: ProviderRuntime,
-}
-
-#[derive(Debug, Clone)]
-struct HaystackDocumentRecord {
-    document_id: String,
-    title: String,
-    content: String,
-    score: Option<f64>,
-    source_uri: Option<String>,
 }
 
 impl HaystackApiClient {
@@ -44,42 +38,21 @@ impl HaystackApiClient {
         ProviderExecutionContext::for_system_health(HAYSTACK_IMPLEMENTATION_ID)
     }
 
-    /// Binding-controlled workspace and pipeline names are spliced into URL
-    /// paths, so they are validated and percent-encoded at every interpolation
-    /// point.
-    fn validated_id<'a>(kind: &str, value: &'a str) -> Result<&'a str, KnowledgeEngineError> {
-        if is_path_segment_id(value) {
-            Ok(value)
-        } else {
-            Err(KnowledgeEngineError::Validation(format!(
-                "Haystack {kind} must match [A-Za-z0-9._:-]{{1,256}}"
-            )))
-        }
-    }
-
     pub async fn connector_health(
         &self,
         workspace: Option<&str>,
         pipeline: &str,
     ) -> Result<(), KnowledgeEngineError> {
         let url = match self.config.deployment_mode {
-            HaystackDeploymentMode::Hayhooks => {
-                format!("{}/status", self.config.base_url.trim_end_matches('/'))
-            }
+            HaystackDeploymentMode::Hayhooks => hayhooks_status_url(&self.config.base_url),
             HaystackDeploymentMode::DeepsetCloud => {
                 let workspace = workspace.ok_or_else(|| {
                     KnowledgeEngineError::Validation(
                         "Haystack cloud health requires workspace name".to_string(),
                     )
                 })?;
-                let workspace = Self::validated_id("workspace name", workspace)?;
-                let pipeline = Self::validated_id("pipeline name", pipeline)?;
-                format!(
-                    "{}/api/v1/workspaces/{}/pipelines/{}",
-                    self.config.base_url.trim_end_matches('/'),
-                    encoded_path_segment(workspace),
-                    encoded_path_segment(pipeline),
-                )
+                deepset_cloud_pipeline_url(&self.config.base_url, workspace, pipeline)
+                    .map_err(KnowledgeEngineError::Validation)?
             }
         };
 
@@ -179,14 +152,9 @@ impl HaystackApiClient {
         pipeline: &str,
         query: &str,
     ) -> Result<Value, KnowledgeEngineError> {
-        let pipeline = Self::validated_id("pipeline name", pipeline)?;
-        let url = format!(
-            "{}/{}/run",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(pipeline),
-        );
-        let mut body = json!({});
-        body[self.config.query_field.clone()] = Value::String(query.to_string());
+        let url = hayhooks_run_url(&self.config.base_url, pipeline)
+            .map_err(KnowledgeEngineError::Validation)?;
+        let body = hayhooks_run_body(&self.config.query_field, query);
 
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
@@ -216,24 +184,13 @@ impl HaystackApiClient {
                 "Haystack cloud search requires workspace name".to_string(),
             )
         })?;
-        let workspace = Self::validated_id("workspace name", workspace)?;
-        let pipeline = Self::validated_id("pipeline name", pipeline)?;
-        let url = format!(
-            "{}/api/v1/workspaces/{}/pipelines/{}/search",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(workspace),
-            encoded_path_segment(pipeline),
-        );
+        let url = deepset_cloud_search_url(&self.config.base_url, workspace, pipeline)
+            .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.config.api_key.as_ref().map(|value| value.as_str()))
             .map_err(KnowledgeEngineError::from)?
-            .json(&json!({
-                "queries": [query],
-                "params": {
-                    "retriever": { "top_k": top_k }
-                }
-            }))
+            .json(&deepset_cloud_search_body(query, top_k))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -258,106 +215,10 @@ fn map_record_to_hit(space_id: u64, record: HaystackDocumentRecord) -> Knowledge
     }
 }
 
-fn extract_haystack_documents(value: &Value) -> Vec<HaystackDocumentRecord> {
-    let mut documents = Vec::new();
-    collect_document_nodes(value, &mut documents);
-    documents
-}
-
-fn collect_document_nodes(value: &Value, out: &mut Vec<HaystackDocumentRecord>) {
-    match value {
-        Value::Array(items) => {
-            for item in items {
-                collect_document_nodes(item, out);
-            }
-        }
-        Value::Object(map) => {
-            if looks_like_document(map) {
-                if let Some(record) = parse_document_object(map) {
-                    out.push(record);
-                    return;
-                }
-            }
-
-            for key in ["documents", "results", "answers", "retriever", "data"] {
-                if let Some(nested) = map.get(key) {
-                    collect_document_nodes(nested, out);
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-fn looks_like_document(map: &serde_json::Map<String, Value>) -> bool {
-    map.contains_key("content")
-        || map.contains_key("page_content")
-        || map.contains_key("text")
-        || map.contains_key("document")
-}
-
-fn parse_document_object(map: &serde_json::Map<String, Value>) -> Option<HaystackDocumentRecord> {
-    let content = map
-        .get("content")
-        .or_else(|| map.get("page_content"))
-        .or_else(|| map.get("text"))
-        .or_else(|| map.get("document"))
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())?
-        .to_string();
-
-    let meta = map
-        .get("meta")
-        .or_else(|| map.get("metadata"))
-        .cloned()
-        .unwrap_or(Value::Null);
-
-    let document_id = map
-        .get("id")
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-        .or_else(|| meta_string(&meta, "id"))
-        .unwrap_or_else(|| chunk_id_from_content(&content));
-
-    let title = meta_string(&meta, "title")
-        .or_else(|| meta_string(&meta, "source"))
-        .or_else(|| meta_string(&meta, "name"))
-        .or_else(|| map.get("title").and_then(Value::as_str).map(str::to_string))
-        .unwrap_or_else(|| document_id.clone());
-
-    let score = map
-        .get("score")
-        .or_else(|| map.get("similarity"))
-        .and_then(Value::as_f64);
-
-    let source_uri = meta_string(&meta, "source")
-        .or_else(|| meta_string(&meta, "url"))
-        .or_else(|| meta_string(&meta, "file_path"));
-
-    Some(HaystackDocumentRecord {
-        document_id,
-        title,
-        content,
-        score,
-        source_uri,
-    })
-}
-
-fn meta_string(meta: &Value, key: &str) -> Option<String> {
-    meta.get(key)
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-}
-
-pub fn chunk_id_from_content(content: &str) -> String {
-    let digest = Sha256::digest(content.as_bytes());
-    sdkwork_utils_rust::encoding::hex_encode(&digest)[..16].to_string()
-}
-
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]

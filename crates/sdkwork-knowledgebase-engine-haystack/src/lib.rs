@@ -21,12 +21,13 @@ use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionCo
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
 use std::sync::Arc;
 
-pub use client::{chunk_id_from_content, HaystackApiClient};
+pub use client::HaystackApiClient;
 pub use config::{
     HaystackConnectorConfig, HaystackDeploymentMode, HAYSTACK_ALLOW_PRIVATE_NETWORK_ENV,
     HAYSTACK_BASE_URL_ENV, HAYSTACK_DEPLOYMENT_MODE_ENV, HAYSTACK_PIPELINE_ENV,
     HAYSTACK_QUERY_FIELD_ENV, HAYSTACK_WORKSPACE_ENV,
 };
+pub use sdkwork_open_haystack::chunk_id_from_content;
 
 pub const HAYSTACK_VENDOR_ID: &str = "haystack";
 pub const HAYSTACK_IMPLEMENTATION_ID: &str = "engine.knowledge.external.haystack";
