@@ -21,11 +21,12 @@ use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionCo
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
 use std::sync::Arc;
 
-pub use client::{chunk_id_from_content, FlowiseApiClient};
+pub use client::FlowiseApiClient;
 pub use config::{
     FlowiseConnectorConfig, FLOWISE_ALLOW_PRIVATE_NETWORK_ENV, FLOWISE_BASE_URL_ENV,
     FLOWISE_STORE_ID_ENV,
 };
+pub use sdkwork_open_flowise::chunk_id_from_content;
 
 pub const FLOWISE_VENDOR_ID: &str = "flowise";
 pub const FLOWISE_IMPLEMENTATION_ID: &str = "engine.knowledge.external.flowise";

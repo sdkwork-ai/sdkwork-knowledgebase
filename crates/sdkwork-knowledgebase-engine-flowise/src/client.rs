@@ -6,12 +6,13 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineSearchHit, KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
-    encoded_path_segment, is_path_segment_id, optional_bearer_token, ProviderExecutionContext,
-    ProviderHttpRequest, ProviderOperation, ProviderRuntime,
+    optional_bearer_token, ProviderExecutionContext, ProviderHttpRequest, ProviderOperation,
+    ProviderRuntime,
 };
-use serde::Deserialize;
+use sdkwork_open_flowise::{
+    parse_vector_query_hits, query_vector_body, query_vector_url, store_url, FlowiseHit,
+};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::config::FlowiseConnectorConfig;
 use crate::FLOWISE_IMPLEMENTATION_ID;
@@ -41,12 +42,8 @@ impl FlowiseApiClient {
     }
 
     pub async fn connector_health(&self, store_id: &str) -> Result<(), KnowledgeEngineError> {
-        let store_id = Self::validated_store_id(store_id)?;
-        let url = format!(
-            "{}/api/v1/document-store/store/{}",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(store_id),
-        );
+        let url =
+            store_url(&self.config.base_url, store_id).map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Health, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
@@ -59,18 +56,6 @@ impl FlowiseApiClient {
         Ok(())
     }
 
-    /// Binding-controlled store ids are spliced into URL paths, so they are
-    /// validated and percent-encoded at every interpolation point.
-    fn validated_store_id(store_id: &str) -> Result<&str, KnowledgeEngineError> {
-        if is_path_segment_id(store_id) {
-            Ok(store_id)
-        } else {
-            Err(KnowledgeEngineError::Validation(
-                "Flowise store id must match [A-Za-z0-9._:-]{1,256}".to_string(),
-            ))
-        }
-    }
-
     pub async fn query_vector_store(
         &self,
         context: &ProviderExecutionContext,
@@ -79,18 +64,12 @@ impl FlowiseApiClient {
         query: &str,
         top_k: u32,
     ) -> Result<KnowledgeEngineSearchResult, KnowledgeEngineError> {
-        let url = format!(
-            "{}/api/v1/document-store/vectorstore/query",
-            self.config.base_url.trim_end_matches('/')
-        );
+        let url = query_vector_url(&self.config.base_url);
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "storeId": store_id,
-                "query": query,
-            }))
+            .json(&query_vector_body(store_id, query))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -98,15 +77,11 @@ impl FlowiseApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: FlowiseVectorQueryResponse =
-            response.json().map_err(KnowledgeEngineError::from)?;
-
-        let hits = payload
-            .docs
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let hits = parse_vector_query_hits(&payload, top_k)
+            .map_err(flowise_response_error)?
             .into_iter()
-            .take(top_k as usize)
-            .enumerate()
-            .map(|(index, doc)| map_doc_to_hit(space_id, doc, index))
+            .map(|hit| scoped_hit(space_id, hit))
             .collect();
 
         Ok(KnowledgeEngineSearchResult {
@@ -163,90 +138,49 @@ impl FlowiseApiClient {
     }
 }
 
-fn map_doc_to_hit(space_id: u64, doc: FlowiseDocument, rank: usize) -> KnowledgeEngineSearchHit {
-    let content = doc.page_content.unwrap_or_default();
-    let title = doc
-        .metadata
-        .as_ref()
-        .and_then(metadata_title)
-        .unwrap_or_else(|| "document".to_string());
-    let chunk_id = chunk_id_from_content(&content);
-    let local_document_id = format!("{title}#{chunk_id}");
-    let source_uri = doc.metadata.as_ref().and_then(|metadata| {
-        metadata
-            .get("source")
-            .or_else(|| metadata.get("url"))
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty())
-            .map(str::to_string)
-    });
+fn flowise_response_error(error: serde_json::Error) -> KnowledgeEngineError {
+    KnowledgeEngineError::Internal(format!("flowise response parse failed: {error}"))
+}
 
-    let score = doc
-        .metadata
-        .as_ref()
-        .and_then(|metadata| metadata.get("score"))
-        .and_then(Value::as_f64)
-        .or_else(|| Some(1.0 / (rank as f64 + 1.0)));
-
+fn scoped_hit(space_id: u64, hit: FlowiseHit) -> KnowledgeEngineSearchHit {
     KnowledgeEngineSearchHit {
         document: KnowledgeEngineDocumentRef {
-            document_id: format!("{space_id}/{local_document_id}"),
-            title: title.clone(),
-            source_uri,
+            document_id: format!("{space_id}/{}", hit.local_document_id),
+            title: hit.title,
+            source_uri: hit.source_uri,
         },
-        snippet: content,
-        score,
+        snippet: hit.snippet,
+        score: hit.score,
     }
-}
-
-fn metadata_title(metadata: &Value) -> Option<String> {
-    metadata
-        .get("source")
-        .or_else(|| metadata.get("title"))
-        .or_else(|| metadata.get("name"))
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-}
-
-pub fn chunk_id_from_content(content: &str) -> String {
-    let digest = Sha256::digest(content.as_bytes());
-    sdkwork_utils_rust::encoding::hex_encode(&digest)[..16].to_string()
-}
-
-#[derive(Debug, Deserialize)]
-struct FlowiseVectorQueryResponse {
-    #[serde(default)]
-    docs: Vec<FlowiseDocument>,
-}
-
-#[derive(Debug, Deserialize)]
-struct FlowiseDocument {
-    #[serde(rename = "pageContent")]
-    page_content: Option<String>,
-    #[serde(default)]
-    metadata: Option<Value>,
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
-    fn maps_flowise_vector_query_payload_to_scoped_hits() {
-        let doc = FlowiseDocument {
-            page_content: Some("policy snippet".to_string()),
-            metadata: Some(serde_json::json!({
-                "source": "Policy Doc",
-                "url": "file://policy.txt"
-            })),
-        };
-        let hit = map_doc_to_hit(4, doc, 0);
-        let chunk_id = chunk_id_from_content("policy snippet");
-
-        assert_eq!(hit.document.document_id, format!("4/Policy Doc#{chunk_id}"));
-        assert_eq!(hit.document.title, "Policy Doc");
-        assert_eq!(hit.snippet, "policy snippet");
-        assert!(hit.score.is_some());
+    fn maps_flowise_vector_query_payload_to_scoped_hits() -> Result<(), serde_json::Error> {
+        let root = json!({
+            "docs": [{
+                "pageContent": "policy snippet",
+                "metadata": {"source": "Policy Doc", "url": "file://policy.txt"}
+            }]
+        });
+        let hits = parse_vector_query_hits(&root, 1)?
+            .into_iter()
+            .map(|hit| scoped_hit(4, hit))
+            .collect::<Vec<_>>();
+        let chunk_id = sdkwork_open_flowise::chunk_id_from_content("policy snippet");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(
+            hits[0].document.document_id,
+            format!("4/Policy Doc#{chunk_id}")
+        );
+        assert_eq!(hits[0].document.title, "Policy Doc");
+        assert_eq!(hits[0].snippet, "policy snippet");
+        assert!(hits[0].score.is_some());
+        Ok(())
     }
 }

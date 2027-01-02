@@ -4870,10 +4870,9 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
  "sdkwork-knowledgebase-test-support",
- "sdkwork-utils-rust",
+ "sdkwork-open-flowise",
  "serde",
  "serde_json",
- "sha2 0.11.1",
  "tokio",
  "tracing",
  "wiremock",
@@ -5507,6 +5506,17 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-flowise"
+version = "0.4.0"
+dependencies = [
+ "hex",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
