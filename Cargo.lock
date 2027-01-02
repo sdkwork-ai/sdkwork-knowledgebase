@@ -4815,6 +4815,7 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
  "sdkwork-knowledgebase-test-support",
+ "sdkwork-open-anythingllm",
  "serde",
  "serde_json",
  "tokio",
@@ -5413,6 +5414,15 @@ dependencies = [
  "sha1 0.10.7",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-anythingllm"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

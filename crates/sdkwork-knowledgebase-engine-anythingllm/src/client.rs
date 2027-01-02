@@ -6,10 +6,13 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineSearchHit, KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
-    encoded_path_segment, is_path_segment_id, optional_bearer_token, ProviderExecutionContext,
-    ProviderHttpRequest, ProviderOperation, ProviderRuntime,
+    optional_bearer_token, ProviderExecutionContext, ProviderHttpRequest, ProviderOperation,
+    ProviderRuntime,
 };
-use serde::Deserialize;
+use sdkwork_open_anythingllm::{
+    parse_vector_search_hits, vector_search_body, vector_search_url, workspace_url, AnythingLlmHit,
+};
+use serde_json::Value;
 
 use crate::config::AnythingLlmConnectorConfig;
 use crate::ANYTHINGLLM_IMPLEMENTATION_ID;
@@ -38,28 +41,9 @@ impl AnythingLlmApiClient {
         ProviderExecutionContext::for_system_health(ANYTHINGLLM_IMPLEMENTATION_ID)
     }
 
-    /// Binding-controlled workspace slugs are spliced into URL paths, so they are
-    /// validated and percent-encoded at every interpolation point.
-    fn validated_workspace_slug<'a>(
-        &self,
-        workspace_slug: &'a str,
-    ) -> Result<&'a str, KnowledgeEngineError> {
-        if is_path_segment_id(workspace_slug) {
-            Ok(workspace_slug)
-        } else {
-            Err(KnowledgeEngineError::Validation(
-                "AnythingLLM workspace slug must match [A-Za-z0-9._:-]{1,256}".to_string(),
-            ))
-        }
-    }
-
     pub async fn connector_health(&self, workspace_slug: &str) -> Result<(), KnowledgeEngineError> {
-        let workspace_slug = self.validated_workspace_slug(workspace_slug)?;
-        let url = format!(
-            "{}/api/v1/workspace/{}",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(workspace_slug),
-        );
+        let url = workspace_url(&self.config.base_url, workspace_slug)
+            .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Health, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
@@ -80,21 +64,13 @@ impl AnythingLlmApiClient {
         query: &str,
         top_k: u32,
     ) -> Result<KnowledgeEngineSearchResult, KnowledgeEngineError> {
-        let workspace_slug = self.validated_workspace_slug(workspace_slug)?;
-        let url = format!(
-            "{}/api/v1/workspace/{}/vector-search",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(workspace_slug),
-        );
+        let url = vector_search_url(&self.config.base_url, workspace_slug)
+            .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "query": query,
-                "topN": top_k,
-                "scoreThreshold": 0.0,
-            }))
+            .json(&vector_search_body(query, top_k))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -102,13 +78,11 @@ impl AnythingLlmApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: AnythingLlmVectorSearchResponse =
-            response.json().map_err(KnowledgeEngineError::from)?;
-
-        let hits = payload
-            .results
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let hits = parse_vector_search_hits(&payload)
+            .map_err(anythingllm_response_error)?
             .into_iter()
-            .map(|result| map_result_to_hit(space_id, result))
+            .map(|hit| scoped_hit(space_id, hit))
             .collect();
 
         Ok(KnowledgeEngineSearchResult {
@@ -165,59 +139,31 @@ impl AnythingLlmApiClient {
     }
 }
 
-fn map_result_to_hit(space_id: u64, result: AnythingLlmVectorResult) -> KnowledgeEngineSearchHit {
-    let chunk_id = result.id.clone();
-    let title = result
-        .metadata
-        .as_ref()
-        .and_then(|metadata| metadata.title.clone())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| chunk_id.clone());
-    let local_document_id = format!("{title}#{chunk_id}");
-    let source_uri = result
-        .metadata
-        .as_ref()
-        .and_then(|metadata| metadata.url.clone())
-        .filter(|value| !value.is_empty());
+fn anythingllm_response_error(error: serde_json::Error) -> KnowledgeEngineError {
+    KnowledgeEngineError::Internal(format!("anythingllm response parse failed: {error}"))
+}
 
+fn scoped_hit(space_id: u64, hit: AnythingLlmHit) -> KnowledgeEngineSearchHit {
     KnowledgeEngineSearchHit {
         document: KnowledgeEngineDocumentRef {
-            document_id: format!("{space_id}/{local_document_id}"),
-            title: title.clone(),
-            source_uri,
+            document_id: format!("{space_id}/{}", hit.local_document_id),
+            title: hit.title,
+            source_uri: hit.source_uri,
         },
-        snippet: result.text.unwrap_or_default(),
-        score: result.score,
+        snippet: hit.snippet,
+        score: hit.score,
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct AnythingLlmVectorSearchResponse {
-    #[serde(default)]
-    results: Vec<AnythingLlmVectorResult>,
-}
-
-#[derive(Debug, Deserialize)]
-struct AnythingLlmVectorResult {
-    id: String,
-    text: Option<String>,
-    score: Option<f64>,
-    metadata: Option<AnythingLlmVectorMetadata>,
-}
-
-#[derive(Debug, Deserialize)]
-struct AnythingLlmVectorMetadata {
-    title: Option<String>,
-    url: Option<String>,
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
-    fn maps_anythingllm_vector_search_payload_to_scoped_hits() {
-        let payload = r#"{
+    fn maps_anythingllm_vector_search_payload_to_scoped_hits() -> Result<(), serde_json::Error> {
+        let root = json!({
             "results": [{
                 "id": "chunk-1",
                 "text": "workspace snippet",
@@ -227,13 +173,16 @@ mod tests {
                     "url": "file://policy.txt"
                 }
             }]
-        }"#;
-        let parsed: AnythingLlmVectorSearchResponse = serde_json::from_str(payload).expect("parse");
-        let hit = map_result_to_hit(4, parsed.results.into_iter().next().expect("result"));
-
-        assert_eq!(hit.document.document_id, "4/Policy Doc#chunk-1");
-        assert_eq!(hit.document.title, "Policy Doc");
-        assert_eq!(hit.snippet, "workspace snippet");
-        assert_eq!(hit.score, Some(0.82));
+        });
+        let hits = parse_vector_search_hits(&root)?
+            .into_iter()
+            .map(|hit| scoped_hit(4, hit))
+            .collect::<Vec<_>>();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].document.document_id, "4/Policy Doc#chunk-1");
+        assert_eq!(hits[0].document.title, "Policy Doc");
+        assert_eq!(hits[0].snippet, "workspace snippet");
+        assert_eq!(hits[0].score, Some(0.82));
+        Ok(())
     }
 }
