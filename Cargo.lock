@@ -4269,11 +4269,7 @@ dependencies = [
 name = "sdkwork-drive-storage-contract"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "async-trait",
- "sdkwork-drive-config",
- "serde",
- "tokio",
+ "sdkwork-open-storage-contract",
 ]
 
 [[package]]
@@ -4292,20 +4288,7 @@ dependencies = [
 name = "sdkwork-drive-storage-s3"
 version = "0.1.0"
 dependencies = [
- "async-trait",
- "aws-config",
- "aws-credential-types",
- "aws-sdk-s3",
- "aws-smithy-http-client",
- "aws-smithy-runtime-api",
- "aws-smithy-types",
- "aws-smithy-xml",
- "aws-types",
- "futures-util",
- "md-5 0.11.0",
- "sdkwork-drive-storage-contract",
- "sdkwork-open-storage",
- "tokio",
+ "sdkwork-open-storage-s3",
 ]
 
 [[package]]
@@ -5354,6 +5337,7 @@ dependencies = [
  "sdkwork-open-mailgun",
  "sdkwork-open-messaging",
  "sdkwork-open-meta",
+ "sdkwork-open-model",
  "sdkwork-open-payment",
  "sdkwork-open-paypal",
  "sdkwork-open-postmark",
@@ -5584,6 +5568,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-model"
+version = "0.4.0"
+
+[[package]]
 name = "sdkwork-open-payment"
 version = "0.4.0"
 dependencies = [
@@ -5667,6 +5655,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "sdkwork-open-storage-contract"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "sdkwork-open-storage-s3"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sdk-s3",
+ "aws-smithy-http-client",
+ "aws-smithy-runtime-api",
+ "aws-smithy-types",
+ "aws-smithy-xml",
+ "aws-types",
+ "futures-util",
+ "md-5 0.11.0",
+ "sdkwork-open-storage",
+ "sdkwork-open-storage-contract",
+ "tokio",
+]
+
+[[package]]
 name = "sdkwork-open-stripe"
 version = "0.4.0"
 dependencies = [
@@ -5706,12 +5723,15 @@ version = "0.4.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
+ "chrono",
  "hex",
  "hmac 0.12.1",
  "sdkwork-open-core",
  "sdkwork-open-rtc",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
+ "url",
 ]
 
 [[package]]
