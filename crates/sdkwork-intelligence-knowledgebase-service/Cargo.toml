@@ -14,6 +14,8 @@ workspace = true
 [dependencies]
 sdkwork-open-core = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-core" }
 sdkwork-open-github = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-github" }
+sdkwork-wechat-official-account = { path = "../../../sdkwork-open-libs/crates/sdkwork-wechat-official-account" }
+sdkwork-wechat-protocol = { path = "../../../sdkwork-open-libs/crates/sdkwork-wechat-protocol" }
 ammonia.workspace = true
 async-trait.workspace = true
 cloudrouter-open-sdk.workspace = true
