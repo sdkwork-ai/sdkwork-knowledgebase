@@ -5049,6 +5049,7 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
  "sdkwork-knowledgebase-test-support",
+ "sdkwork-open-weaviate",
  "serde",
  "serde_json",
  "tokio",
@@ -5745,6 +5746,15 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-weaviate"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
