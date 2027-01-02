@@ -178,10 +178,11 @@ impl Default for WechatApiClient {
             .build()
             .map_err(|error| redacted_reqwest_error_detail(&error))
             .map(|client| {
-                Arc::new(BoundedWechatTransport {
+                let transport: Arc<dyn WechatTransport> = Arc::new(BoundedWechatTransport {
                     client,
                     max_response_bytes: MAX_WECHAT_JSON_RESPONSE_BYTES,
-                }) as Arc<dyn WechatTransport>
+                });
+                transport
             });
         Self {
             transport,
