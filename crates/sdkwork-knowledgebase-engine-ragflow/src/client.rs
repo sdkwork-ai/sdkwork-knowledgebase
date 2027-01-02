@@ -7,11 +7,15 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
-    encoded_path_segment, engine_provider_error, is_path_segment_id, optional_bearer_token,
-    ProviderErrorCategory, ProviderExecutionContext, ProviderHttpRequest, ProviderOperation,
-    ProviderRuntime,
+    engine_provider_error, optional_bearer_token, ProviderErrorCategory, ProviderExecutionContext,
+    ProviderHttpRequest, ProviderOperation, ProviderRuntime,
 };
-use serde::Deserialize;
+use sdkwork_open_ragflow::{
+    chunk_url, create_chunk_body, create_chunk_url, create_document_body, create_document_url,
+    dataset_health_url, parse_chunk_detail, parse_envelope, parse_remote_document_id,
+    parse_retrieval_chunks, retrieval_body, retrieval_url, RagflowHit,
+};
+use serde_json::Value;
 
 use crate::config::RagflowConnectorConfig;
 use crate::RAGFLOW_IMPLEMENTATION_ID;
@@ -40,25 +44,9 @@ impl RagflowApiClient {
         ProviderExecutionContext::for_system_health(RAGFLOW_IMPLEMENTATION_ID)
     }
 
-    /// Caller- and binding-controlled ids are spliced into URL paths and queries,
-    /// so they are validated and percent-encoded at every interpolation point.
-    fn validated_id<'a>(kind: &str, value: &'a str) -> Result<&'a str, KnowledgeEngineError> {
-        if is_path_segment_id(value) {
-            Ok(value)
-        } else {
-            Err(KnowledgeEngineError::Validation(format!(
-                "RAGFlow {kind} must match [A-Za-z0-9._:-]{{1,256}}"
-            )))
-        }
-    }
-
     pub async fn connector_health(&self, dataset_id: &str) -> Result<(), KnowledgeEngineError> {
-        let dataset_id = Self::validated_id("dataset id", dataset_id)?;
-        let url = format!(
-            "{}/api/v1/datasets?id={}",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(dataset_id),
-        );
+        let url = dataset_health_url(&self.config.base_url, dataset_id)
+            .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Health, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
@@ -69,12 +57,12 @@ impl RagflowApiClient {
             .execute(&self.health_context(), request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: RagflowApiResponse<RagflowDatasetList> =
-            response.json().map_err(KnowledgeEngineError::from)?;
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let envelope = parse_envelope(&payload).map_err(ragflow_response_error)?;
 
-        if payload.code != 0 {
+        if envelope.code != 0 {
             // Raw engine error text is diagnostic-only and must not reach API errors.
-            let detail = payload.message.unwrap_or_default();
+            let detail = envelope.message.unwrap_or_default();
             tracing::warn!(implementation_id = RAGFLOW_IMPLEMENTATION_ID, error = %detail, "engine request failed");
             return Err(engine_provider_error(
                 ProviderOperation::Health,
@@ -95,19 +83,12 @@ impl RagflowApiClient {
         query: &str,
         top_k: u32,
     ) -> Result<KnowledgeEngineSearchResult, KnowledgeEngineError> {
-        let url = format!(
-            "{}/api/v1/retrieval",
-            self.config.base_url.trim_end_matches('/')
-        );
+        let url = retrieval_url(&self.config.base_url);
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "question": query,
-                "dataset_ids": [dataset_id],
-                "page_size": top_k,
-            }))
+            .json(&retrieval_body(query, dataset_id, top_k))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -115,12 +96,12 @@ impl RagflowApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: RagflowApiResponse<RagflowRetrievalData> =
-            response.json().map_err(KnowledgeEngineError::from)?;
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let envelope = parse_envelope(&payload).map_err(ragflow_response_error)?;
 
-        if payload.code != 0 {
+        if envelope.code != 0 {
             // Raw engine error text is diagnostic-only and must not reach API errors.
-            let detail = payload.message.unwrap_or_default();
+            let detail = envelope.message.unwrap_or_default();
             tracing::warn!(implementation_id = RAGFLOW_IMPLEMENTATION_ID, error = %detail, "engine request failed");
             return Err(engine_provider_error(
                 ProviderOperation::Search,
@@ -130,11 +111,10 @@ impl RagflowApiClient {
             ));
         }
 
-        let chunks = payload.data.map(|data| data.chunks).unwrap_or_default();
-
-        let hits = chunks
+        let hits = parse_retrieval_chunks(envelope.data.as_ref())
+            .map_err(ragflow_response_error)?
             .into_iter()
-            .map(|chunk| map_chunk_to_hit(space_id, chunk))
+            .map(|hit| scoped_hit(space_id, hit))
             .collect();
 
         Ok(KnowledgeEngineSearchResult {
@@ -150,16 +130,8 @@ impl RagflowApiClient {
         document_id: &str,
         chunk_id: &str,
     ) -> Result<KnowledgeEngineDocument, KnowledgeEngineError> {
-        let dataset_id = Self::validated_id("dataset id", dataset_id)?;
-        let document_id = Self::validated_id("document id", document_id)?;
-        let chunk_id = Self::validated_id("chunk id", chunk_id)?;
-        let url = format!(
-            "{}/api/v1/datasets/{}/documents/{}/chunks/{}",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(dataset_id),
-            encoded_path_segment(document_id),
-            encoded_path_segment(chunk_id),
-        );
+        let url = chunk_url(&self.config.base_url, dataset_id, document_id, chunk_id)
+            .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Read, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
@@ -170,30 +142,29 @@ impl RagflowApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: RagflowApiResponse<RagflowChunkDetail> =
-            response.json().map_err(KnowledgeEngineError::from)?;
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let envelope = parse_envelope(&payload).map_err(ragflow_response_error)?;
 
-        if payload.code != 0 {
+        if envelope.code != 0 {
             return Err(KnowledgeEngineError::NotFound(
                 "ragflow chunk not found for the requested document".to_string(),
             ));
         }
 
-        let chunk = payload.data.ok_or_else(|| {
-            KnowledgeEngineError::NotFound(format!(
-                "ragflow chunk payload missing for chunk_id={chunk_id}"
-            ))
-        })?;
+        let chunk = parse_chunk_detail(envelope.data.as_ref())
+            .map_err(ragflow_response_error)?
+            .ok_or_else(|| {
+                KnowledgeEngineError::NotFound(format!(
+                    "ragflow chunk payload missing for chunk_id={chunk_id}"
+                ))
+            })?;
 
-        let title = chunk
-            .document_keyword
-            .or(chunk.document_name)
-            .unwrap_or_else(|| document_id.to_string());
+        let title = chunk.title.unwrap_or_else(|| document_id.to_string());
 
         Ok(KnowledgeEngineDocument {
             document_id: format!("{document_id}#{chunk_id}"),
             title,
-            content: chunk.content.unwrap_or_default(),
+            content: chunk.content,
             source_uri: Some(format!(
                 "ragflow://document/{document_id}/chunks/{chunk_id}"
             )),
@@ -208,19 +179,14 @@ impl RagflowApiClient {
         dataset_id: &str,
         request: &KnowledgeEngineDocumentSyncRequest,
     ) -> Result<KnowledgeEngineDocumentSyncResult, KnowledgeEngineError> {
-        let dataset_id = Self::validated_id("dataset id", dataset_id)?;
-        let base = self.config.base_url.trim_end_matches('/');
-        let create_url = format!(
-            "{}/api/v1/datasets/{}/documents?type=empty",
-            base,
-            encoded_path_segment(dataset_id),
-        );
+        let create_url = create_document_url(&self.config.base_url, dataset_id)
+            .map_err(KnowledgeEngineError::Validation)?;
         let create_request =
             ProviderHttpRequest::new(ProviderOperation::Ingest, Method::POST, create_url)
                 .map_err(KnowledgeEngineError::from)?
                 .optional_bearer_auth(self.bearer_token())
                 .map_err(KnowledgeEngineError::from)?
-                .json(&serde_json::json!({ "name": request.title }))
+                .json(&create_document_body(&request.title))
                 .map_err(KnowledgeEngineError::from)?
                 .idempotent(false);
         let create_response = self
@@ -228,8 +194,8 @@ impl RagflowApiClient {
             .execute(context, create_request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let created: RagflowApiResponse<serde_json::Value> =
-            create_response.json().map_err(KnowledgeEngineError::from)?;
+        let created_value: Value = create_response.json().map_err(KnowledgeEngineError::from)?;
+        let created = parse_envelope(&created_value).map_err(ragflow_response_error)?;
         if created.code != 0 {
             return Err(engine_provider_error(
                 ProviderOperation::Ingest,
@@ -238,35 +204,20 @@ impl RagflowApiClient {
                 "ragflow rejected document creation",
             ));
         }
-        let remote_document_id = created
-            .data
-            .as_ref()
-            .and_then(|data| {
-                data.as_array()
-                    .and_then(|items| items.first())
-                    .or(Some(data))
-                    .and_then(|document| document.get("id"))
-            })
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| {
+        let remote_document_id =
+            parse_remote_document_id(created.data.as_ref()).ok_or_else(|| {
                 KnowledgeEngineError::Validation(
                     "ragflow document creation did not return a document id".to_string(),
                 )
             })?;
-        let document_id = Self::validated_id("document id", &remote_document_id)?;
-        let chunk_url = format!(
-            "{}/api/v1/datasets/{}/documents/{}/chunks",
-            base,
-            encoded_path_segment(dataset_id),
-            encoded_path_segment(document_id),
-        );
+        let chunk_url = create_chunk_url(&self.config.base_url, dataset_id, &remote_document_id)
+            .map_err(KnowledgeEngineError::Validation)?;
         let chunk_request =
             ProviderHttpRequest::new(ProviderOperation::Ingest, Method::POST, chunk_url)
                 .map_err(KnowledgeEngineError::from)?
                 .optional_bearer_auth(self.bearer_token())
                 .map_err(KnowledgeEngineError::from)?
-                .json(&serde_json::json!({ "content": request.content }))
+                .json(&create_chunk_body(&request.content))
                 .map_err(KnowledgeEngineError::from)?
                 .idempotent(false);
         let chunk_response = self
@@ -274,8 +225,9 @@ impl RagflowApiClient {
             .execute(context, chunk_request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let chunk_result: RagflowApiResponse<serde_json::Value> =
+        let chunk_result_value: Value =
             chunk_response.json().map_err(KnowledgeEngineError::from)?;
+        let chunk_result = parse_envelope(&chunk_result_value).map_err(ragflow_response_error)?;
         if chunk_result.code != 0 {
             return Err(engine_provider_error(
                 ProviderOperation::Ingest,
@@ -292,104 +244,50 @@ impl RagflowApiClient {
     }
 }
 
-fn map_chunk_to_hit(space_id: u64, chunk: RagflowChunk) -> KnowledgeEngineSearchHit {
-    let chunk_id = chunk.id.clone().unwrap_or_else(|| "unknown".to_string());
-    let local_document_id = match chunk.document_id.as_deref() {
-        Some(document_id)
-            if !document_id.is_empty() && chunk_id != "unknown" && document_id != chunk_id =>
-        {
-            format!("{document_id}#{chunk_id}")
-        }
-        _ => chunk_id.clone(),
-    };
-    let title = chunk
-        .document_keyword
-        .or(chunk.document_name)
-        .unwrap_or_else(|| chunk_id.clone());
+fn ragflow_response_error(error: serde_json::Error) -> KnowledgeEngineError {
+    KnowledgeEngineError::Internal(format!("ragflow response parse failed: {error}"))
+}
 
+fn scoped_hit(space_id: u64, hit: RagflowHit) -> KnowledgeEngineSearchHit {
     KnowledgeEngineSearchHit {
         document: KnowledgeEngineDocumentRef {
-            document_id: format!("{space_id}/{local_document_id}"),
-            title,
-            source_uri: chunk
-                .document_id
-                .map(|value| format!("ragflow://document/{value}/chunks/{chunk_id}")),
+            document_id: format!("{space_id}/{}", hit.local_document_id),
+            title: hit.title,
+            source_uri: hit.source_uri,
         },
-        snippet: chunk.content.unwrap_or_default(),
-        score: chunk.similarity,
+        snippet: hit.snippet,
+        score: hit.score,
     }
-}
-
-#[derive(Debug, Deserialize)]
-struct RagflowApiResponse<T> {
-    code: i32,
-    message: Option<String>,
-    data: Option<T>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RagflowRetrievalData {
-    #[serde(default)]
-    chunks: Vec<RagflowChunk>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RagflowDatasetList {
-    #[serde(default)]
-    _data: Vec<serde_json::Value>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RagflowChunkDetail {
-    content: Option<String>,
-    document_keyword: Option<String>,
-    document_name: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RagflowChunk {
-    id: Option<String>,
-    content: Option<String>,
-    document_id: Option<String>,
-    document_keyword: Option<String>,
-    document_name: Option<String>,
-    similarity: Option<f64>,
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
-    fn maps_ragflow_retrieve_payload_to_scoped_hits() {
-        let payload = r#"{
+    fn maps_ragflow_retrieve_payload_to_scoped_hits() -> Result<(), serde_json::Error> {
+        let root = json!({
             "code": 0,
-            "data": {
-                "chunks": [
-                    {
-                        "id": "chunk-1",
-                        "content": "ragflow snippet",
-                        "document_id": "doc-9",
-                        "document_keyword": "Policy Doc",
-                        "similarity": 0.87
-                    }
-                ]
-            }
-        }"#;
-        let parsed: RagflowApiResponse<RagflowRetrievalData> =
-            serde_json::from_str(payload).expect("parse");
-        let chunk = parsed
-            .data
-            .expect("data")
-            .chunks
+            "data": {"chunks": [{
+                "id": "chunk-1",
+                "content": "ragflow snippet",
+                "document_id": "doc-9",
+                "document_keyword": "Policy Doc",
+                "similarity": 0.87
+            }]}
+        });
+        let envelope = parse_envelope(&root)?;
+        let hits = parse_retrieval_chunks(envelope.data.as_ref())?
             .into_iter()
-            .next()
-            .expect("chunk");
-        let hit = map_chunk_to_hit(11, chunk);
-
-        assert_eq!(hit.document.document_id, "11/doc-9#chunk-1");
-        assert_eq!(hit.document.title, "Policy Doc");
-        assert_eq!(hit.snippet, "ragflow snippet");
-        assert_eq!(hit.score, Some(0.87));
+            .map(|hit| scoped_hit(11, hit))
+            .collect::<Vec<_>>();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].document.document_id, "11/doc-9#chunk-1");
+        assert_eq!(hits[0].document.title, "Policy Doc");
+        assert_eq!(hits[0].snippet, "ragflow snippet");
+        assert_eq!(hits[0].score, Some(0.87));
+        Ok(())
     }
 }

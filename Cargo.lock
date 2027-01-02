@@ -4987,6 +4987,7 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
  "sdkwork-knowledgebase-test-support",
+ "sdkwork-open-ragflow",
  "serde",
  "serde_json",
  "tokio",
@@ -5659,6 +5660,15 @@ dependencies = [
 
 [[package]]
 name = "sdkwork-open-qdrant"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-ragflow"
 version = "0.4.0"
 dependencies = [
  "percent-encoding",
