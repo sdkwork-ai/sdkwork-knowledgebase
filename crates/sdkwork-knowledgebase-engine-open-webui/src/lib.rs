@@ -21,11 +21,12 @@ use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionCo
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
 use std::sync::Arc;
 
-pub use client::{chunk_id_from_content, OpenWebuiApiClient};
+pub use client::OpenWebuiApiClient;
 pub use config::{
     OpenWebuiConnectorConfig, OPEN_WEBUI_ALLOW_PRIVATE_NETWORK_ENV, OPEN_WEBUI_BASE_URL_ENV,
     OPEN_WEBUI_KNOWLEDGE_ID_ENV,
 };
+pub use sdkwork_open_open_web_ui::chunk_id_from_content;
 
 pub const OPEN_WEBUI_VENDOR_ID: &str = "open-webui";
 pub const OPEN_WEBUI_IMPLEMENTATION_ID: &str = "engine.knowledge.external.open-webui";
