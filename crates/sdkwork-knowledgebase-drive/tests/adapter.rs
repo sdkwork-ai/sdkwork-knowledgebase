@@ -1210,7 +1210,7 @@ async fn initialize_knowledge_workspace(tenant_id: &str, drive_space_id: &str, c
     };
     adapter.ensure_nodes(request.clone()).await.unwrap();
     adapter.ensure_nodes(request).await.unwrap();
-    let tree = KnowledgebaseDriveNodeTreeAdapter::for_drive_space(pool.clone(), tenant_id, drive_space_id);
+    let tree = KnowledgebaseDriveNodeTreeAdapter::new(pool.clone(), tenant_id);
     let schema = tree.resolve_path(ResolveKnowledgeDriveNodePathRequest {
         drive_space_id: drive_space_id.to_string(), logical_path: "okf/schema".to_string(), required_subject_id: Some(creator.clone()),
     }).await.unwrap().unwrap();

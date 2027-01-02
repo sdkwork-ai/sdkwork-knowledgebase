@@ -4,12 +4,11 @@ use sdkwork_drive_storage_contract::{
     DriveObjectStoreError, DriveObjectStoreErrorKind, HeadBucketRequest, HeadObjectRequest,
     PutObjectRequest, ReadObjectRangeRequest,
 };
+use sdkwork_drive_workspace_service::application::permission_service::{
+    CheckDriveNodePermissionCommand, SqlDrivePermissionService,
+};
 use sdkwork_drive_workspace_service::application::space_service::{
     CreateSpaceCommand, DeleteSpaceCommand, GetSpaceCommand, SqlDriveSpaceService,
-};
-use sdkwork_drive_workspace_service::application::permission_service::{
-    CheckDriveNodePermissionCommand, GrantDriveNodePermissionCommand, ListDriveNodePermissionsCommand,
-    SqlDrivePermissionService,
 };
 use sdkwork_drive_workspace_service::application::workspace_service::{
     DriveWorkspaceChildrenPage, DriveWorkspaceNode, DriveWorkspaceNodeKind,
@@ -133,7 +132,6 @@ impl KnowledgebaseDriveWorkspaceAdapter {
 pub struct KnowledgebaseDriveNodeTreeAdapter {
     pool: PgPool,
     tenant_id: String,
-    scoped_drive_space_id: Option<String>,
 }
 
 impl KnowledgebaseDriveNodeTreeAdapter {
@@ -141,15 +139,6 @@ impl KnowledgebaseDriveNodeTreeAdapter {
         Self {
             pool,
             tenant_id: tenant_id.into(),
-            scoped_drive_space_id: None,
-        }
-    }
-
-    pub fn for_drive_space(pool: PgPool, tenant_id: impl Into<String>, drive_space_id: impl Into<String>) -> Self {
-        Self {
-            pool,
-            tenant_id: tenant_id.into(),
-            scoped_drive_space_id: Some(drive_space_id.into()),
         }
     }
 }
@@ -633,7 +622,9 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
         let logical_path = safe_logical_path(&request.logical_path)
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
-        let authorized = self.verify_request_subject(&request.required_subject_id, "reader").await?;
+        let authorized = self
+            .verify_request_subject(&drive_space_id, &request.required_subject_id, "reader")
+            .await?;
         let node = self
             .workspace_service()
             .resolve_path(ResolveDriveWorkspacePathCommand {
@@ -666,7 +657,9 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
         let drive_node_id = safe_drive_id(&request.drive_node_id, "drive_node_id")
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
-        let authorized = self.verify_request_subject(&request.required_subject_id, "reader").await?;
+        let authorized = self
+            .verify_request_subject(&drive_space_id, &request.required_subject_id, "reader")
+            .await?;
         let node = self
             .workspace_service()
             .get_node(GetDriveWorkspaceNodeCommand {
@@ -698,7 +691,9 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
         let drive_space_id = safe_drive_id(&request.drive_space_id, "drive_space_id")
             .map_err(|error| KnowledgeDriveNodeTreeError::InvalidRequest(error.to_string()))?;
         let page_size = request.page_size.clamp(1, 200);
-        let authorized = self.verify_request_subject(&request.required_subject_id, "reader").await?;
+        let authorized = self
+            .verify_request_subject(&drive_space_id, &request.required_subject_id, "reader")
+            .await?;
         if !authorized {
             return Err(KnowledgeDriveNodeTreeError::PermissionDenied(
                 "Drive reader grant is required".to_string(),
@@ -732,15 +727,24 @@ impl KnowledgeDriveNodeTree for KnowledgebaseDriveNodeTreeAdapter {
 }
 
 impl KnowledgebaseDriveNodeTreeAdapter {
-    async fn verify_request_subject(&self, subject_id: &Option<String>, role: &str) -> Result<bool, KnowledgeDriveNodeTreeError> {
+    /// Verifies the request actor against the Drive space named by the request
+    /// itself. The runtime shares one adapter across every Knowledge space, so
+    /// authorization must never read a stale construction-time space scope.
+    async fn verify_request_subject(
+        &self,
+        drive_space_id: &str,
+        subject_id: &Option<String>,
+        role: &str,
+    ) -> Result<bool, KnowledgeDriveNodeTreeError> {
         let Some(subject_id) = subject_id else { return Ok(true); };
         if subject_id.parse::<u64>().ok().filter(|id| *id != 0).is_none() {
             return Ok(false);
         }
-        let Some(space_id) = self.scoped_drive_space_id.as_deref() else { return Ok(false); };
         SqlDrivePermissionService::new(self.pool.clone())
-            .resolve_effective_space_access(&self.tenant_id, space_id, "user", subject_id)
-            .await.map(|access| access.allows_role(role)).map_err(map_tree_service_error)
+            .resolve_effective_space_access(&self.tenant_id, drive_space_id, "user", subject_id)
+            .await
+            .map(|access| access.allows_role(role))
+            .map_err(map_tree_service_error)
     }
     fn workspace_service(&self) -> SqlDriveWorkspaceService {
         SqlDriveWorkspaceService::new(self.pool.clone())
