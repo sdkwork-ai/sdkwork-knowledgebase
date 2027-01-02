@@ -28,7 +28,7 @@ fn provider_descriptor_publishes_only_declared_capabilities() {
     assert!(descriptor.supports(KnowledgeEngineCapability::Search));
     assert!(descriptor.supports(KnowledgeEngineCapability::ReadDocument));
     assert!(!descriptor.supports(KnowledgeEngineCapability::ListDocuments));
-    assert_eq!(descriptor.supports(KnowledgeEngineCapability::Ingest), true);
+    assert!(descriptor.supports(KnowledgeEngineCapability::Ingest));
     assert!(!descriptor.supports(KnowledgeEngineCapability::SyncSources));
 }
 
