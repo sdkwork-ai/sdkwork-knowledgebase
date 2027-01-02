@@ -20,8 +20,9 @@ use sdkwork_knowledgebase_contract::provider_binding::KnowledgeEngineExecutionCo
 use sdkwork_knowledgebase_provider_runtime::{ProviderExecutionContext, ProviderOperation};
 use std::sync::Arc;
 
-pub use client::{decode_url_document_id, encode_url_document_id, OnyxApiClient};
+pub use client::OnyxApiClient;
 pub use config::{OnyxConnectorConfig, ONYX_ALLOW_PRIVATE_NETWORK_ENV, ONYX_BASE_URL_ENV};
+pub use sdkwork_open_onyx::{decode_url_document_id, encode_url_document_id};
 
 pub const ONYX_VENDOR_ID: &str = "onyx";
 pub const ONYX_IMPLEMENTATION_ID: &str = "engine.knowledge.external.onyx";

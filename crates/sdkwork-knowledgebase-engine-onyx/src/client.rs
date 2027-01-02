@@ -9,7 +9,12 @@ use sdkwork_knowledgebase_provider_runtime::{
     engine_provider_error, optional_bearer_token, ProviderErrorCategory, ProviderExecutionContext,
     ProviderHttpRequest, ProviderOperation, ProviderRuntime,
 };
-use serde::Deserialize;
+use sdkwork_open_onyx::{
+    health_url, is_https_url, map_open_url_result, map_search_result_to_hit, open_urls_body,
+    open_urls_url, parse_open_urls_response, parse_search_response, search_body, search_url,
+    OnyxHit,
+};
+use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
@@ -50,7 +55,7 @@ impl OnyxApiClient {
     }
 
     pub async fn connector_health(&self) -> Result<(), KnowledgeEngineError> {
-        let url = format!("{}/health", self.config.base_url.trim_end_matches('/'));
+        let url = health_url(&self.config.base_url);
         let request = ProviderHttpRequest::new(ProviderOperation::Health, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
@@ -69,15 +74,12 @@ impl OnyxApiClient {
         space_id: u64,
         query: &str,
     ) -> Result<KnowledgeEngineSearchResult, KnowledgeEngineError> {
-        let url = format!("{}/search", self.config.base_url.trim_end_matches('/'));
+        let url = search_url(&self.config.base_url);
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "query": query,
-                "skip_query_expansion": false,
-            }))
+            .json(&search_body(query))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -85,7 +87,8 @@ impl OnyxApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: OnyxSearchResponse = response.json().map_err(KnowledgeEngineError::from)?;
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let payload = parse_search_response(&payload).map_err(onyx_response_error)?;
 
         if let Some(error) = payload.error.filter(|value| !value.is_empty()) {
             // Raw engine error text is diagnostic-only and must not reach API errors.
@@ -105,7 +108,7 @@ impl OnyxApiClient {
                     self.allowlist.record(space_id, hit_url);
                 }
             }
-            hits.push(map_result_to_hit(space_id, result));
+            hits.push(scope_hit(space_id, map_search_result_to_hit(result)));
         }
 
         Ok(KnowledgeEngineSearchResult {
@@ -135,14 +138,12 @@ impl OnyxApiClient {
             ));
         }
 
-        let endpoint = format!("{}/open_urls", self.config.base_url.trim_end_matches('/'));
+        let endpoint = open_urls_url(&self.config.base_url);
         let request = ProviderHttpRequest::new(ProviderOperation::Read, Method::POST, endpoint)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.bearer_token())
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "urls": [url],
-            }))
+            .json(&open_urls_body(url))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -150,7 +151,8 @@ impl OnyxApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: OnyxOpenUrlsResponse = response.json().map_err(KnowledgeEngineError::from)?;
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let payload = parse_open_urls_response(&payload).map_err(onyx_response_error)?;
 
         if let Some(error) = payload.error.filter(|value| !value.is_empty()) {
             // Raw engine error text is diagnostic-only and must not reach API errors.
@@ -169,20 +171,14 @@ impl OnyxApiClient {
             ));
         };
 
-        let title = result.title.unwrap_or_else(|| url.to_string());
-        let content = result.content.unwrap_or_default();
-
+        let document = map_open_url_result(url, result);
         Ok(KnowledgeEngineDocument {
-            document_id: encode_url_document_id(url),
-            title,
-            content,
-            source_uri: Some(url.to_string()),
+            document_id: document.local_document_id,
+            title: document.title,
+            content: document.content,
+            source_uri: Some(document.source_uri),
         })
     }
-}
-
-fn is_https_url(url: &str) -> bool {
-    reqwest::Url::parse(url).is_ok_and(|parsed| parsed.scheme() == "https")
 }
 
 /// Per-space bounded allowlist of `url:` document ids returned by THIS space's
@@ -222,61 +218,20 @@ impl SearchUrlAllowlist {
     }
 }
 
-pub fn encode_url_document_id(url: &str) -> String {
-    format!("url:{url}")
-}
-
-pub fn decode_url_document_id(document_id: &str) -> Option<String> {
-    document_id.strip_prefix("url:").map(str::to_string)
-}
-
-fn map_result_to_hit(space_id: u64, result: OnyxSearchResult) -> KnowledgeEngineSearchHit {
-    let url = result.url.unwrap_or_default();
-    let title = result.title.unwrap_or_else(|| url.clone());
-    let local_document_id = if url.is_empty() {
-        "unknown".to_string()
-    } else {
-        encode_url_document_id(&url)
-    };
-
+fn scope_hit(space_id: u64, hit: OnyxHit) -> KnowledgeEngineSearchHit {
     KnowledgeEngineSearchHit {
         document: KnowledgeEngineDocumentRef {
-            document_id: format!("{space_id}/{local_document_id}"),
-            title,
-            source_uri: if url.is_empty() { None } else { Some(url) },
+            document_id: format!("{space_id}/{}", hit.local_document_id),
+            title: hit.title,
+            source_uri: hit.source_uri,
         },
-        snippet: result.content.unwrap_or_default(),
+        snippet: hit.snippet,
         score: None,
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct OnyxSearchResponse {
-    #[serde(default)]
-    results: Vec<OnyxSearchResult>,
-    error: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OnyxSearchResult {
-    title: Option<String>,
-    url: Option<String>,
-    content: Option<String>,
-    #[serde(rename = "source_type")]
-    _source_type: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OnyxOpenUrlsResponse {
-    #[serde(default)]
-    results: Vec<OnyxOpenUrlResult>,
-    error: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OnyxOpenUrlResult {
-    title: Option<String>,
-    content: Option<String>,
+fn onyx_response_error(error: serde_json::Error) -> KnowledgeEngineError {
+    KnowledgeEngineError::Internal(format!("onyx response parse failed: {error}"))
 }
 
 #[cfg(test)]
@@ -284,7 +239,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maps_onyx_search_payload_to_scoped_hits() {
+    fn maps_onyx_search_payload_to_scoped_hits() -> Result<(), serde_json::Error> {
         let payload = r#"{
             "results": [
                 {
@@ -295,19 +250,15 @@ mod tests {
                 }
             ]
         }"#;
-        let parsed: OnyxSearchResponse = serde_json::from_str(payload).expect("parse");
-        let hit = map_result_to_hit(5, parsed.results.into_iter().next().expect("result"));
+        let parsed: Value = serde_json::from_str(payload)?;
+        let parsed = parse_search_response(&parsed)?;
+        assert_eq!(parsed.results.len(), 1);
+        let hit = scope_hit(5, map_search_result_to_hit(parsed.results[0].clone()));
 
         assert_eq!(hit.document.document_id, "5/url:https://example.com/okta");
         assert_eq!(hit.document.title, "Reset Okta");
         assert_eq!(hit.snippet, "reset steps");
-    }
-
-    #[test]
-    fn url_document_id_round_trips() {
-        let url = "https://example.com/doc";
-        let encoded = encode_url_document_id(url);
-        assert_eq!(decode_url_document_id(&encoded).as_deref(), Some(url));
+        Ok(())
     }
 
     #[test]
