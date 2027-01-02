@@ -20,6 +20,7 @@ serde_json.workspace = true
 sdkwork-intelligence-knowledgebase-service.workspace = true
 sdkwork-knowledgebase-contract.workspace = true
 sdkwork-knowledgebase-provider-runtime.workspace = true
+sdkwork-open-volcengine = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-volcengine" }
 sdkwork-utils-rust.workspace = true
 tracing = "0.1"
 zeroize.workspace = true
