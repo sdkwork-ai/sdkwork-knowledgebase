@@ -4967,6 +4967,7 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
  "sdkwork-knowledgebase-test-support",
+ "sdkwork-open-qdrant",
  "serde",
  "serde_json",
  "tokio",
@@ -5602,6 +5603,15 @@ dependencies = [
  "async-trait",
  "sdkwork-open-core",
  "sdkwork-open-messaging",
+ "serde_json",
+]
+
+[[package]]
+name = "sdkwork-open-qdrant"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
  "serde_json",
 ]
 

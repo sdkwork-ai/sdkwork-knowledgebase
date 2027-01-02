@@ -20,6 +20,7 @@ serde_json.workspace = true
 sdkwork-intelligence-knowledgebase-service.workspace = true
 sdkwork-knowledgebase-contract.workspace = true
 sdkwork-knowledgebase-provider-runtime.workspace = true
+sdkwork-open-qdrant = { path = "../../../sdkwork-open-libs/crates/sdkwork-open-qdrant" }
 tracing = "0.1"
 zeroize.workspace = true
 
