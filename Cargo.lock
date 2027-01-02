@@ -4833,6 +4833,7 @@ dependencies = [
  "sdkwork-knowledgebase-contract",
  "sdkwork-knowledgebase-provider-runtime",
  "sdkwork-knowledgebase-test-support",
+ "sdkwork-open-chroma",
  "serde",
  "serde_json",
  "tokio",
@@ -5460,6 +5461,15 @@ dependencies = [
  "serde",
  "serde_json",
  "url",
+]
+
+[[package]]
+name = "sdkwork-open-chroma"
+version = "0.4.0"
+dependencies = [
+ "percent-encoding",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

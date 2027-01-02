@@ -6,10 +6,12 @@ use sdkwork_knowledgebase_contract::knowledge_engine::{
     KnowledgeEngineSearchHit, KnowledgeEngineSearchResult,
 };
 use sdkwork_knowledgebase_provider_runtime::{
-    encoded_path_segment, is_path_segment_id, ProviderExecutionContext, ProviderHttpRequest,
-    ProviderOperation, ProviderRuntime,
+    ProviderExecutionContext, ProviderHttpRequest, ProviderOperation, ProviderRuntime,
 };
-use serde::Deserialize;
+use sdkwork_open_chroma::{
+    collection_url, get_body, get_url, health_url, parse_collection, parse_get_record,
+    parse_query_hits, query_body, query_url, ChromaCollection, ChromaHit, ChromaRecord,
+};
 use serde_json::Value;
 
 use crate::config::ChromaConnectorConfig;
@@ -35,38 +37,8 @@ impl ChromaApiClient {
         ProviderExecutionContext::for_system_health(CHROMA_IMPLEMENTATION_ID)
     }
 
-    fn collection_path(
-        &self,
-        collection_id: &str,
-        suffix: &str,
-    ) -> Result<String, KnowledgeEngineError> {
-        // Tenant, database, and collection ids are spliced into the URL path, so
-        // they are validated and percent-encoded at every interpolation point.
-        for (kind, value) in [
-            ("tenant", self.config.tenant.as_str()),
-            ("database", self.config.database.as_str()),
-            ("collection id", collection_id),
-        ] {
-            if !is_path_segment_id(value) {
-                return Err(KnowledgeEngineError::Validation(format!(
-                    "Chroma {kind} must match [A-Za-z0-9._:-]{{1,256}}"
-                )));
-            }
-        }
-        Ok(format!(
-            "{}/api/v2/tenants/{}/databases/{}/collections/{}{suffix}",
-            self.config.base_url.trim_end_matches('/'),
-            encoded_path_segment(&self.config.tenant),
-            encoded_path_segment(&self.config.database),
-            encoded_path_segment(collection_id),
-        ))
-    }
-
     pub async fn connector_health(&self) -> Result<(), KnowledgeEngineError> {
-        let url = format!(
-            "{}/api/v2/heartbeat",
-            self.config.base_url.trim_end_matches('/')
-        );
+        let url = health_url(&self.config.base_url);
         let request = ProviderHttpRequest::new(ProviderOperation::Health, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.config.api_key.as_ref().map(|value| value.as_str()))
@@ -87,16 +59,18 @@ impl ChromaApiClient {
         query: &str,
         top_k: u32,
     ) -> Result<KnowledgeEngineSearchResult, KnowledgeEngineError> {
-        let url = format!("{}/query", self.collection_path(collection_id, "")?);
+        let url = query_url(
+            &self.config.base_url,
+            &self.config.tenant,
+            &self.config.database,
+            collection_id,
+        )
+        .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Search, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.config.api_key.as_ref().map(|value| value.as_str()))
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "query_texts": [query],
-                "n_results": top_k,
-                "include": ["metadatas", "documents", "distances"],
-            }))
+            .json(&query_body(query, top_k))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -104,9 +78,12 @@ impl ChromaApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: ChromaQueryResponse = response.json().map_err(KnowledgeEngineError::from)?;
-
-        let hits = map_query_response_to_hits(space_id, payload);
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let hits = parse_query_hits(&payload)
+            .map_err(chroma_response_error)?
+            .into_iter()
+            .map(|hit| scoped_hit(space_id, hit))
+            .collect();
         Ok(KnowledgeEngineSearchResult {
             implementation_id: CHROMA_IMPLEMENTATION_ID.to_string(),
             hits,
@@ -119,15 +96,18 @@ impl ChromaApiClient {
         collection_id: &str,
         record_id: &str,
     ) -> Result<KnowledgeEngineDocument, KnowledgeEngineError> {
-        let url = format!("{}/get", self.collection_path(collection_id, "")?);
+        let url = get_url(
+            &self.config.base_url,
+            &self.config.tenant,
+            &self.config.database,
+            collection_id,
+        )
+        .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Read, Method::POST, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.config.api_key.as_ref().map(|value| value.as_str()))
             .map_err(KnowledgeEngineError::from)?
-            .json(&serde_json::json!({
-                "ids": [record_id],
-                "include": ["metadatas", "documents"],
-            }))
+            .json(&get_body(record_id))
             .map_err(KnowledgeEngineError::from)?
             .idempotent(true);
         let response = self
@@ -135,31 +115,27 @@ impl ChromaApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        let payload: ChromaGetResponse = response.json().map_err(KnowledgeEngineError::from)?;
-
-        let record_id_value = payload.ids.first().cloned().ok_or_else(|| {
-            KnowledgeEngineError::NotFound(format!("chroma record payload missing id={record_id}"))
-        })?;
-        let content = payload
-            .documents
-            .and_then(|documents| documents.into_iter().next())
-            .unwrap_or_default();
-        let metadata = payload
-            .metadatas
-            .and_then(|metadatas| metadatas.into_iter().next())
-            .unwrap_or(Value::Null);
-        let title = metadata_title(&metadata).unwrap_or_else(|| record_id_value.clone());
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        let record = parse_get_record(&payload)
+            .map_err(chroma_response_error)?
+            .ok_or_else(|| {
+                KnowledgeEngineError::NotFound(format!(
+                    "chroma record payload missing id={record_id}"
+                ))
+            })?;
+        let ChromaRecord {
+            record_id: record_id_value,
+            title,
+            content,
+            source,
+        } = record;
+        let title = title.unwrap_or_else(|| record_id_value.clone());
 
         Ok(KnowledgeEngineDocument {
             document_id: format!("{title}#{record_id_value}"),
             title,
             content,
-            source_uri: metadata
-                .get("source")
-                .or_else(|| metadata.get("url"))
-                .and_then(Value::as_str)
-                .filter(|value| !value.is_empty())
-                .map(str::to_string),
+            source_uri: source,
         })
     }
 
@@ -168,7 +144,14 @@ impl ChromaApiClient {
         context: &ProviderExecutionContext,
         collection_id: &str,
     ) -> Result<ChromaCollection, KnowledgeEngineError> {
-        let url = self.collection_path(collection_id, "")?;
+        let url = collection_url(
+            &self.config.base_url,
+            &self.config.tenant,
+            &self.config.database,
+            collection_id,
+            "",
+        )
+        .map_err(KnowledgeEngineError::Validation)?;
         let request = ProviderHttpRequest::new(ProviderOperation::Read, Method::GET, url)
             .map_err(KnowledgeEngineError::from)?
             .optional_bearer_auth(self.config.api_key.as_ref().map(|value| value.as_str()))
@@ -179,114 +162,50 @@ impl ChromaApiClient {
             .execute(context, request)
             .await
             .map_err(KnowledgeEngineError::from)?;
-        response.json().map_err(KnowledgeEngineError::from)
+        let payload: Value = response.json().map_err(KnowledgeEngineError::from)?;
+        parse_collection(&payload).map_err(chroma_response_error)
     }
 }
 
-fn map_query_response_to_hits(
-    space_id: u64,
-    payload: ChromaQueryResponse,
-) -> Vec<KnowledgeEngineSearchHit> {
-    let ids = payload.ids.into_iter().next().unwrap_or_default();
-    let documents = payload
-        .documents
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .unwrap_or_default();
-    let metadatas = payload
-        .metadatas
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .unwrap_or_default();
-    let distances = payload
-        .distances
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .unwrap_or_default();
-
-    ids.into_iter()
-        .zip(documents)
-        .zip(metadatas)
-        .zip(distances)
-        .map(|(((record_id, content), metadata), distance)| {
-            let title = metadata_title(&metadata).unwrap_or_else(|| record_id.clone());
-            let local_document_id = format!("{title}#{record_id}");
-            let source_uri = metadata
-                .get("source")
-                .or_else(|| metadata.get("url"))
-                .and_then(Value::as_str)
-                .filter(|value| !value.is_empty())
-                .map(str::to_string);
-
-            KnowledgeEngineSearchHit {
-                document: KnowledgeEngineDocumentRef {
-                    document_id: format!("{space_id}/{local_document_id}"),
-                    title: title.clone(),
-                    source_uri,
-                },
-                snippet: content,
-                score: Some(1.0 - distance),
-            }
-        })
-        .collect()
+fn chroma_response_error(error: serde_json::Error) -> KnowledgeEngineError {
+    KnowledgeEngineError::Internal(format!("chroma response parse failed: {error}"))
 }
 
-fn metadata_title(metadata: &Value) -> Option<String> {
-    metadata
-        .get("title")
-        .or_else(|| metadata.get("source"))
-        .or_else(|| metadata.get("name"))
-        .and_then(Value::as_str)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
-}
-
-#[derive(Debug, Deserialize)]
-struct ChromaQueryResponse {
-    #[serde(default)]
-    ids: Vec<Vec<String>>,
-    documents: Option<Vec<Vec<String>>>,
-    metadatas: Option<Vec<Vec<Value>>>,
-    distances: Option<Vec<Vec<f64>>>,
-}
-
-#[derive(Debug, Deserialize)]
-struct ChromaGetResponse {
-    #[serde(default)]
-    ids: Vec<String>,
-    documents: Option<Vec<String>>,
-    metadatas: Option<Vec<Value>>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ChromaCollection {
-    pub id: String,
-    pub name: Option<String>,
+fn scoped_hit(space_id: u64, hit: ChromaHit) -> KnowledgeEngineSearchHit {
+    let local_document_id = format!("{}#{}", hit.title, hit.record_id);
+    KnowledgeEngineSearchHit {
+        document: KnowledgeEngineDocumentRef {
+            document_id: format!("{space_id}/{local_document_id}"),
+            title: hit.title,
+            source_uri: hit.source,
+        },
+        snippet: hit.content,
+        score: hit.score,
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
-    fn maps_chroma_query_payload_to_scoped_hits() {
-        let payload = ChromaQueryResponse {
-            ids: vec![vec!["rec-1".to_string()]],
-            documents: Some(vec![vec!["policy snippet".to_string()]]),
-            metadatas: Some(vec![vec![serde_json::json!({
-                "title": "Policy Doc",
-                "source": "file://policy.txt"
-            })]]),
-            distances: Some(vec![vec![0.12]]),
-        };
-        let hits = map_query_response_to_hits(4, payload);
-
+    fn maps_chroma_query_payload_to_scoped_hits() -> Result<(), serde_json::Error> {
+        let root = json!({
+            "ids": [["rec-1"]],
+            "documents": [["policy snippet"]],
+            "metadatas": [[{"title": "Policy Doc", "source": "file://policy.txt"}]],
+            "distances": [[0.12]]
+        });
+        let hits = parse_query_hits(&root)?
+            .into_iter()
+            .map(|hit| scoped_hit(4, hit))
+            .collect::<Vec<_>>();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].document.document_id, "4/Policy Doc#rec-1");
         assert_eq!(hits[0].snippet, "policy snippet");
         assert_eq!(hits[0].score, Some(0.88));
+        Ok(())
     }
 }
